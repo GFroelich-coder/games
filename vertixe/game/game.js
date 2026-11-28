@@ -1,7 +1,8 @@
 // VertiXe lobby test.
-// A white square with two fists. He can run, jump, and take a hit.
+// A white square with two fists. He can run, jump, punch, and take a hit.
 // Gray Rookie Squares pace their platforms and chase when they see him.
-// Open index.html to play. Change one number at a time, then reload.
+// Three punches flatten a Rookie. Open index.html to play.
+// Change one number at a time, then reload.
 
 (function () {
   "use strict";
@@ -17,7 +18,7 @@
   // ------------------------------------------------------------
   // Tuning knobs
   //
-  // These numbers change how VertiXe, the Rookies, and the buttons feel.
+  // These numbers change how VertiXe, his punch, the Rookies, and the buttons feel.
   // Try one change at a time, then reload the page.
   // ------------------------------------------------------------
 
@@ -80,9 +81,9 @@
   const REGEN_DELAY_MS = 2000;
 
   // Hit points restored per second, once the delay has passed.
-  // Slow on purpose. A file-cabinet chest will call heal() later and refill faster.
-  // Chests are not in this step.
-  const REGEN_PER_SECOND = 6;
+  // Slow on purpose: 3 is a slow refill. A file-cabinet chest will call heal()
+  // later and refill faster. Chests are not in this step.
+  const REGEN_PER_SECOND = 3;
 
   // After a hit, he cannot be hurt again for this many milliseconds.
   const INVINCIBLE_MS = 1100;
@@ -101,6 +102,44 @@
 
   // How long left and right are ignored after a hit, so the shove can be seen.
   const KNOCKBACK_MS = 200;
+
+  // How long the punching fist stays stretched out, in milliseconds.
+  const PUNCH_MS = 160;
+
+  // Minimum time from one punch to the next, in milliseconds.
+  // Longer than PUNCH_MS, so the fist comes back before the next punch.
+  // A press during this wait does nothing, so a fast mash cannot punch every frame.
+  const PUNCH_COOLDOWN_MS = 340;
+
+  // How many extra pixels the punching fist moves forward.
+  const PUNCH_REACH = 20;
+
+  // How far in front of VertiXe's center a punch can hit, in pixels.
+  // Just past the stretched fist. A short step, not a long reach.
+  const PUNCH_RANGE = 56;
+
+  // Vertical reach of a punch, measured up and down from his center, in pixels.
+  // Tall enough for a Rookie standing on the same floor.
+  const PUNCH_HIT_HALF_HEIGHT = 28;
+
+  // Punches a Rookie can take. The last one flattens him.
+  const ROOKIE_HITS_TO_DEFEAT = 3;
+
+  // How fast a punch shoves a Rookie, in pixels per second.
+  const ROOKIE_HIT_KNOCKBACK = 170;
+
+  // How long that shove lasts, in milliseconds. Short, so he does not fly off.
+  const ROOKIE_HIT_PUSH_MS = 130;
+
+  // How long a punched Rookie stays bright, in milliseconds.
+  const ROOKIE_FLASH_MS = 150;
+
+  // Color of that flash. 0x8be9ff is the same light as the lab windows.
+  const ROOKIE_FLASH_COLOR = 0x8be9ff;
+
+  // How long the flatten-and-fade takes, in milliseconds.
+  // He cannot hurt VertiXe during this.
+  const ROOKIE_DEFEAT_MS = 420;
 
   // On-screen buttons for tablets. Big enough for a kid's finger, and see-through
   // so the lab still shows behind them. They also respond to a mouse click.
@@ -169,8 +208,8 @@
     { x: 1555, platformTop: 304 }
   ];
 
-  const KEYBOARD_HINT = "Move: Left, Right, or A and D          Jump: Up, W, or Space          A Rookie touch knocks you back";
-  const TOUCH_HINT = "Buttons or keys: arrows, A and D          Jump button, Up, W, or Space          A Rookie touch knocks you back";
+  const KEYBOARD_HINT = "Move: Arrows or A and D     Jump: Up, W, Space     Punch: Shift or F";
+  const TOUCH_HINT = "Left, Right, Jump, Punch     Keys work too     A Rookie touch knocks you back";
 
   let player;
   let leftFist;
@@ -181,6 +220,8 @@
   let keyD;
   let keyW;
   let keySpace;
+  let keyF;
+  let keyShift;
   let hintText;
 
   let coyoteTimer = COYOTE_TIME_MS;
@@ -188,6 +229,14 @@
   // True while a jump is still going up, so one press cannot become two jumps in the same hop.
   let jumpIsRising = false;
   let runTime = 0;
+  // 1 faces right, -1 faces left. A punch uses the direction he is already facing.
+  let facing = 1;
+  // Direction locked in when the punch starts, so turning mid-swing does not swap fists.
+  let punchFacing = 1;
+  let punchTimer = 0;
+  let punchCooldown = 0;
+  // Set by the Punch button. Cleared on the next update, whether or not the punch starts.
+  let punchRequested = false;
 
   let health = MAX_HEALTH;
   let regenDelay = 0;
@@ -205,7 +254,7 @@
   let touchRightHeld = false;
   let touchJumpHeld = false;
   let touchButtons = [];
-  const heldPointers = { left: null, right: null, jump: null };
+  const heldPointers = { left: null, right: null, jump: null, punch: null };
 
   function textureFor(scene, color) {
     const key = "solid-" + color.toString(16);
@@ -292,7 +341,7 @@
     });
     title.setDepth(4);
 
-    const note = scene.add.text(48, 94, "Rookie Squares", {
+    const note = scene.add.text(48, 94, "Fist punch", {
       fontFamily: FONT,
       fontSize: "16px",
       color: "#c9cfdb"
@@ -427,7 +476,14 @@
       dir: 1,
       mode: "patrol",
       turnLock: 0,
-      runTime: 0
+      runTime: 0,
+      hits: 0,
+      flash: 0,
+      hitPush: 0,
+      pushDir: 1,
+      defeated: false,
+      defeatTime: 0,
+      feetY: 0
     });
   }
 
@@ -447,7 +503,7 @@
 
   function releasePointer(id) {
     let changed = false;
-    const names = ["left", "right", "jump"];
+    const names = ["left", "right", "jump", "punch"];
     for (let i = 0; i < names.length; i += 1) {
       if (heldPointers[names[i]] === id) {
         heldPointers[names[i]] = null;
@@ -516,10 +572,10 @@
     circle.setDepth(40);
 
     let icon;
-    if (kind === "jump") {
-      icon = scene.add.text(x, y, "JUMP", {
+    if (kind === "jump" || kind === "punch") {
+      icon = scene.add.text(x, y, kind === "jump" ? "JUMP" : "PUNCH", {
         fontFamily: FONT,
-        fontSize: "22px",
+        fontSize: kind === "jump" ? "22px" : "18px",
         fontStyle: "bold",
         color: "#f4f6fb"
       });
@@ -540,6 +596,9 @@
       }
       heldPointers[kind] = pointer.id;
       syncTouchHeld();
+      if (kind === "punch") {
+        punchRequested = true;
+      }
     });
 
     touchButtons.push({ circle: circle, icon: icon, kind: kind, x: x, y: y });
@@ -550,12 +609,14 @@
     const y = TOUCH_BUTTON_Y;
     const leftX = TOUCH_CLUSTER_X + radius;
     const rightX = leftX + TOUCH_BUTTON_SIZE + TOUCH_BUTTON_GAP;
-    // Outer right slot is Jump. The slot just to its left is empty on purpose,
-    // so a gun button can be added there later. Do not draw that button yet.
+    // Outer right slot is Jump. Punch sits in the slot just to its left.
+    // A gun button can take that slot later.
     const jumpX = VIEW_WIDTH - TOUCH_MARGIN_X - radius;
+    const punchX = jumpX - TOUCH_BUTTON_SIZE - TOUCH_BUTTON_GAP;
 
     makeTouchButton(scene, leftX, y, "left");
     makeTouchButton(scene, rightX, y, "right");
+    makeTouchButton(scene, punchX, y, "punch");
     makeTouchButton(scene, jumpX, y, "jump");
 
     scene.input.addPointer(3);
@@ -625,9 +686,12 @@
     keyD = scene.input.keyboard.addKey(codes.D);
     keyW = scene.input.keyboard.addKey(codes.W);
     keySpace = scene.input.keyboard.addKey(codes.SPACE);
+    keyF = scene.input.keyboard.addKey(codes.F);
+    keyShift = scene.input.keyboard.addKey(codes.SHIFT);
     scene.input.keyboard.addCapture([
       codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
-      codes.SPACE, codes.W, codes.A, codes.D
+      codes.SPACE, codes.W, codes.A, codes.D,
+      codes.F, codes.SHIFT
     ]);
 
     scene.cameras.main.startFollow(player, true, 0.12, 0.12);
@@ -678,11 +742,127 @@
       sprite.y <= view.bottom + margin;
   }
 
+  function punchExtend() {
+    if (punchTimer <= 0 || PUNCH_MS <= 0) {
+      return 0;
+    }
+    const t = 1 - punchTimer / PUNCH_MS;
+    if (t < 0.35) {
+      return t / 0.35;
+    }
+    return Math.max(0, 1 - (t - 0.35) / 0.65);
+  }
+
+  function punchOverlaps(rookie) {
+    const sprite = rookie.sprite;
+    const dx = (sprite.x - player.x) * punchFacing;
+    const nearEdge = dx - ROOKIE_SIZE / 2;
+    const farEdge = dx + ROOKIE_SIZE / 2;
+    const near = PLAYER_SIZE / 2 - 6;
+    const overlapsX = farEdge > near && nearEdge < PUNCH_RANGE;
+    const overlapsY = Math.abs(sprite.y - player.y) < PUNCH_HIT_HALF_HEIGHT + ROOKIE_SIZE / 2;
+    return overlapsX && overlapsY;
+  }
+
+  function startPunch() {
+    punchTimer = PUNCH_MS;
+    punchCooldown = PUNCH_COOLDOWN_MS;
+    punchFacing = facing;
+    for (let i = 0; i < rookies.length; i += 1) {
+      const rookie = rookies[i];
+      if (rookie.defeated) {
+        continue;
+      }
+      if (punchOverlaps(rookie)) {
+        hitRookie(rookie);
+      }
+    }
+  }
+
+  function hitRookie(rookie) {
+    rookie.hits += 1;
+    rookie.flash = ROOKIE_FLASH_MS;
+    if (rookie.hits >= ROOKIE_HITS_TO_DEFEAT) {
+      beginDefeat(rookie);
+      return;
+    }
+    const away = rookie.sprite.x >= player.x ? 1 : -1;
+    rookie.hitPush = ROOKIE_HIT_PUSH_MS;
+    rookie.pushDir = away;
+    rookie.sprite.setVelocityX(away * ROOKIE_HIT_KNOCKBACK);
+  }
+
+  function beginDefeat(rookie) {
+    rookie.defeated = true;
+    rookie.defeatTime = 0;
+    rookie.hitPush = 0;
+    rookie.feetY = rookie.sprite.body.bottom;
+    rookie.sprite.setVelocity(0, 0);
+    rookie.sprite.body.enable = false;
+  }
+
+  function updateDefeat(rookie, delta) {
+    rookie.defeatTime += delta;
+    const t = ROOKIE_DEFEAT_MS <= 0 ? 1 : Math.min(1, rookie.defeatTime / ROOKIE_DEFEAT_MS);
+    const squash = 1 - t * 0.88;
+    const widen = 1 + t * 0.4;
+    const alpha = 1 - t;
+    const sprite = rookie.sprite;
+    sprite.setScale(widen, squash);
+    sprite.y = rookie.feetY - (ROOKIE_SIZE / 2) * squash;
+    sprite.setAlpha(alpha);
+    if (t < 0.22) {
+      sprite.setTintFill(ROOKIE_FLASH_COLOR);
+    } else {
+      sprite.clearTint();
+    }
+    const fistScaleY = Math.max(0.15, squash);
+    rookie.left.setPosition(sprite.x - ROOKIE_FIST_OFFSET * widen, sprite.y);
+    rookie.right.setPosition(sprite.x + ROOKIE_FIST_OFFSET * widen, sprite.y);
+    rookie.left.setScale(widen, fistScaleY);
+    rookie.right.setScale(widen, fistScaleY);
+    rookie.left.setAlpha(alpha);
+    rookie.right.setAlpha(alpha);
+    if (t < 0.22) {
+      rookie.left.setFillStyle(ROOKIE_FLASH_COLOR, 1);
+      rookie.right.setFillStyle(ROOKIE_FLASH_COLOR, 1);
+    } else {
+      rookie.left.setFillStyle(0xd5dbe6, 1);
+      rookie.right.setFillStyle(0xd5dbe6, 1);
+    }
+    rookie.shadow.setPosition(sprite.x, rookie.feetY + 3);
+    rookie.shadow.setScale(widen, 1);
+    rookie.shadow.setAlpha(0.35 * alpha);
+    return t >= 1;
+  }
+
+  function destroyRookie(rookie) {
+    rookie.sprite.destroy();
+    rookie.left.destroy();
+    rookie.right.destroy();
+    rookie.shadow.destroy();
+  }
+
+  function paintRookieFlash(rookie) {
+    if (rookie.flash > 0) {
+      rookie.sprite.setTintFill(ROOKIE_FLASH_COLOR);
+      rookie.left.setFillStyle(ROOKIE_FLASH_COLOR, 1);
+      rookie.right.setFillStyle(ROOKIE_FLASH_COLOR, 1);
+      return;
+    }
+    rookie.sprite.clearTint();
+    rookie.left.setFillStyle(0xd5dbe6, 1);
+    rookie.right.setFillStyle(0xd5dbe6, 1);
+  }
+
   function updateRookie(rookie, delta) {
     const sprite = rookie.sprite;
     const grounded = rookieGrounded(sprite);
     if (rookie.turnLock > 0) {
       rookie.turnLock -= delta;
+    }
+    if (rookie.flash > 0) {
+      rookie.flash = Math.max(0, rookie.flash - delta);
     }
 
     const margin = rookie.mode === "chase" ? ROOKIE_CHASE_MARGIN : 0;
@@ -698,7 +878,18 @@
       }
     }
 
-    if (!grounded) {
+    if (rookie.hitPush > 0) {
+      rookie.hitPush -= delta;
+      const dir = rookie.pushDir;
+      const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const edge = !grounded || !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, dir);
+      if (edge || rookie.hitPush <= 0) {
+        sprite.setVelocityX(0);
+        rookie.hitPush = 0;
+      } else {
+        sprite.setVelocityX(dir * ROOKIE_HIT_KNOCKBACK);
+      }
+    } else if (!grounded) {
       // Stay put in the air so a Rookie cannot walk off its platform.
       sprite.setVelocityX(0);
     } else {
@@ -734,6 +925,7 @@
     rookie.shadow.setPosition(sprite.x, sprite.y + ROOKIE_SIZE / 2 + 3);
     rookie.shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
     rookie.shadow.setAlpha(grounded ? 0.4 : 0.16);
+    paintRookieFlash(rookie);
   }
 
   function squaresTouch() {
@@ -741,6 +933,9 @@
     const halfW = (PLAYER_SIZE + ROOKIE_SIZE) / 2 + pad;
     const halfH = (PLAYER_SIZE + ROOKIE_SIZE) / 2;
     for (let i = 0; i < rookies.length; i += 1) {
+      if (rookies[i].defeated) {
+        continue;
+      }
       const sprite = rookies[i].sprite;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
         return sprite.x;
@@ -775,6 +970,8 @@
     jumpIsRising = false;
     jumpBufferTimer = 0;
     coyoteTimer = COYOTE_TIME_MS;
+    punchTimer = 0;
+    punchCooldown = 0;
     player.setVelocity(0, 0);
   }
 
@@ -801,7 +998,7 @@
 
   function releaseStuckPointers(scene) {
     const pointers = scene.input.manager.pointers;
-    const names = ["left", "right", "jump"];
+    const names = ["left", "right", "jump", "punch"];
     let changed = false;
     for (let i = 0; i < names.length; i += 1) {
       const id = heldPointers[names[i]];
@@ -831,6 +1028,12 @@
     const runSpeed = BASE_RUN_SPEED * VERTIXE_SPEED;
     const left = cursors.left.isDown || keyA.isDown || touchLeftHeld;
     const right = cursors.right.isDown || keyD.isDown || touchRightHeld;
+
+    if (left && !right) {
+      facing = -1;
+    } else if (right && !left) {
+      facing = 1;
+    }
 
     if (knockbackTimer > 0) {
       knockbackTimer -= delta;
@@ -874,8 +1077,35 @@
       jumpIsRising = true;
     }
 
-    for (let i = 0; i < rookies.length; i += 1) {
-      updateRookie(rookies[i], delta);
+    const punchPressed =
+      Phaser.Input.Keyboard.JustDown(keyF) ||
+      Phaser.Input.Keyboard.JustDown(keyShift) ||
+      punchRequested;
+    punchRequested = false;
+
+    if (punchTimer > 0) {
+      punchTimer = Math.max(0, punchTimer - delta);
+    }
+    if (punchCooldown > 0) {
+      punchCooldown = Math.max(0, punchCooldown - delta);
+    }
+    if (punchPressed && punchCooldown <= 0) {
+      startPunch();
+    }
+
+    let i = 0;
+    while (i < rookies.length) {
+      const rookie = rookies[i];
+      if (rookie.defeated) {
+        if (updateDefeat(rookie, delta)) {
+          destroyRookie(rookie);
+          rookies.splice(i, 1);
+          continue;
+        }
+      } else {
+        updateRookie(rookie, delta);
+      }
+      i += 1;
     }
 
     const hitX = squaresTouch();
@@ -928,8 +1158,33 @@
     }
 
     const y = player.y;
-    leftFist.setPosition(player.x - FIST_OFFSET, y + bob);
-    rightFist.setPosition(player.x + FIST_OFFSET, y - bob);
+    let leftX = player.x - FIST_OFFSET;
+    let rightX = player.x + FIST_OFFSET;
+    const extend = punchExtend();
+    leftFist.setScale(1);
+    rightFist.setScale(1);
+    leftFist.setFillStyle(0xd5e2f2, 1);
+    rightFist.setFillStyle(0xd5e2f2, 1);
+    if (extend > 0) {
+      if (punchFacing < 0) {
+        leftX -= PUNCH_REACH * extend;
+        leftFist.setScale(1 + 0.35 * extend);
+        leftFist.setFillStyle(0xffffff, 1);
+        leftFist.setDepth(9);
+        rightFist.setDepth(7);
+      } else {
+        rightX += PUNCH_REACH * extend;
+        rightFist.setScale(1 + 0.35 * extend);
+        rightFist.setFillStyle(0xffffff, 1);
+        rightFist.setDepth(9);
+        leftFist.setDepth(7);
+      }
+    } else {
+      leftFist.setDepth(7);
+      rightFist.setDepth(7);
+    }
+    leftFist.setPosition(leftX, y + bob);
+    rightFist.setPosition(rightX, y - bob);
 
     shadow.setPosition(player.x, player.y + PLAYER_SIZE / 2 + 3);
     shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
