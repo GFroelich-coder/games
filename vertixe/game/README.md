@@ -1,6 +1,6 @@
 # VertiXe game
 
-Entry file: `index.html`. This step is a lobby test: VertiXe can run, jump, and punch. Gray Rookie Squares patrol and chase, and a health bar shows hits and slow healing. Fists are his only attack. On-screen buttons are for tablets.
+Entry file: `index.html`. This step is a longer lobby test. VertiXe can run, jump, and punch. File cabinets open with a punch. One of them holds the Black Cube Gun. Gray Rookie Squares patrol, chase, and go back to pacing if they get stuck. A health bar shows hits and slow healing. Somewhere on the floor, a kitten is hiding.
 
 The landing page Play button stays disabled. Leave `#play-vertixe` alone until the game is ready to be public.
 
@@ -14,9 +14,11 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080/vertixe/game/`.
 
-Arrow keys or A and D run. Up, W, or Space jumps. Holding jump hops again each time VertiXe lands. Shift or F punches in the direction he is facing. A Rookie falls after three punches. Health refills at 3 points per second after the delay.
+Arrow keys or WASD run (W also jumps). Up, W, or Space jumps. Holding jump hops again each time VertiXe lands. Shift or F punches in the direction he is facing, and a punch also opens a file cabinet. Hold E to fire the Black Cube Gun once a cabinet has given it to him. M mutes the blips. There is a speaker button at the top right too.
 
-On a tablet, or in the browser's tablet mode, left and right buttons sit on the left. Jump sits on the right, and Punch sits in the slot just to its left. Mouse clicks work on those buttons too.
+A Rookie falls after three punches or three cube shots. Health refills at 1 point per second after the delay. Healing cabinets refill faster. The camera follows VertiXe through the lobby.
+
+On a tablet, or in the browser's tablet mode, left and right buttons sit on the left. Jump sits on the right, and Punch sits in the slot just to its left. After the gun is found, Fire sits above Punch. Mouse clicks work on those buttons too.
 
 Tuning knobs are the named constants at the top of `game.js`.
 
