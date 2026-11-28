@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VertiXe — movement test</title>
-  <meta name="description" content="Run and jump as VertiXe, a white square, in a small lab test level.">
+  <title>VertiXe — lobby test</title>
+  <meta name="description" content="Run and jump as VertiXe, a white square. Gray Rookie Squares chase him, and a health bar shows each hit.">
   <meta name="theme-color" content="#090b10">
   <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
   <style>
@@ -14,6 +14,10 @@
       height: 100%;
       background: #090b10;
       overflow: hidden;
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     #game {
@@ -23,6 +27,7 @@
 
     #game canvas {
       display: block;
+      touch-action: none;
     }
 
     .miss {
@@ -34,7 +39,7 @@
   </style>
 </head>
 <body>
-  <main id="game" aria-label="VertiXe movement test. Arrow keys or A and D to run. Up, W, or Space to jump."></main>
+  <main id="game" aria-label="VertiXe lobby test. Arrow keys or A and D to run. Up, W, or Space to jump. On a touch screen, use the arrow buttons and the jump button."></main>
   <!-- Phaser 3.90.0, pinned so the game does not change under us. -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
   <script src="game.js"></script>
