@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VertiXe: Escape from the Cube Conspiracy</title>
+  <meta name="description" content="VertiXe, a brave white square, climbs Professor Cube's skyscraper lab to rescue his siblings. A browser game by Gregg and his son. Coming soon.">
+  <meta name="theme-color" content="#090b10">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/site.css">
+  <link rel="stylesheet" href="../assets/vertixe.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="../index.html">
+      <img class="brand-mark" src="../assets/favicon.svg" alt="" width="28" height="28">
+      G-Fro Games
+    </a>
+  </header>
+  <nav class="section-nav" aria-label="On this page">
+    <a href="#about">About</a>
+    <a href="#characters">Characters</a>
+    <a href="#skyscraper">The Skyscraper</a>
+    <a href="#weapons">Weapons</a>
+    <a href="#hen-fish">Hen-Fish</a>
+    <a href="#how-to-play">How to play</a>
+  </nav>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="kicker">A game by Gregg and his son</p>
+        <h1 id="title">
+          <span class="wordmark">Verti<span class="x-mark">X</span>e</span>
+          <span class="visually-hidden">: </span>
+          <span class="full-title">Escape from the Cube Conspiracy</span>
+        </h1>
+        <p class="hook">Professor Cube has snatched VertiXe’s siblings — three brothers and a sister — and is turning them into evil super-squares inside his skyscraper lab. VertiXe — a brave white square with nothing but his fists — climbs floor by floor to bring them home before the transformation is finished.</p>
+        <!--
+          Phaser mount point
+          The HTML5 game will live in vertixe/game/ and boot from game/index.html.
+          #play-vertixe stays disabled until that build exists.
+          data-game-src is the relative entry to hook up.
+        -->
+        <div class="play-row">
+          <button type="button" id="play-vertixe" class="play" data-game-src="game/index.html" disabled aria-describedby="play-hint">
+            <span class="play-label">Play</span>
+            <span class="play-state">Coming soon</span>
+          </button>
+          <p id="play-hint" class="play-hint">The browser game is still being built. This button will start it later.</p>
+        </div>
+        <ul class="facts" aria-label="Game facts">
+          <li>2D action platformer</li>
+          <li>Kids and families</li>
+          <li>Story mode, then multiplayer</li>
+          <li>Played in the browser</li>
+        </ul>
+      </div>
+      <div class="hero-stage">
+        <svg class="hero-x" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
+          <path d="M70 70 L730 730"></path>
+          <path d="M730 70 L70 730"></path>
+          <path class="shaft-line" d="M400 30 L400 770"></path>
+        </svg>
+        <div class="shaft" aria-hidden="true">
+          <span class="windows"></span>
+          <span class="beam"></span>
+          <span class="ledge ledge-6"></span>
+          <span class="ledge ledge-5"></span>
+          <span class="ledge ledge-4"></span>
+          <span class="ledge ledge-3"></span>
+          <span class="ledge ledge-2"></span>
+          <span class="ledge ledge-1"></span>
+          <span class="climber"></span>
+          <span class="door"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="about" aria-labelledby="about-title">
+      <h2 id="about-title">About the game</h2>
+      <p class="intro">VertiXe: Escape from the Cube Conspiracy is a 2D action platformer for kids and families. Gregg is building it with his son, and it will be played right in the browser.</p>
+      <p>The world is full of intelligent squares living peaceful lives. Five siblings are known for their courage, their teamwork, and the different things each of them does well. Professor Cube thinks power like that should rule, not protect anyone. He kidnaps three brothers and a sister and hauls them up his lab. Only VertiXe slips away — and he is not leaving his family behind.</p>
+    </section>
+
+    <section class="band" id="characters" aria-labelledby="characters-title">
+      <h2 id="characters-title">Characters</h2>
+      <p class="intro">Rescue a sibling and they share the win: VertiXe’s max health goes up, the next chapter opens, and that sibling can join multiplayer.</p>
+      <div class="cast-leads">
+        <article class="card character">
+          <div class="square-face square-face--white" aria-hidden="true"></div>
+          <h3>VertiXe</h3>
+          <p class="role">White square · the hero</p>
+          <p>Brave, determined, and resourceful. He is a balanced fighter, good with every weapon, and the square you play in the story. He starts the climb with his fists and nothing else.</p>
+        </article>
+        <article class="card character">
+          <div class="portrait-professor" aria-hidden="true">
+            <span class="coat"></span>
+            <span class="head">
+              <span class="strap"></span>
+              <span class="lens lens-left"></span>
+              <span class="lens lens-right"></span>
+            </span>
+          </div>
+          <h3>Professor Cube</h3>
+          <p class="role">Gray square · lab coat and goggles</p>
+          <p>Brilliant, arrogant, and a little goofy. He wants to turn the siblings into the most powerful evil squares ever made. He is also terrible at safety testing: machines stay unfinished, buttons are mislabeled, robots malfunction, and his escape gadgets break at the worst moment.</p>
+        </article>
+      </div>
+      <ul class="cast-brothers">
+        <li class="card">
+          <div class="square-face square-face--red" aria-hidden="true"></div>
+          <h3>Blockster</h3>
+          <p class="role">Red · tank</p>
+          <p>High health and a heavy melee hit. The first sibling waiting in the tower.</p>
+        </li>
+        <li class="card">
+          <div class="square-face square-face--yellow" aria-hidden="true"></div>
+          <h3>Edge</h3>
+          <p class="role">Yellow · speed</p>
+          <p>Fast on his feet and fast with an attack. He does not like standing still.</p>
+        </li>
+        <li class="card">
+          <div class="square-face square-face--green" aria-hidden="true"></div>
+          <h3>Quadra</h3>
+          <p class="role">Green · weapons · sister</p>
+          <p>VertiXe’s sister, and the weapon expert. She uses ammo carefully, and her bonuses make each shot count.</p>
+        </li>
+        <li class="card">
+          <div class="square-face square-face--purple" aria-hidden="true"></div>
+          <h3>Titan Square</h3>
+          <p class="role">Purple · heavy hitter</p>
+          <p>Massive damage, plus the strength to smash through breakable walls.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section class="band" id="skyscraper" aria-labelledby="tower-title">
+      <h2 id="tower-title">The Skyscraper</h2>
+      <p class="intro">Professor Cube’s lab is a tower. Five floors, then the Transformation Core at the top. Climb from the lobby upward. The higher you go, the stranger the machines get.</p>
+      <ol class="floors">
+        <li class="floor">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-red"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Start here · Rescue Blockster</p>
+            <h3>Lobby Laboratory</h3>
+            <p>A public research lobby that teaches the basics: move, jump, and fight. It looks almost friendly. Blockster is held on this floor.</p>
+          </div>
+        </li>
+        <li class="floor">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-yellow"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Rescue Edge</p>
+            <h3>Factory Floor</h3>
+            <p>Mass production of cubes, most of them unfinished. Belts jam and robots trip over their own plans. Edge is somewhere in the rush.</p>
+          </div>
+        </li>
+        <li class="floor">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-green"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Rescue Quadra</p>
+            <h3>Power Core</h3>
+            <p>The tower’s energy plant. Everything hums, sparks, and recharges. Quadra, VertiXe’s sister, is locked in near the generators.</p>
+          </div>
+        </li>
+        <li class="floor">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-purple"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Rescue Titan Square</p>
+            <h3>Mutation Facility</h3>
+            <p>Experimental creatures and tanks that were not supposed to open. Titan Square is tough. This floor tries to be tougher.</p>
+          </div>
+        </li>
+        <li class="floor">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-gray"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Professor Cube’s fortress</p>
+            <h3>Cube Citadel</h3>
+            <p>His private stronghold above the public labs. The doors are bigger here, and so are the mistakes in his inventions.</p>
+          </div>
+        </li>
+        <li class="floor floor--core">
+          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-white"></span></div>
+          <div class="floor-body">
+            <p class="floor-kicker">Top of the tower</p>
+            <h3>Transformation Core</h3>
+            <p>The machine at the very top. Reach it before the siblings are changed for good.</p>
+            <button type="button" class="hen-fish" id="hen-fish-egg" aria-expanded="false" aria-label="Something small is hiding here">
+              <span class="kitten kitten--tiny" aria-hidden="true">
+                <span class="ear ear-l"></span>
+                <span class="ear ear-r"></span>
+                <span class="head">
+                  <span class="spot"></span>
+                  <span class="eye eye-l"></span>
+                  <span class="eye eye-r"></span>
+                  <span class="nose"></span>
+                </span>
+              </span>
+            </button>
+            <p id="hen-fish-note" class="hen-fish-note" role="status"></p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="band" id="weapons" aria-labelledby="weapons-title">
+      <h2 id="weapons-title">Weapons</h2>
+      <p class="intro">VertiXe climbs in with empty hands. Stronger gear is tucked into chests as the tower gets more dangerous.</p>
+      <ul class="weapons">
+        <li class="card">
+          <h3>Fists</h3>
+          <p>The starting weapon. Unlimited, and always there when a gadget fails.</p>
+        </li>
+        <li class="card">
+          <h3>Black Cube Gun</h3>
+          <p>Found in the Lobby Laboratory. Fast shots, with a 16-cube ammo limit.</p>
+        </li>
+        <li class="card">
+          <h3>Cube Boomerang</h3>
+          <p>A throw from the Factory Floor that flies out and comes back.</p>
+        </li>
+        <li class="card">
+          <h3>Lightning Launcher</h3>
+          <p>Electric projectiles charged in the Power Core.</p>
+        </li>
+        <li class="card">
+          <h3>Energy Blade</h3>
+          <p>A short-range blade from the Mutation Facility, for fights up close.</p>
+        </li>
+      </ul>
+      <p class="callout">In the Cube Citadel, the weapons you already carry can take one last upgrade. Temporary power-ups do not follow you forever: when a floor ends, they vanish, and the next floor has new ones to find. Exploring stays worth it.</p>
+    </section>
+
+    <section class="band" id="hen-fish" aria-labelledby="hen-title">
+      <h2 id="hen-title">Find Hen-Fish</h2>
+      <div class="hen-layout">
+        <div class="kitten" role="img" aria-label="Hen-Fish, a small black-and-white kitten">
+          <span class="ear ear-l"></span>
+          <span class="ear ear-r"></span>
+          <span class="head">
+            <span class="spot"></span>
+            <span class="eye eye-l"></span>
+            <span class="eye eye-r"></span>
+            <span class="nose"></span>
+          </span>
+        </div>
+        <div>
+          <p class="intro">Hen-Fish is a black-and-white kitten hidden on every floor. Check a box, a poster, a napping spot on a machine, or a quiet side room. Paw prints count too.</p>
+          <p>You never have to find the kitten. It is just a good surprise when you do. Look closely — Hen-Fish may already be hiding on this page.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" id="how-to-play" aria-labelledby="howto-title">
+      <h2 id="howto-title">How to play</h2>
+      <p class="intro">When the game opens, a run up the tower goes like this.</p>
+      <ol class="steps">
+        <li>
+          <span class="step-num" aria-hidden="true">1</span>
+          <span>Start in the Lobby Laboratory and climb toward the Transformation Core. Each floor mixes platforms, enemies, treasure chests, and a simple science puzzle.</span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">2</span>
+          <span>Fight with your fists first. Pick up weapons from chests, and keep an eye on ammo — only your fists are unlimited.</span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">3</span>
+          <span>Find the sibling hidden on that floor. Rescuing them makes VertiXe tougher and unlocks that sibling for multiplayer.</span>
+        </li>
+        <li>
+          <span class="step-num" aria-hidden="true">4</span>
+          <span>Professor Cube shows up before you can leave. He always has an escape plan. It usually breaks.</span>
+        </li>
+      </ol>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>VertiXe is a game by Gregg and his son, from G-Fro Analytics.</p>
+    <p><a href="https://gfroanalytics.com">G-Fro Analytics</a></p>
+  </footer>
+  <script src="hen-fish.js"></script>
+</body>
+</html>
