@@ -26,9 +26,9 @@ Only one sibling escapes capture: VertiXe, a determined white square who refuses
 - Running gag: A genius but terrible at safety testing. Plans fail because machines are unfinished, buttons are mislabeled, robots malfunction, and escape devices break at the worst moments.
 
 ### The Siblings
-Each rescued sibling increases VertiXe's Max Health, unlocks the next chapter, and becomes playable in Multiplayer.
+Each rescued sibling increases Max Health for VertiXe and for every sibling already rescued, going into the next chapter. VertiXe still gets that health increase. The rescue also unlocks the next chapter, and that sibling becomes playable in Multiplayer.
 - Blockster (red): Brother. Tank. High health, strong melee damage.
-- Edge (yellow): Brother. Speed specialist. Fast movement, fast attacks.
+- Edge (yellow): Brother. Speed specialist. Very fast movement and fast attacks, but each hit does less damage because he is so fast. After 16 attacks he needs a 1.5-second cooldown. He starts with lower max health than the others.
 - Quadra (green): Sister. Weapon expert. She has better ammo efficiency and weapon bonuses.
 - Titan Square (purple): Brother. Heavy hitter. Massive damage, breakable wall access.
 
