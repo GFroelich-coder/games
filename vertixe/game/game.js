@@ -1,6 +1,7 @@
 // VertiXe, floor 1 of the lobby laboratory.
 // He can run, jump, punch, and — once he finds it — fire the Black Cube Gun.
-// Gray Rookie Squares patrol and chase. File cabinets open when he punches them.
+// Gray Rookie Squares patrol and chase, and hop one level when they can see him.
+// File cabinets open when he punches them.
 // A kitten is hiding somewhere. The Rookie Captain waits in a room at the end.
 // Open index.html to play.
 // Change one number at a time, then reload.
@@ -74,8 +75,25 @@
   // How close, in pixels, their feet must be for a Rookie to decide it can walk over.
   const ROOKIE_REACH_SLACK = 20;
 
+  // Upward speed when a Rookie hops onto the platform above it. Negative means up.
+  // With GRAVITY at 1700 this rises about 120 pixels, enough for one step.
+  const ROOKIE_JUMP_VELOCITY = -640;
+
+  // Tallest rise a Rookie will jump, in pixels. One platform level, not a whole stair.
+  const ROOKIE_MAX_CLIMB = 100;
+
+  // How far ahead, in pixels, a ledge can be and still count as a hop it can land.
+  const ROOKIE_JUMP_REACH = 96;
+
+  // Deepest drop a Rookie will step off, in pixels. One level down, not a pit.
+  const ROOKIE_MAX_DROP = 180;
+
+  // After a hop or a drop, wait this long before another up-or-down chase move.
+  const ROOKIE_HOP_LOCK_MS = 320;
+
   // After a Rookie is flattened, it comes back at its original spawn this many milliseconds later.
-  const ROOKIE_RESPAWN_MS = 5000;
+  // Was 5000. Ten seconds gives VertiXe a longer clear path.
+  const ROOKIE_RESPAWN_MS = 10000;
 
   // Do not bring a Rookie back while VertiXe is this close to that spawn, in pixels.
   // The timer can finish first. The Rookie then waits until he walks away.
@@ -138,11 +156,21 @@
   // Damage from one cube. Same as a punch, so three shots still defeat a Rookie.
   const SHOT_DAMAGE = 10;
 
-  // How fast a punch shoves a Rookie, in pixels per second.
-  const ROOKIE_HIT_KNOCKBACK = 170;
+  // How fast a punch or a shot shoves a Rookie, in pixels per second.
+  // Was 170. Twice the speed covers about twice the distance in the same time.
+  const ROOKIE_HIT_KNOCKBACK = 340;
 
-  // How long that shove lasts, in milliseconds.
+  // How long that shove lasts, in milliseconds. Kept at 130 so the extra
+  // distance comes from the higher speed, not a longer slide.
   const ROOKIE_HIT_PUSH_MS = 130;
+
+  // After the shove, the Rookie holds still. VertiXe can hit again
+  // before it steps back in and deals contact damage.
+  const ROOKIE_HIT_STUN_MS = 360;
+
+  // Furthest a knockback may slide VertiXe in one frame, in pixels.
+  // Short enough that a shove stops on a wall instead of popping through it.
+  const KNOCKBACK_MAX_STEP = 12;
 
   // How long a punched Rookie stays bright, in milliseconds.
   const ROOKIE_FLASH_MS = 150;
@@ -191,10 +219,15 @@
   const GUN_POP_SCALE = 1.8;
 
   // Chance, from 0 to 1, that a defeated Rookie drops ammo.
-  const ROOKIE_AMMO_DROP_CHANCE = 0.5;
+  // Was 0.5. 0.75 means most Rookies leave a cube, and some still don't.
+  const ROOKIE_AMMO_DROP_CHANCE = 0.75;
 
-  // Shots in one drop. There is no ammo cap, so the whole drop is added.
-  const ROOKIE_AMMO_DROP_AMOUNT = 4;
+  // Shots in one Rookie drop. Was 4. There is no ammo cap, so the whole drop is added.
+  const ROOKIE_AMMO_DROP_AMOUNT = 6;
+
+  // Shots in an ammo cabinet. Was 8. Bigger cabinets, and a few extra ones
+  // are placed along the floor, so the gun stays fed on the long walk.
+  const AMMO_CABINET_AMOUNT = 14;
 
   // Size of that little ammo cube on the ground.
   const AMMO_PICKUP_SIZE = 14;
@@ -307,6 +340,21 @@
   const BOSS_CHARGE_DAMAGE = 22;
   const BOSS_KNOCKBACK_SPEED = 460;
   const BOSS_KNOCKBACK_LIFT = -340;
+
+  // While the fight is running, an ammo cube lands on the arena floor
+  // after a random wait between these two times, in milliseconds.
+  // Drops stop once the Rookie Captain is defeated.
+  const BOSS_AMMO_DROP_MIN_MS = 4500;
+  const BOSS_AMMO_DROP_MAX_MS = 8000;
+
+  // Shots in one of those boss-room cubes.
+  const BOSS_AMMO_DROP_AMOUNT = 6;
+
+  // How thick and tall the arena end walls are, in pixels.
+  // Taller than a jump, and thicker than one knockback step, so VertiXe
+  // stays on the arena side.
+  const ARENA_WALL_THICK = 64;
+  const ARENA_WALL_H = 280;
 
   // How long a hit flash lasts on the robot, in milliseconds.
   const BOSS_FLASH_MS = 90;
@@ -548,20 +596,23 @@
   const CABINETS = [
     { x: 180, platformTop: GROUND_TOP, kind: "heal" },
     { x: 640, platformTop: 848, kind: "gun" },
-    { x: 1280, platformTop: GROUND_TOP, kind: "ammo", ammo: 8 },
+    { x: 1280, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
+    { x: 2500, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
     { x: 1660, platformTop: 932, kind: "heal" },
     { x: 3010, platformTop: 842, kind: "heal" },
     { x: 3820, platformTop: 848, kind: "heal" },
     { x: 4360, platformTop: GROUND_TOP, kind: "heal" },
     { x: 5440, platformTop: 932, kind: "heal" },
-    { x: 6600, platformTop: GROUND_TOP, kind: "ammo", ammo: 8 },
+    { x: 6600, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
+    { x: 8300, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
     { x: 7380, platformTop: 844, kind: "heal" },
     { x: 8000, platformTop: GROUND_TOP, kind: "heal" },
     { x: 9200, platformTop: GROUND_TOP, kind: "heal" },
     { x: 9600, platformTop: GROUND_TOP, kind: "heal" },
     { x: 10100, platformTop: 840, kind: "heal" },
     { x: 12080, platformTop: GROUND_TOP, kind: "heal" },
-    { x: 12480, platformTop: 848, kind: "ammo", ammo: 8 },
+    { x: 11140, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
+    { x: 12480, platformTop: 848, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
     { x: 12920, platformTop: GROUND_TOP, kind: "heal" },
     { x: 13240, platformTop: GROUND_TOP, kind: "heal" }
   ];
@@ -1221,6 +1272,13 @@
       feetY: 0,
       stuckMs: 0,
       gaveUp: false,
+      gaveUpFeet: 0,
+      stun: 0,
+      air: null,
+      airDir: 1,
+      leftGround: false,
+      hopLock: 0,
+      takeoffFeet: 0,
       state: "live",
       wait: 0,
       spawnX: spot.x,
@@ -1417,6 +1475,7 @@
     lift.open = true;
     drawLift();
     openBossDoor();
+    openArenaExit();
   }
 
   function playerInLift() {
@@ -1493,7 +1552,8 @@
       stuckHits: 0,
       hitPlayer: false,
       cheered: false,
-      professorFree: false
+      professorFree: false,
+      ammoTimer: 0
     };
     const plateL = scene.add.rectangle(ARENA_LEFT - 8, GROUND_TOP - 70, 18, 150, 0x2c3548);
     const plateR = scene.add.rectangle(ARENA_RIGHT + 8, GROUND_TOP - 70, 18, 150, 0x3a2a2a);
@@ -1501,6 +1561,53 @@
     plateR.setDepth(2);
     plateL.setStrokeStyle(2, 0x8be9ff, 0.4);
     plateR.setStrokeStyle(2, 0xffb086, 0.45);
+    addArenaWall(scene);
+  }
+
+  let rightWallBody = null;
+  let rightWallVisual = null;
+
+  function addArenaWall(scene) {
+    const w = ARENA_WALL_THICK;
+    const h = ARENA_WALL_H;
+    const x = ARENA_RIGHT;
+    const y = GROUND_TOP - h;
+    rightWallVisual = scene.add.rectangle(x + w / 2, y + h / 2, w, h, 0x2c3548);
+    rightWallVisual.setDepth(2);
+    rightWallVisual.setStrokeStyle(3, 0xffb086, 0.55);
+    const lip = scene.add.rectangle(x + 3, y + h / 2, 6, h, 0xd5deea);
+    lip.setDepth(3);
+    rightWallVisual.lip = lip;
+    rightWallBody = solidsGroup.create(x + w / 2, y + h / 2, textureFor(scene, 0x2c3548));
+    rightWallBody.setDisplaySize(w, h);
+    rightWallBody.refreshBody();
+    rightWallBody.setVisible(false);
+    dynamicSolids.push({
+      x: x,
+      y: y,
+      w: w,
+      h: h,
+      arenaWall: "right"
+    });
+  }
+
+  function openArenaExit() {
+    if (rightWallBody) {
+      rightWallBody.destroy();
+      rightWallBody = null;
+    }
+    if (rightWallVisual) {
+      if (rightWallVisual.lip) {
+        rightWallVisual.lip.destroy();
+      }
+      rightWallVisual.destroy();
+      rightWallVisual = null;
+    }
+    for (let i = dynamicSolids.length - 1; i >= 0; i -= 1) {
+      if (dynamicSolids[i].arenaWall === "right") {
+        dynamicSolids.splice(i, 1);
+      }
+    }
   }
 
   function layoutBoss() {
@@ -1621,7 +1728,7 @@
     for (let i = 0; i < rookies.length; i += 1) {
       scene.physics.add.collider(rookies[i].sprite, doorBody);
     }
-    dynamicSolids.push({ x: x, y: y, w: w, h: h });
+    dynamicSolids.push({ x: x, y: y, w: w, h: h, door: true, arenaWall: "left" });
   }
 
   function openBossDoor() {
@@ -1721,10 +1828,44 @@
   }
 
   function bossHitsPlayer() {
-    const dx = Math.abs(player.x - boss.x);
-    const dy = Math.abs(player.y - boss.y);
-    return dx < (PLAYER_SIZE + BOSS_W) / 2 - 10 &&
-      dy < (PLAYER_SIZE + BOSS_H) / 2 - 8;
+    if (!player || !player.body) {
+      return false;
+    }
+    // The damage box stays on the arena side of both end walls.
+    const inset = 2;
+    const boxLeft = Math.max(boss.x - BOSS_W / 2 + inset, ARENA_LEFT);
+    const boxRight = Math.min(boss.x + BOSS_W / 2 - inset, ARENA_RIGHT);
+    if (boxRight <= boxLeft) {
+      return false;
+    }
+    const boxTop = boss.y - BOSS_H / 2 + 4;
+    const boxBottom = boss.y + BOSS_H / 2 - 4;
+    const pLeft = player.x - PLAYER_SIZE / 2;
+    const pRight = player.x + PLAYER_SIZE / 2;
+    const pTop = player.y - PLAYER_SIZE / 2;
+    const pBottom = player.y + PLAYER_SIZE / 2;
+    if (pRight <= boxLeft || pLeft >= boxRight || pBottom <= boxTop || pTop >= boxBottom) {
+      return false;
+    }
+    // A body on the far side of a wall, or inside one, is out of reach.
+    if (pLeft < ARENA_LEFT - 1 || pRight > ARENA_RIGHT + 1) {
+      return false;
+    }
+    if (segmentHitsBlocking(player.x, player.y, boss.x, boss.y)) {
+      return false;
+    }
+    return true;
+  }
+
+  function clampBossToArena() {
+    const minX = ARENA_LEFT + BOSS_W / 2;
+    const maxX = ARENA_RIGHT - BOSS_W / 2;
+    if (boss.x < minX) {
+      boss.x = minX;
+    }
+    if (boss.x > maxX) {
+      boss.x = maxX;
+    }
   }
 
   function enterBossStuck() {
@@ -1750,6 +1891,7 @@
       showBossBar();
       boss.state = "intro";
       boss.timer = BOSS_INTRO_MS;
+      boss.ammoTimer = rollBossAmmoWait();
     }
   }
 
@@ -1813,8 +1955,11 @@
       }
     } else if (boss.state === "charge") {
       boss.x += boss.dir * BOSS_CHARGE_SPEED * delta / 1000;
+      // Stop on the wall surface before the hit check, so a long frame
+      // cannot carry the body through the wall and hurt VertiXe there.
+      clampBossToArena();
       const front = boss.x + boss.dir * (BOSS_W / 2);
-      const hitWall = boss.dir < 0 ? front <= ARENA_LEFT : front >= ARENA_RIGHT;
+      const hitWall = boss.dir < 0 ? front <= ARENA_LEFT + 0.5 : front >= ARENA_RIGHT - 0.5;
       if (!boss.hitPlayer && bossHitsPlayer()) {
         boss.hitPlayer = true;
         if (hurt(boss.x, BOSS_CHARGE_DAMAGE)) {
@@ -1822,9 +1967,7 @@
         }
       }
       if (hitWall) {
-        boss.x = boss.dir < 0
-          ? ARENA_LEFT + BOSS_W / 2
-          : ARENA_RIGHT - BOSS_W / 2;
+        clampBossToArena();
         enterBossStuck();
       }
     } else if (boss.state === "stuck") {
@@ -1875,7 +2018,47 @@
     } else if (boss.state === "rescue" || boss.state === "banner") {
       updateRescue(scene, delta);
     }
+    updateBossAmmo(scene, delta);
     layoutBoss();
+  }
+
+  function rollBossAmmoWait() {
+    return Phaser.Math.Between(BOSS_AMMO_DROP_MIN_MS, BOSS_AMMO_DROP_MAX_MS);
+  }
+
+  function updateBossAmmo(scene, delta) {
+    if (!boss || !boss.started || boss.beaten) {
+      return;
+    }
+    boss.ammoTimer -= delta;
+    if (boss.ammoTimer > 0) {
+      return;
+    }
+    dropBossAmmo(scene);
+    boss.ammoTimer = rollBossAmmoWait();
+  }
+
+  function dropBossAmmo(scene) {
+    const margin = PLAYER_SIZE + 10;
+    const left = ARENA_LEFT + margin;
+    const right = ARENA_RIGHT - margin;
+    if (right <= left) {
+      return;
+    }
+    const feet = GROUND_TOP;
+    const pad = BOSS_W / 2 + 36;
+    for (let n = 0; n < 12; n += 1) {
+      const x = left + Math.random() * (right - left);
+      if (Math.abs(x - boss.x) < pad) {
+        continue;
+      }
+      const hoverY = feet - AMMO_PICKUP_SIZE;
+      if (pointInBlocking(x, hoverY) || pointInBlocking(x, feet - 8)) {
+        continue;
+      }
+      spawnPickup(scene, x, feet, BOSS_AMMO_DROP_AMOUNT);
+      return;
+    }
   }
 
   function beginTelegraph() {
@@ -2602,19 +2785,268 @@
 
   function wallAt(x, feet) {
     const y = feet - ROOKIE_SIZE * 0.55;
+    const lists = [SOLIDS, dynamicSolids];
+    for (let n = 0; n < lists.length; n += 1) {
+      const list = lists[n];
+      for (let i = 0; i < list.length; i += 1) {
+        const solid = list[i];
+        if (solid.arena || solid.oneWay) {
+          continue;
+        }
+        if (x < solid.x || x > solid.x + solid.w) {
+          continue;
+        }
+        if (solid.y < feet - 8 && y > solid.y && y < solid.y + solid.h) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function blockingSolids() {
+    const list = [];
     for (let i = 0; i < SOLIDS.length; i += 1) {
-      const solid = SOLIDS[i];
-      if (solid.arena || solid.oneWay) {
-        continue;
+      if (!SOLIDS[i].oneWay) {
+        list.push(SOLIDS[i]);
       }
-      if (x < solid.x || x > solid.x + solid.w) {
-        continue;
-      }
-      if (solid.y < feet - 8 && y > solid.y && y < solid.y + solid.h) {
+    }
+    for (let i = 0; i < dynamicSolids.length; i += 1) {
+      list.push(dynamicSolids[i]);
+    }
+    return list;
+  }
+
+  function overlapsSolid(cx, cy, halfW, halfH, solid) {
+    return cx + halfW > solid.x && cx - halfW < solid.x + solid.w &&
+      cy + halfH > solid.y && cy - halfH < solid.y + solid.h;
+  }
+
+  function pointInBlocking(x, y) {
+    const solids = blockingSolids();
+    for (let i = 0; i < solids.length; i += 1) {
+      const solid = solids[i];
+      if (x > solid.x && x < solid.x + solid.w && y > solid.y && y < solid.y + solid.h) {
         return true;
       }
     }
     return false;
+  }
+
+  function segmentHitsBlocking(x0, y0, x1, y1) {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(2, Math.ceil(dist / 10));
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t;
+      if (pointInBlocking(x, y)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function slideX(cx, cy, targetX, halfW, halfH) {
+    if (Math.abs(targetX - cx) < 0.5) {
+      return cx;
+    }
+    const dir = targetX > cx ? 1 : -1;
+    const dist = Math.abs(targetX - cx);
+    const step = 4;
+    let x = cx;
+    // Inset the top and the feet so standing on a floor is not "inside" it.
+    // Ten pixels keeps a resting overlap off the torso, and a real wall still hits.
+    const torsoH = Math.max(4, halfH - 10);
+    const solids = blockingSolids();
+    for (let t = step; t <= dist + step; t += step) {
+      const nx = cx + dir * Math.min(t, dist);
+      if (nx - halfW < 2) {
+        return halfW + 2;
+      }
+      if (nx + halfW > WORLD_WIDTH - 2) {
+        return WORLD_WIDTH - halfW - 2;
+      }
+      let hit = false;
+      for (let i = 0; i < solids.length; i += 1) {
+        if (overlapsSolid(nx, cy, halfW, torsoH, solids[i])) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        return x;
+      }
+      x = nx;
+    }
+    return x;
+  }
+
+  function setPlayerX(x) {
+    player.x = x;
+    if (player.body) {
+      player.body.position.x = x - PLAYER_SIZE / 2;
+    }
+  }
+
+  function setPlayerY(y) {
+    player.y = y;
+    if (player.body) {
+      player.body.position.y = y - PLAYER_SIZE / 2;
+    }
+  }
+
+  function ejectPlayerFromSolids() {
+    if (!player || !player.body) {
+      return;
+    }
+    const half = PLAYER_SIZE / 2;
+    const solids = blockingSolids();
+    for (let pass = 0; pass < 4; pass += 1) {
+      let solid = null;
+      let axis = "";
+      let pen = 0;
+      for (let i = 0; i < solids.length; i += 1) {
+        const candidate = solids[i];
+        if (!overlapsSolid(player.x, player.y, half - 0.5, half - 0.5, candidate)) {
+          continue;
+        }
+        const leftPen = player.x + half - candidate.x;
+        const rightPen = candidate.x + candidate.w - (player.x - half);
+        const topPen = player.y + half - candidate.y;
+        const botPen = candidate.y + candidate.h - (player.y - half);
+        let nextAxis = "left";
+        let nextPen = leftPen;
+        if (rightPen < nextPen) {
+          nextAxis = "right";
+          nextPen = rightPen;
+        }
+        if (topPen < nextPen) {
+          nextAxis = "top";
+          nextPen = topPen;
+        }
+        if (botPen < nextPen) {
+          nextAxis = "bottom";
+          nextPen = botPen;
+        }
+        if (candidate.arenaWall === "left" || candidate.door) {
+          nextAxis = "right";
+          nextPen = rightPen;
+        } else if (candidate.arenaWall === "right") {
+          nextAxis = "left";
+          nextPen = leftPen;
+        } else if (knockbackTimer > 0 && (nextAxis === "left" || nextAxis === "right")) {
+          const vx = player.body.velocity.x;
+          if (vx > 30) {
+            nextAxis = "left";
+          } else if (vx < -30) {
+            nextAxis = "right";
+          }
+        }
+        if (nextPen < 4) {
+          continue;
+        }
+        solid = candidate;
+        axis = nextAxis;
+        pen = nextPen;
+        break;
+      }
+      if (!solid) {
+        return;
+      }
+      if (axis === "left") {
+        setPlayerX(solid.x - half - 0.5);
+      } else if (axis === "right") {
+        setPlayerX(solid.x + solid.w + half + 0.5);
+      } else if (axis === "top") {
+        setPlayerY(solid.y - half - 0.5);
+      } else {
+        setPlayerY(solid.y + solid.h + half + 0.5);
+      }
+      if (player.body && (axis === "left" || axis === "right")) {
+        const vx = player.body.velocity.x;
+        if ((axis === "left" && vx > 0) || (axis === "right" && vx < 0)) {
+          player.setVelocityX(0);
+        }
+      }
+      if (pen < 0) {
+        return;
+      }
+    }
+  }
+
+  function capPlayerKnockback(delta) {
+    if (knockbackTimer <= 0 || !player || !player.body) {
+      return;
+    }
+    const dt = Math.max(delta, 16) / 1000;
+    const vx = player.body.velocity.x;
+    const maxV = KNOCKBACK_MAX_STEP / dt;
+    let use = vx;
+    if (Math.abs(use) > maxV) {
+      use = Math.sign(use || 1) * maxV;
+    }
+    const dest = player.x + use * dt;
+    const safe = slideX(player.x, player.y, dest, PLAYER_SIZE / 2 - 1, PLAYER_SIZE / 2 - 1);
+    const allowed = (safe - player.x) / dt;
+    if (Math.abs(allowed) + 8 < Math.abs(use)) {
+      player.setVelocityX(allowed);
+    } else if (use !== vx) {
+      player.setVelocityX(use);
+    }
+  }
+
+  function keepPlayerInArena() {
+    if (!boss || !boss.started || boss.beaten || !doorClosed || !player || !player.body) {
+      return;
+    }
+    const half = PLAYER_SIZE / 2;
+    const minX = ARENA_LEFT + half;
+    const maxX = ARENA_RIGHT - half;
+    if (player.x < minX) {
+      setPlayerX(minX);
+      if (player.body.velocity.x < 0) {
+        player.setVelocityX(0);
+      }
+    } else if (player.x > maxX) {
+      setPlayerX(maxX);
+      if (player.body.velocity.x > 0) {
+        player.setVelocityX(0);
+      }
+    }
+  }
+
+  function recoverPlayerWalls(delta, capKnock) {
+    ejectPlayerFromSolids();
+    keepPlayerInArena();
+    if (capKnock) {
+      capPlayerKnockback(delta);
+    }
+  }
+
+  function tryHopOverhead(rookie, sprite) {
+    if (rookie.hopLock > 0 || rookie.air) {
+      return false;
+    }
+    if (!player || !player.body || !sprite.body) {
+      return false;
+    }
+    if (sprite.body.bottom - player.body.bottom <= ROOKIE_REACH_SLACK) {
+      return false;
+    }
+    if (!losToPlayer(sprite)) {
+      return false;
+    }
+    const climb = findClimbPlatform(sprite);
+    if (!climb || !climb.above) {
+      return false;
+    }
+    const head = sprite.y - ROOKIE_SIZE / 2;
+    if (!columnClear(sprite.x, head, climb.solid.y + 4, climb.solid)) {
+      return false;
+    }
+    startRookieJump(rookie, sprite, climb);
+    return true;
   }
 
   function canReachPlayer(sprite) {
@@ -2639,6 +3071,197 @@
       }
     }
     return true;
+  }
+
+  function footingSolid(x, feet) {
+    let best = null;
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (solid.arena) {
+        continue;
+      }
+      if (x <= solid.x + 1 || x >= solid.x + solid.w - 1) {
+        continue;
+      }
+      if (solid.y < feet - 18 || solid.y > feet + 14) {
+        continue;
+      }
+      if (!best || solid.y < best.y) {
+        best = solid;
+      }
+    }
+    return best;
+  }
+
+  function rayPointBlocked(x, y, ignoreA, ignoreB) {
+    const lists = [SOLIDS, dynamicSolids];
+    for (let n = 0; n < lists.length; n += 1) {
+      const list = lists[n];
+      for (let i = 0; i < list.length; i += 1) {
+        const solid = list[i];
+        if (solid === ignoreA || solid === ignoreB || solid.arena) {
+          continue;
+        }
+        if (x > solid.x + 2 && x < solid.x + solid.w - 2 &&
+            y > solid.y + 2 && y < solid.y + solid.h - 2) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function losToPlayer(sprite) {
+    if (!player || !player.body || !sprite.body) {
+      return false;
+    }
+    const x0 = sprite.x;
+    const y0 = sprite.y;
+    const x1 = player.x;
+    const y1 = player.y;
+    const ignoreA = footingSolid(sprite.x, sprite.body.bottom);
+    const ignoreB = footingSolid(player.x, player.body.bottom);
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.max(2, Math.ceil(dist / 14));
+    for (let i = 1; i < steps; i += 1) {
+      const t = i / steps;
+      const x = x0 + (x1 - x0) * t;
+      const y = y0 + (y1 - y0) * t;
+      if (rayPointBlocked(x, y, ignoreA, ignoreB)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function findClimbPlatform(sprite) {
+    const feet = sprite.body.bottom;
+    const dir = player.x >= sprite.x ? 1 : -1;
+    let best = null;
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (solid.arena) {
+        continue;
+      }
+      const rise = feet - solid.y;
+      if (rise <= ROOKIE_REACH_SLACK || rise > ROOKIE_MAX_CLIMB) {
+        continue;
+      }
+      const above = sprite.x > solid.x + 4 && sprite.x < solid.x + solid.w - 4;
+      let edgeDist = 0;
+      if (sprite.x < solid.x) {
+        edgeDist = solid.x - sprite.x;
+      } else if (sprite.x > solid.x + solid.w) {
+        edgeDist = sprite.x - (solid.x + solid.w);
+      }
+      if (!above && edgeDist > ROOKIE_JUMP_REACH) {
+        continue;
+      }
+      const center = solid.x + solid.w / 2;
+      const ahead = (center - sprite.x) * dir;
+      if (!above && ahead < -8) {
+        continue;
+      }
+      if (!best || rise < best.rise) {
+        best = { solid: solid, rise: rise, above: above, edgeDist: edgeDist };
+      }
+    }
+    return best;
+  }
+
+  function columnClear(x, yTop, yBot, ignore) {
+    const top = Math.min(yTop, yBot);
+    const bot = Math.max(yTop, yBot);
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (solid === ignore || solid.arena || solid.oneWay) {
+        continue;
+      }
+      if (x <= solid.x + 2 || x >= solid.x + solid.w - 2) {
+        continue;
+      }
+      if (solid.y < bot - 2 && solid.y + solid.h > top + 2) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function findDropPlatform(sprite) {
+    const feet = sprite.body.bottom;
+    const dir = sprite.x <= player.x ? 1 : -1;
+    const probe = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK + 16);
+    let best = null;
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (solid.arena) {
+        continue;
+      }
+      if (probe < solid.x + 4 || probe > solid.x + solid.w - 4) {
+        continue;
+      }
+      const drop = solid.y - feet;
+      if (drop <= ROOKIE_REACH_SLACK || drop > ROOKIE_MAX_DROP) {
+        continue;
+      }
+      if (!best || drop < best.drop) {
+        best = { solid: solid, drop: drop };
+      }
+    }
+    return best;
+  }
+
+  function startRookieJump(rookie, sprite, climb) {
+    const center = climb.solid.x + climb.solid.w / 2;
+    rookie.dir = center >= sprite.x ? 1 : -1;
+    rookie.air = "jump";
+    rookie.airDir = rookie.dir;
+    rookie.leftGround = false;
+    rookie.takeoffFeet = sprite.body.bottom;
+    sprite.setVelocityY(ROOKIE_JUMP_VELOCITY);
+    sprite.setVelocityX(rookie.airDir * BASE_RUN_SPEED * ROOKIE_SPEED);
+  }
+
+  function tryVertical(rookie, sprite, ledge) {
+    if (rookie.hopLock > 0 || rookie.air) {
+      return false;
+    }
+    if (!player || !player.body || !sprite.body) {
+      return false;
+    }
+    if (!losToPlayer(sprite)) {
+      return false;
+    }
+    const feet = sprite.body.bottom;
+    const pFeet = player.body.bottom;
+    if (feet - pFeet > ROOKIE_REACH_SLACK) {
+      const climb = findClimbPlatform(sprite);
+      if (!climb) {
+        return false;
+      }
+      const head = sprite.y - ROOKIE_SIZE / 2;
+      if (!columnClear(sprite.x, head, climb.solid.y + 4, climb.solid)) {
+        return false;
+      }
+      if (!(climb.above || climb.edgeDist <= ROOKIE_JUMP_REACH)) {
+        return false;
+      }
+      startRookieJump(rookie, sprite, climb);
+      return true;
+    }
+    if (ledge && pFeet - feet > ROOKIE_REACH_SLACK) {
+      const drop = findDropPlatform(sprite);
+      if (!drop) {
+        return false;
+      }
+      rookie.air = "drop";
+      rookie.airDir = rookie.dir;
+      rookie.leftGround = false;
+      rookie.takeoffFeet = sprite.body.bottom;
+      sprite.setVelocityX(rookie.airDir * BASE_RUN_SPEED * ROOKIE_SPEED);
+      return true;
+    }
+    return false;
   }
 
   function rookieGrounded(sprite) {
@@ -2832,6 +3455,13 @@
     rookie.hitPush = 0;
     rookie.stuckMs = 0;
     rookie.gaveUp = false;
+    rookie.gaveUpFeet = 0;
+    rookie.stun = 0;
+    rookie.air = null;
+    rookie.airDir = 1;
+    rookie.leftGround = false;
+    rookie.hopLock = 0;
+    rookie.takeoffFeet = 0;
     rookie.mode = "patrol";
     rookie.dir = 1;
     rookie.defeatTime = 0;
@@ -3172,18 +3802,23 @@
     }
     const margin = rookie.mode === "chase" ? ROOKIE_CHASE_MARGIN : 0;
     const sees = rookieInView(sprite, margin);
+    const levelChanged = rookie.gaveUp && player && player.body &&
+      Math.abs(player.body.bottom - rookie.gaveUpFeet) > ROOKIE_REACH_SLACK + 8;
     if (!sees) {
       rookie.gaveUp = false;
       rookie.stuckMs = 0;
       rookie.mode = "patrol";
-    } else if (rookie.gaveUp && !canReachPlayer(sprite)) {
+    } else if (rookie.gaveUp && !canReachPlayer(sprite) && !levelChanged) {
       rookie.mode = "patrol";
     } else {
       rookie.gaveUp = false;
       rookie.mode = "chase";
     }
+    if (rookie.hopLock > 0) {
+      rookie.hopLock = Math.max(0, rookie.hopLock - delta);
+    }
     const speed = BASE_RUN_SPEED * (rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED);
-    if (rookie.mode === "chase") {
+    if (rookie.mode === "chase" && rookie.hitPush <= 0 && rookie.stun <= 0 && rookie.air !== "jump") {
       const dx = player.x - sprite.x;
       if (Math.abs(dx) > 4) {
         rookie.dir = dx > 0 ? 1 : -1;
@@ -3191,37 +3826,80 @@
     }
     if (rookie.hitPush > 0) {
       rookie.hitPush -= delta;
+      rookie.air = null;
+      rookie.leftGround = false;
       const dir = rookie.pushDir;
-      const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
-      const edge = !grounded || !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, dir);
-      if (edge || rookie.hitPush <= 0) {
+      const dt = Math.max(delta, 16) / 1000;
+      const move = ROOKIE_HIT_KNOCKBACK * dt;
+      const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + Math.max(LEDGE_LOOK, move));
+      const worldX = sprite.x + dir * move;
+      const offWorld = worldX < ROOKIE_SIZE || worldX > WORLD_WIDTH - ROOKIE_SIZE;
+      const noFoot = grounded && !hasFooting(probeX, sprite.body.bottom);
+      const safeX = slideX(sprite.x, sprite.y, sprite.x + dir * move, ROOKIE_SIZE / 2 - 1, ROOKIE_SIZE / 2);
+      const hitWall = Math.abs(sprite.x + dir * move - safeX) > 1;
+      if (!grounded || noFoot || offWorld || hitWall || rookie.hitPush <= 0) {
         sprite.setVelocityX(0);
         rookie.hitPush = 0;
+        rookie.stun = ROOKIE_HIT_STUN_MS;
       } else {
         sprite.setVelocityX(dir * ROOKIE_HIT_KNOCKBACK);
       }
       rookie.stuckMs = 0;
+    } else if (rookie.stun > 0) {
+      rookie.stun = Math.max(0, rookie.stun - delta);
+      rookie.air = null;
+      sprite.setVelocityX(0);
+      rookie.stuckMs = 0;
+    } else if (rookie.air && !grounded) {
+      rookie.leftGround = true;
+      sprite.setVelocityX(rookie.airDir * speed);
+    } else if (rookie.air && grounded && !rookie.leftGround) {
+      sprite.setVelocityX(rookie.airDir * speed);
     } else if (!grounded) {
       sprite.setVelocityX(0);
     } else if (rookie.mode === "chase") {
+      if (rookie.air && rookie.leftGround) {
+        const gained = Math.abs(sprite.body.bottom - rookie.takeoffFeet) > ROOKIE_REACH_SLACK;
+        rookie.air = null;
+        rookie.leftGround = false;
+        rookie.hopLock = ROOKIE_HOP_LOCK_MS;
+        if (gained) {
+          rookie.stuckMs = 0;
+        }
+      }
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
-      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir);
-      if (edge) {
+      const noFoot = !hasFooting(probeX, sprite.body.bottom);
+      const wall = blockedAhead(sprite, rookie.dir);
+      const edge = noFoot || wall;
+      if (!edge) {
+        if (tryHopOverhead(rookie, sprite)) {
+          // Hopping onto the platform directly above. One level only.
+        } else {
+          rookie.stuckMs = 0;
+          sprite.setVelocityX(rookie.dir * speed);
+        }
+      } else if (tryVertical(rookie, sprite, noFoot)) {
+        // Leave stuckMs alone. A hop that does not reach a new level
+        // still counts toward giving up and patrolling.
+      } else {
         sprite.setVelocityX(0);
         rookie.stuckMs += delta;
         if (rookie.stuckMs >= ROOKIE_STUCK_MS) {
           rookie.gaveUp = true;
+          rookie.gaveUpFeet = player && player.body ? player.body.bottom : sprite.body.bottom;
           rookie.mode = "patrol";
           rookie.stuckMs = 0;
           rookie.dir = -rookie.dir;
           rookie.turnLock = 220;
           sprite.setVelocityX(rookie.dir * BASE_RUN_SPEED * ROOKIE_PATROL_SPEED);
         }
-      } else {
-        rookie.stuckMs = 0;
-        sprite.setVelocityX(rookie.dir * speed);
       }
     } else {
+      if (rookie.air && rookie.leftGround) {
+        rookie.air = null;
+        rookie.leftGround = false;
+        rookie.hopLock = ROOKIE_HOP_LOCK_MS;
+      }
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
       const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir);
       if (edge && rookie.turnLock <= 0) {
@@ -3255,6 +3933,8 @@
     rookie.sprite.setData("hp", Math.round(rookie.hp));
     rookie.sprite.setData("spawnX", rookie.spawnX);
     rookie.sprite.setData("visible", rookie.sprite.visible);
+    rookie.sprite.setData("mode", rookie.mode);
+    rookie.sprite.setData("air", rookie.air || "");
   }
 
   function squaresTouch() {
@@ -3263,6 +3943,9 @@
     const halfH = (PLAYER_SIZE + ROOKIE_SIZE) / 2;
     for (let i = 0; i < rookies.length; i += 1) {
       if (rookies[i].state !== "live") {
+        continue;
+      }
+      if (rookies[i].hitPush > 0 || rookies[i].stun > 0) {
         continue;
       }
       const sprite = rookies[i].sprite;
@@ -3292,11 +3975,13 @@
     invincibleTimer = INVINCIBLE_MS;
     flashTimer = INVINCIBLE_MS;
     const away = player.x < fromX ? -1 : 1;
-    player.x += away * 8;
-    player.setVelocity(away * KNOCKBACK_SPEED, KNOCKBACK_LIFT);
-    if (amount >= BOSS_CHARGE_DAMAGE) {
-      player.setVelocity(away * BOSS_KNOCKBACK_SPEED, BOSS_KNOCKBACK_LIFT);
+    const nudged = slideX(player.x, player.y, player.x + away * 8, PLAYER_SIZE / 2 - 1, PLAYER_SIZE / 2);
+    if (Math.abs(nudged - player.x) > 0.5) {
+      setPlayerX(nudged);
     }
+    const shove = amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_SPEED : KNOCKBACK_SPEED;
+    const lift = amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_LIFT : KNOCKBACK_LIFT;
+    player.setVelocity(away * shove, lift);
     knockbackTimer = KNOCKBACK_MS;
     coyoteTimer = 0;
     jumpIsRising = true;
@@ -3476,6 +4161,7 @@
       publishState(scene);
       return;
     }
+    recoverPlayerWalls(delta, false);
 
     const runSpeed = BASE_RUN_SPEED * VERTIXE_SPEED;
     const left = cursors.left.isDown || keyA.isDown || touchLeftHeld;
@@ -3608,6 +4294,7 @@
     if (playerInLift()) {
       showEnding(scene);
     }
+    recoverPlayerWalls(delta, true);
     publishState(scene);
   }
 
