@@ -154,14 +154,15 @@
   // Vertical reach of a punch, measured up and down from his center, in pixels.
   const PUNCH_HIT_HALF_HEIGHT = 28;
 
-  // A Rookie's hit points. Three punches or three shots still flatten one.
+  // A Rookie's hit points. Two shots or three punches flatten one.
   const ROOKIE_MAX_HP = 30;
 
-  // Damage from one punch. 10 of 30, so three punches still defeat a Rookie.
+  // Damage from one punch. 10 of 30, so three punches defeat a Rookie.
   const PUNCH_DAMAGE = 10;
 
-  // Damage from one cube. Same as a punch, so three shots still defeat a Rookie.
-  const SHOT_DAMAGE = 10;
+  // Damage from one cube. 15 of 30, so two shots defeat a Rookie.
+  // A shot is exactly 1.5 times a punch.
+  const SHOT_DAMAGE = 15;
 
   // How fast a punch or a shot shoves a Rookie, in pixels per second.
   // Was 170. Twice the speed covers about twice the distance in the same time.
@@ -311,22 +312,24 @@
   //
   // A big robot Rookie. Professor Cube sits in the dome.
   // He shakes, charges, and slams a wall. Stuck hands take real damage.
-  // Five solid hits in each stuck window, and about five windows, end the fight.
+  // Five solid punches in each stuck window, and about five windows, end the fight.
+  // Stuck shots are 1.5 times a punch, so the gun finishes him in fewer windows.
   // ------------------------------------------------------------
 
-  // Hit points. Five stuck windows of five big hits (24 each) empty this bar.
+  // Hit points. Five stuck windows of five big punches (24 each) empty this bar.
   const BOSS_MAX_HP = 600;
 
-  // Big hits while his hands are stuck. Punch and shot match, so either one counts.
+  // Big hits while his hands are stuck. A shot is exactly 1.5 times a punch.
   const BOSS_STUCK_PUNCH_DAMAGE = 24;
-  const BOSS_STUCK_SHOT_DAMAGE = 24;
+  const BOSS_STUCK_SHOT_DAMAGE = 36;
 
   // How many of those big hits land in one stuck window. Later hits in that window are small.
   const BOSS_STUCK_MAJOR_HITS = 5;
 
   // Little hits while he is charging, winding up, or pulling free.
+  // A shot is about 1.5 times a punch. 3 * 1.5 is 4.5, which rounds to 5.
   const BOSS_FREE_PUNCH_DAMAGE = 3;
-  const BOSS_FREE_SHOT_DAMAGE = 3;
+  const BOSS_FREE_SHOT_DAMAGE = 5;
 
   // How long the stuck hands last, in milliseconds.
   const BOSS_STUCK_MS = 2500;
@@ -385,7 +388,7 @@
   // Funny lines. The robot says one when it falls.
   const BOSS_DEFEAT_LINES = [
     "My warranty does NOT cover this!",
-    "Error 404: victory not found.",
+    "I need a nap, a wrench, and a better plan.",
     "Hands stuck. Pride stuck. Everything stuck."
   ];
 
