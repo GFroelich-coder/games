@@ -14,7 +14,7 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080/vertixe/game/`.
 
-Arrow keys or WASD run (W also jumps). Up, W, or Space jumps. Holding jump hops again each time VertiXe lands. Shift or F punches in the direction he is facing, and a punch also opens a file cabinet. Hold E to fire the Black Cube Gun once a cabinet has given it to him. M mutes the blips. There is a speaker button at the top right too.
+Arrow keys or WASD run (W also jumps). Up, W, or Space jumps. Holding jump hops again each time VertiXe lands. Shift or F punches in the direction he is facing, and a punch also opens a file cabinet. Hold E to fire the Black Cube Gun once a cabinet has given it to him. P or Esc pauses. M mutes the blips. N turns the music on or off. There are pause, touch, music, and speaker buttons at the top right too.
 
 A Rookie falls after three punches or three cube shots. Health refills at 1 point per second after the delay. Healing cabinets refill faster. The camera follows VertiXe through the lobby.
 

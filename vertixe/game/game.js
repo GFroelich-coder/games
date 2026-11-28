@@ -1,6 +1,7 @@
 // VertiXe, floor 1 of the lobby laboratory.
 // He can run, jump, punch, and — once he finds it — fire the Black Cube Gun.
-// Gray Rookie Squares patrol and chase, and hop one level when they can see him.
+// Gray Rookie Squares patrol and chase on their own platform.
+// ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level.
 // File cabinets open when he punches them.
 // A kitten is hiding somewhere. The Rookie Captain waits in a room at the end.
 // Open index.html to play.
@@ -91,9 +92,15 @@
   // After a hop or a drop, wait this long before another up-or-down chase move.
   const ROOKIE_HOP_LOCK_MS = 320;
 
+  // Chapter 1 keeps every Rookie on its own platform.
+  // false: chase along that platform while VertiXe is in view, and patrol if
+  // it gets stuck at a ledge. It does not hop up or step off to follow him.
+  // true: a later chapter can turn the one-level climb and the one-level drop back on.
+  const ROOKIES_CHANGE_LEVELS = false;
+
   // After a Rookie is flattened, it comes back at its original spawn this many milliseconds later.
-  // Was 5000. Ten seconds gives VertiXe a longer clear path.
-  const ROOKIE_RESPAWN_MS = 10000;
+  // Was 10000. Fifteen seconds gives VertiXe a longer clear path.
+  const ROOKIE_RESPAWN_MS = 15000;
 
   // Do not bring a Rookie back while VertiXe is this close to that spawn, in pixels.
   // The timer can finish first. The Rookie then waits until he walks away.
@@ -196,7 +203,7 @@
   const HEAL_CABINET_MAX = 60;
 
   // Shots the Black Cube Gun starts with when the cabinet gives it to him.
-  // There is no ammo maximum. Cabinets and drops add on top of this.
+  // The gun's total ammo has no maximum. Cabinets and drops add on top of this.
   const GUN_STARTING_AMMO = 16;
 
   // If a respawn would leave the gun empty, fill it to at least this many shots.
@@ -222,12 +229,15 @@
   // Was 0.5. 0.75 means most Rookies leave a cube, and some still don't.
   const ROOKIE_AMMO_DROP_CHANCE = 0.75;
 
-  // Shots in one Rookie drop. Was 4. There is no ammo cap, so the whole drop is added.
+  // Shots in one Rookie drop. Was 4. Stays under CH1_MAX_AMMO_PICKUP.
   const ROOKIE_AMMO_DROP_AMOUNT = 6;
 
-  // Shots in an ammo cabinet. Was 8. Bigger cabinets, and a few extra ones
-  // are placed along the floor, so the gun stays fed on the long walk.
-  const AMMO_CABINET_AMOUNT = 14;
+  // Chapter 1: one ammo pickup never grants more than this many shots.
+  // The gun cabinet's starting load is separate and is not a pickup.
+  const CH1_MAX_AMMO_PICKUP = 10;
+
+  // Shots in an ammo cabinet. Was 14. Now the chapter pickup cap.
+  const AMMO_CABINET_AMOUNT = CH1_MAX_AMMO_PICKUP;
 
   // Size of that little ammo cube on the ground.
   const AMMO_PICKUP_SIZE = 14;
@@ -283,17 +293,18 @@
   const HEALTH_BAR_WIDTH = 220;
   const HEALTH_BAR_HEIGHT = 20;
 
-  // Boss bar across the top middle, clear of the health number and the corner buttons.
+  // Boss bar across the top middle, clear of the health number and the pause button.
   const BOSS_BAR_X = 320;
   const BOSS_BAR_Y = 36;
-  const BOSS_BAR_W = 420;
+  const BOSS_BAR_W = 380;
   const BOSS_BAR_H = 16;
 
-  // Corner buttons. The touch toggle sits left of music, music sits left of mute.
+  // Corner buttons, left to right: pause, touch controls, music, mute.
   const CORNER_Y = 28;
-  const SPEAKER_X = 928;
-  const MUSIC_X = 884;
+  const PAUSE_X = 796;
   const TOUCH_TOGGLE_X = 840;
+  const MUSIC_X = 884;
+  const SPEAKER_X = 928;
 
   // ------------------------------------------------------------
   // Rookie Captain
@@ -441,8 +452,8 @@
 
   const HINT_BAR_HEIGHT = 58;
 
-  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Mute: M     Music: N     Touch controls (T)";
-  const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nMute: M     Music: N     Touch controls (T)     Keys work too";
+  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Pause: P or Esc     Mute: M     Music: N     Touch controls (T)";
+  const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nPause: P or Esc     Mute: M     Music: N     Touch controls (T)     Keys work too";
 
   // Level music, eighth notes. 0 is a rest. Midi numbers, C major, upbeat.
   const LEVEL_MELODY = [
@@ -592,7 +603,8 @@
   ];
 
   // kind is "heal", "gun", or "ammo".
-  // The gun cabinet is still early, on the second step. Ammo has no maximum.
+  // The gun cabinet is still early, on the second step.
+  // Total ammo has no maximum. Each ammo pickup is capped by CH1_MAX_AMMO_PICKUP.
   const CABINETS = [
     { x: 180, platformTop: GROUND_TOP, kind: "heal" },
     { x: 640, platformTop: 848, kind: "gun" },
@@ -643,7 +655,12 @@
   let keyM;
   let keyN;
   let keyT;
+  let keyP;
+  let keyEsc;
   let hintText;
+  let gamePaused = false;
+  let pauseIcon = null;
+  let pauseNodes = null;
 
   let coyoteTimer = COYOTE_TIME_MS;
   let jumpBufferTimer = 0;
@@ -1052,6 +1069,15 @@
       updateAmmoHud();
     }
     return n;
+  }
+
+  // One cabinet or ground cube. Never more than the chapter cap.
+  function chapterPickupShots(amount) {
+    const n = Math.round(amount);
+    if (n <= 0) {
+      return 0;
+    }
+    return Math.min(CH1_MAX_AMMO_PICKUP, n);
   }
 
   function grantGun(startAmmo) {
@@ -2215,6 +2241,9 @@
     circle.setVisible(false);
     icon.setVisible(false);
     circle.on("pointerdown", function (pointer) {
+      if (gamePaused || ended) {
+        return;
+      }
       if (!pointer.wasTouch && pointer.button !== 0) {
         return;
       }
@@ -2302,6 +2331,17 @@
     }
   }
 
+  function drawPauseIcon() {
+    if (!pauseIcon) {
+      return;
+    }
+    const g = pauseIcon;
+    g.clear();
+    g.fillStyle(gamePaused ? 0x8be9ff : 0xf4f6fb, 1);
+    g.fillRect(-7, -8, 4, 16);
+    g.fillRect(3, -8, 4, 16);
+  }
+
   function drawTouchIcon() {
     if (!touchIcon) {
       return;
@@ -2329,7 +2369,8 @@
     const zone = scene.add.circle(x, y, 18, 0x10141c, 0.72);
     zone.setStrokeStyle(2, 0xf4f6fb, 0.75);
     zone.setScrollFactor(0);
-    zone.setDepth(52);
+    // Above the pause overlay so mute, music, touch, and pause still receive clicks.
+    zone.setDepth(72);
     zone.setInteractive({ useHandCursor: true });
     zone.setName(name);
     zone.on("pointerdown", function (pointer) {
@@ -2342,17 +2383,174 @@
     const icon = scene.add.graphics();
     icon.setPosition(x, y);
     icon.setScrollFactor(0);
-    icon.setDepth(53);
+    icon.setDepth(73);
     return icon;
   }
 
   function addCornerButtons(scene) {
+    pauseIcon = addCornerButton(scene, PAUSE_X, CORNER_Y, "pause-toggle", function () {
+      togglePause(scene);
+    });
+    drawPauseIcon();
     speakerIcon = addCornerButton(scene, SPEAKER_X, CORNER_Y, "mute-toggle", toggleMute);
     drawSpeakerIcon();
     musicIcon = addCornerButton(scene, MUSIC_X, CORNER_Y, "music-toggle", toggleMusic);
     drawMusicIcon();
     touchIcon = addCornerButton(scene, TOUCH_TOGGLE_X, CORNER_Y, "touch-toggle", toggleTouchControls);
     drawTouchIcon();
+  }
+
+  function setPauseNodeLive(node, on) {
+    node.setVisible(on);
+    if (!node.getData("pauseInput")) {
+      return;
+    }
+    if (on) {
+      if (node.getData("pauseHand")) {
+        node.setInteractive({ useHandCursor: true });
+      } else {
+        node.setInteractive();
+      }
+    } else if (node.input) {
+      node.disableInteractive();
+    }
+  }
+
+  function buildPauseOverlay(scene) {
+    if (pauseNodes) {
+      return;
+    }
+    const nodes = [];
+    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 0.72);
+    dim.setScrollFactor(0);
+    dim.setDepth(48);
+    dim.setName("pause-dim");
+    dim.setData("pauseInput", true);
+    nodes.push(dim);
+    const title = scene.add.text(VIEW_WIDTH / 2, 168, "PAUSED", {
+      fontFamily: FONT,
+      fontSize: "48px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      stroke: "#10141e",
+      strokeThickness: 6
+    });
+    title.setOrigin(0.5);
+    title.setScrollFactor(0);
+    title.setDepth(58);
+    title.setName("pause-title");
+    nodes.push(title);
+    function addChoice(y, width, label, name, onDown) {
+      const button = scene.add.rectangle(VIEW_WIDTH / 2, y, width, 56, 0x8be9ff, 1);
+      button.setScrollFactor(0);
+      button.setDepth(60);
+      button.setName(name);
+      button.setData("pauseInput", true);
+      button.setData("pauseHand", true);
+      button.on("pointerdown", function (pointer) {
+        if (!gamePaused) {
+          return;
+        }
+        if (!pointer.wasTouch && pointer.button !== 0) {
+          return;
+        }
+        onDown();
+      });
+      const text = scene.add.text(VIEW_WIDTH / 2, y, label, {
+        fontFamily: FONT,
+        fontSize: "22px",
+        fontStyle: "bold",
+        color: "#102028"
+      });
+      text.setOrigin(0.5);
+      text.setScrollFactor(0);
+      text.setDepth(61);
+      nodes.push(button, text);
+    }
+    addChoice(268, 220, "Resume", "pause-resume", function () {
+      resumeGame(scene);
+    });
+    addChoice(344, 420, "Restart from checkpoint", "pause-restart", function () {
+      restartFromCheckpoint(scene);
+    });
+    pauseNodes = nodes;
+    for (let i = 0; i < nodes.length; i += 1) {
+      setPauseNodeLive(nodes[i], false);
+    }
+  }
+
+  function setPauseOverlay(scene, on) {
+    buildPauseOverlay(scene);
+    for (let i = 0; i < pauseNodes.length; i += 1) {
+      setPauseNodeLive(pauseNodes[i], on);
+    }
+  }
+
+  function pauseGame(scene) {
+    if (gamePaused || ended) {
+      return;
+    }
+    gamePaused = true;
+    jumpBufferTimer = 0;
+    punchRequested = false;
+    scene.physics.pause();
+    scene.tweens.pauseAll();
+    scene.time.paused = true;
+    scene.cameras.main.stopFollow();
+    applyMusicGain();
+    setPauseOverlay(scene, true);
+    drawPauseIcon();
+  }
+
+  function resumeGame(scene) {
+    if (!gamePaused) {
+      return;
+    }
+    gamePaused = false;
+    setPauseOverlay(scene, false);
+    scene.time.paused = false;
+    scene.tweens.resumeAll();
+    scene.physics.resume();
+    if (player) {
+      scene.cameras.main.startFollow(player, true, 0.12, 0.12);
+    }
+    applyMusicGain();
+    drawPauseIcon();
+  }
+
+  function togglePause(scene) {
+    if (ended) {
+      return;
+    }
+    if (gamePaused) {
+      resumeGame(scene);
+    } else {
+      pauseGame(scene);
+    }
+  }
+
+  function restartFromCheckpoint(scene) {
+    if (!gamePaused) {
+      return;
+    }
+    resumeGame(scene);
+    respawnPlayer();
+  }
+
+  function swallowPausedInputs() {
+    const just = Phaser.Input.Keyboard.JustDown;
+    just(keyF);
+    just(keyShift);
+    just(keyE);
+    just(keySpace);
+    just(keyW);
+    just(keyA);
+    just(keyD);
+    just(cursors.up);
+    just(cursors.down);
+    just(cursors.left);
+    just(cursors.right);
+    punchRequested = false;
   }
 
   function unlockAudio() {
@@ -2455,7 +2653,7 @@
   }
 
   function scheduleMusic() {
-    if (!audioCtx || !musicGraph) {
+    if (!audioCtx || !musicGraph || gamePaused) {
       return;
     }
     schedulePattern({ bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS }, levelCursor, levelGain, false);
@@ -2468,7 +2666,7 @@
     }
     musicGraph = true;
     musicMaster = audioCtx.createGain();
-    musicMaster.gain.value = musicOn ? MUSIC_VOLUME : 0;
+    musicMaster.gain.value = musicOn && !gamePaused ? MUSIC_VOLUME : 0;
     musicMaster.connect(audioCtx.destination);
     levelGain = audioCtx.createGain();
     bossGain = audioCtx.createGain();
@@ -2488,9 +2686,15 @@
       return;
     }
     const now = audioCtx.currentTime;
+    const target = musicOn && !gamePaused ? MUSIC_VOLUME : 0;
     musicMaster.gain.cancelScheduledValues(now);
     musicMaster.gain.setValueAtTime(musicMaster.gain.value, now);
-    musicMaster.gain.linearRampToValueAtTime(musicOn ? MUSIC_VOLUME : 0, now + 0.12);
+    // A pause cuts the loop immediately. Turning music on or off still blends.
+    if (gamePaused) {
+      musicMaster.gain.setValueAtTime(0, now);
+      return;
+    }
+    musicMaster.gain.linearRampToValueAtTime(target, now + 0.12);
   }
 
   function toggleMusic() {
@@ -2731,10 +2935,12 @@
     keyM = scene.input.keyboard.addKey(codes.M);
     keyN = scene.input.keyboard.addKey(codes.N);
     keyT = scene.input.keyboard.addKey(codes.T);
+    keyP = scene.input.keyboard.addKey(codes.P);
+    keyEsc = scene.input.keyboard.addKey(codes.ESC);
     scene.input.keyboard.addCapture([
       codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
       codes.SPACE, codes.W, codes.A, codes.S, codes.D,
-      codes.F, codes.E, codes.M, codes.N, codes.T, codes.SHIFT
+      codes.F, codes.E, codes.M, codes.N, codes.T, codes.P, codes.ESC, codes.SHIFT
     ]);
     scene.input.keyboard.on("keydown", unlockAudio);
     scene.cameras.main.startFollow(player, true, 0.12, 0.12);
@@ -3379,7 +3585,7 @@
         floatText(scene, x, y - 22, "+" + shown(gained) + " ammo", "#f4f6fb");
       }
     } else {
-      const gained = addAmmo(cab.getData("ammo") || 0);
+      const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
         floatText(scene, x, y, "+" + shown(gained) + " ammo", "#f4f6fb");
       }
@@ -3497,12 +3703,16 @@
   }
 
   function spawnPickup(scene, x, feetY, amount) {
+    const shots = chapterPickupShots(amount);
+    if (shots <= 0) {
+      return;
+    }
     const y = feetY - AMMO_PICKUP_SIZE / 2 - 2;
     const sprite = scene.add.rectangle(x, y, AMMO_PICKUP_SIZE, AMMO_PICKUP_SIZE, 0x141820);
     sprite.setStrokeStyle(2, 0x8be9ff);
     sprite.setDepth(7);
     sprite.setName("ammo-pickup");
-    pickups.push({ sprite: sprite, amount: amount, baseY: y });
+    pickups.push({ sprite: sprite, amount: shots, baseY: y });
   }
 
   function updatePickups(time) {
@@ -3802,7 +4012,7 @@
     }
     const margin = rookie.mode === "chase" ? ROOKIE_CHASE_MARGIN : 0;
     const sees = rookieInView(sprite, margin);
-    const levelChanged = rookie.gaveUp && player && player.body &&
+    const levelChanged = ROOKIES_CHANGE_LEVELS && rookie.gaveUp && player && player.body &&
       Math.abs(player.body.bottom - rookie.gaveUpFeet) > ROOKIE_REACH_SLACK + 8;
     if (!sees) {
       rookie.gaveUp = false;
@@ -3872,13 +4082,13 @@
       const wall = blockedAhead(sprite, rookie.dir);
       const edge = noFoot || wall;
       if (!edge) {
-        if (tryHopOverhead(rookie, sprite)) {
+        if (ROOKIES_CHANGE_LEVELS && tryHopOverhead(rookie, sprite)) {
           // Hopping onto the platform directly above. One level only.
         } else {
           rookie.stuckMs = 0;
           sprite.setVelocityX(rookie.dir * speed);
         }
-      } else if (tryVertical(rookie, sprite, noFoot)) {
+      } else if (ROOKIES_CHANGE_LEVELS && tryVertical(rookie, sprite, noFoot)) {
         // Leave stuckMs alone. A hop that does not reach a new level
         // still counts toward giving up and patrolling.
       } else {
@@ -4142,6 +4352,7 @@
     scene.registry.set("liftOpen", !!(lift && lift.open));
     scene.registry.set("doorClosed", !!doorClosed);
     scene.registry.set("respawnX", respawnX);
+    scene.registry.set("paused", !!gamePaused);
   }
 
   function update(time, delta) {
@@ -4156,8 +4367,17 @@
     if (Phaser.Input.Keyboard.JustDown(keyT)) {
       toggleTouchControls();
     }
+    if (!ended && (Phaser.Input.Keyboard.JustDown(keyP) || Phaser.Input.Keyboard.JustDown(keyEsc))) {
+      togglePause(scene);
+    }
     ensureMusicGraph();
     if (ended) {
+      publishState(scene);
+      return;
+    }
+    if (gamePaused) {
+      swallowPausedInputs();
+      paintTouchButtons();
       publishState(scene);
       return;
     }
