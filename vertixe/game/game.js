@@ -1,7 +1,7 @@
-// VertiXe lobby test.
-// A white square with two fists. He can run, jump, punch, and — once he finds it —
-// fire the Black Cube Gun. Gray Rookie Squares patrol, chase, and pace again if they
-// get stuck. File cabinets open when he punches them. A kitten is hiding somewhere.
+// VertiXe, floor 1 of the lobby laboratory.
+// He can run, jump, punch, and — once he finds it — fire the Black Cube Gun.
+// Gray Rookie Squares patrol and chase. File cabinets open when he punches them.
+// A kitten is hiding somewhere. The Rookie Captain waits in a room at the end.
 // Open index.html to play.
 // Change one number at a time, then reload.
 
@@ -20,7 +20,7 @@
   // Tuning knobs
   //
   // These numbers change how VertiXe, his punch, the gun, the Rookies,
-  // the cabinets, the kitten, and the buttons feel.
+  // the cabinets, the kitten, the boss, the music, and the buttons feel.
   // Try one change at a time, then reload the page.
   // ------------------------------------------------------------
 
@@ -39,9 +39,6 @@
   const FALL_GRAVITY = 2300;
 
   // Upward speed at the moment of a jump. Negative means up.
-  // Height grows with speed times speed. This is about 30% higher than the
-  // old -540 hop, because -540 * sqrt(1.3) is about -616.
-  // Gravity stays the same, so the hop is taller and still snappy.
   const JUMP_VELOCITY = -616;
 
   // Fastest he is allowed to fall. Stops him dropping through thin floors.
@@ -58,28 +55,31 @@
   const SHOW_HITBOXES = false;
 
   // Rookie chase speed, on the same scale as VERTIXE_SPEED.
-  // 0.75 means three quarters of VertiXe when VERTIXE_SPEED is 1.0.
-  const ROOKIE_SPEED = 0.75;
+  // Was 0.75. Now 70% of that (0.75 * 0.7 = 0.525), so a chase is easier to outrun.
+  const ROOKIE_SPEED = 0.525;
 
-  // Rookie patrol speed, on that same scale. Slower than the chase,
-  // so a Rookie is calm until VertiXe is on screen.
-  const ROOKIE_PATROL_SPEED = 0.4;
+  // Rookie patrol speed, on that same scale. Was 0.4. Now 70% of that (0.28).
+  const ROOKIE_PATROL_SPEED = 0.28;
 
   // How far past the screen a chasing Rookie still follows, in pixels.
-  // 0 would stop the chase the instant it leaves the camera.
   const ROOKIE_CHASE_MARGIN = 32;
 
   // How far ahead of its feet a Rookie looks for a ledge, in pixels.
   const LEDGE_LOOK = 8;
 
   // If a chasing Rookie cannot take a step toward VertiXe for this long,
-  // it gives up and patrols back and forth until the path is open again.
-  // 1000 is one second. Bigger means it stares at the ledge longer.
+  // it gives up and patrols until the path is open again.
   const ROOKIE_STUCK_MS = 1000;
 
-  // How close, in pixels, their feet must be for a Rookie to decide it can
-  // walk over to VertiXe. A step taller than this is "I can't reach him."
+  // How close, in pixels, their feet must be for a Rookie to decide it can walk over.
   const ROOKIE_REACH_SLACK = 20;
+
+  // After a Rookie is flattened, it comes back at its original spawn this many milliseconds later.
+  const ROOKIE_RESPAWN_MS = 5000;
+
+  // Do not bring a Rookie back while VertiXe is this close to that spawn, in pixels.
+  // The timer can finish first. The Rookie then waits until he walks away.
+  const ROOKIE_RESPAWN_CLEARANCE = 150;
 
   // Hit points. The bar at the top of the screen shows this.
   const MAX_HEALTH = 100;
@@ -94,7 +94,6 @@
   const REGEN_DELAY_MS = 2000;
 
   // Hit points restored per second, once the delay has passed.
-  // 1 is a slow refill. A healing cabinet calls heal() for a bigger burst.
   const REGEN_PER_SECOND = 1;
 
   // After a hit, he cannot be hurt again for this many milliseconds.
@@ -109,7 +108,7 @@
   // How fast a hit shoves VertiXe away, in pixels per second.
   const KNOCKBACK_SPEED = 340;
 
-  // Upward shove on a hit. Negative means up. Smaller than a full jump.
+  // Upward shove on a hit. Negative means up.
   const KNOCKBACK_LIFT = -280;
 
   // How long left and right are ignored after a hit, so the shove can be seen.
@@ -119,39 +118,46 @@
   const PUNCH_MS = 160;
 
   // Minimum time from one punch to the next, in milliseconds.
-  // Longer than PUNCH_MS, so the fist comes back before the next punch.
-  // A press during this wait does nothing, so a fast mash cannot punch every frame.
   const PUNCH_COOLDOWN_MS = 340;
 
   // How many extra pixels the punching fist moves forward.
   const PUNCH_REACH = 20;
 
   // How far in front of VertiXe's center a punch can hit, in pixels.
-  // Just past the stretched fist. A short step, not a long reach.
   const PUNCH_RANGE = 56;
 
   // Vertical reach of a punch, measured up and down from his center, in pixels.
-  // Tall enough for a Rookie or a file cabinet on the same floor.
   const PUNCH_HIT_HALF_HEIGHT = 28;
 
-  // Punches and cube shots share this count. Three of either flattens a Rookie.
-  const ROOKIE_HITS_TO_DEFEAT = 3;
+  // A Rookie's hit points. Three punches or three shots still flatten one.
+  const ROOKIE_MAX_HP = 30;
+
+  // Damage from one punch. 10 of 30, so three punches still defeat a Rookie.
+  const PUNCH_DAMAGE = 10;
+
+  // Damage from one cube. Same as a punch, so three shots still defeat a Rookie.
+  const SHOT_DAMAGE = 10;
 
   // How fast a punch shoves a Rookie, in pixels per second.
   const ROOKIE_HIT_KNOCKBACK = 170;
 
-  // How long that shove lasts, in milliseconds. Short, so he does not fly off.
+  // How long that shove lasts, in milliseconds.
   const ROOKIE_HIT_PUSH_MS = 130;
 
   // How long a punched Rookie stays bright, in milliseconds.
   const ROOKIE_FLASH_MS = 150;
 
-  // Color of that flash. 0x8be9ff is the same light as the lab windows.
+  // Color of that flash.
   const ROOKIE_FLASH_COLOR = 0x8be9ff;
 
   // How long the flatten-and-fade takes, in milliseconds.
-  // He cannot hurt VertiXe during this.
   const ROOKIE_DEFEAT_MS = 420;
+
+  // Damage numbers on VertiXe. Warm, so they read as his hurt.
+  const PLAYER_DAMAGE_COLOR = "#ff8d7a";
+
+  // Damage numbers on Rookies and the boss. Gold, so they read as his hits.
+  const ENEMY_DAMAGE_COLOR = "#ffe08a";
 
   // File cabinet size, in pixels. Punch one to open it. Each opens once.
   const CABINET_W = 40;
@@ -161,25 +167,33 @@
   const HEAL_CABINET_MIN = 5;
   const HEAL_CABINET_MAX = 60;
 
-  // Shots the Black Cube Gun can hold. The HUD shows ammo / MAX_AMMO.
-  const MAX_AMMO = 16;
+  // Shots the Black Cube Gun starts with when the cabinet gives it to him.
+  // There is no ammo maximum. Cabinets and drops add on top of this.
+  const GUN_STARTING_AMMO = 16;
+
+  // If a respawn would leave the gun empty, fill it to at least this many shots.
+  const RESPAWN_MIN_AMMO = 6;
 
   // How long VertiXe must wait between cube shots, in milliseconds.
   // Holding E (or the Fire button) keeps firing at this pace.
-  // 240 is quick, but the clip still runs out if he sprays.
   const FIRE_COOLDOWN_MS = 240;
 
   // The cube itself. Speed is pixels per second. Life is how long it flies.
+  // The projectile stays a small black cube. The gun he holds is the pistol icon.
   const CUBE_SIZE = 12;
   const CUBE_SPEED = 520;
   const CUBE_LIFE_MS = 650;
 
+  // How big the held pistol is, compared with the HUD icon.
+  const GUN_HELD_SCALE = 1.25;
+
+  // How big the pistol looks as it pops out of the gun cabinet.
+  const GUN_POP_SCALE = 1.8;
+
   // Chance, from 0 to 1, that a defeated Rookie drops ammo.
-  // 0.5 means half of them. 1 would be every Rookie. 0 would be none.
-  // Drops start only after VertiXe has the gun.
   const ROOKIE_AMMO_DROP_CHANCE = 0.5;
 
-  // Shots in one drop. Picking it up will not go past MAX_AMMO.
+  // Shots in one drop. There is no ammo cap, so the whole drop is added.
   const ROOKIE_AMMO_DROP_AMOUNT = 4;
 
   // Size of that little ammo cube on the ground.
@@ -189,11 +203,9 @@
   const KITTEN_BONUS = 500;
 
   // How long the kitten's speech bubble stays up, in milliseconds.
-  // Long enough for a short sentence.
   const KITTEN_TALK_MS = 2100;
 
   // How fast the kitten runs off toward the lift, in pixels per second.
-  // Faster than VertiXe, so it actually gets away.
   const KITTEN_RUN_SPEED = 420;
 
   // Silly lines. The kitten says one at random. Keep them kind.
@@ -206,44 +218,163 @@
     "Follow the lift. I'll get there first."
   ];
 
-  // How long a floating "+23 HP" stays on screen, in milliseconds.
+  // How long a floating "+23 HP" or damage number stays on screen, in milliseconds.
   const FLOAT_TEXT_MS = 800;
 
-  // How loud the blips are. 0 is silent. 0.2 is a quiet game. 1 is very loud.
-  // The M key and the speaker button can mute without changing this.
+  // How loud the blips are, from 0 to 1. The M key mutes them without changing this.
   const SOUND_VOLUME = 0.2;
 
-  // On-screen buttons for tablets. Big enough for a kid's finger, and see-through
-  // so the lab still shows behind them. They also respond to a mouse click.
+  // Music is quieter than the sound effects. 0.07 sits under SOUND_VOLUME.
+  const MUSIC_VOLUME = 0.07;
+
+  // How long a music change takes to blend, in seconds.
+  const MUSIC_CROSSFADE_SEC = 0.45;
+
+  // Beats per minute. The boss loop is faster.
+  const LEVEL_BPM = 118;
+  const BOSS_BPM = 156;
+
+  // Remember whether the on-screen touch buttons are shown. "on" or "off".
+  const TOUCH_CONTROLS_KEY = "vertixe-touch-controls";
+
+  // On-screen buttons for tablets. Big enough for a kid's finger.
   const TOUCH_BUTTON_SIZE = 100;
   const TOUCH_BUTTON_ALPHA = 0.42;
   const TOUCH_BUTTON_PRESSED_ALPHA = 0.78;
   const TOUCH_BUTTON_GAP = 16;
   const TOUCH_MARGIN_X = 28;
-  // Left edge of the left arrow, tight to the side of the screen.
   const TOUCH_CLUSTER_X = 16;
-  // How high the buttons sit. Smaller y is higher. Above the floor, so they
-  // do not cover VertiXe while he stands on the ground.
   const TOUCH_BUTTON_Y = 300;
 
   // Width and height of the health bar, in pixels.
   const HEALTH_BAR_WIDTH = 220;
   const HEALTH_BAR_HEIGHT = 20;
 
+  // Boss bar across the top middle, clear of the health number and the corner buttons.
+  const BOSS_BAR_X = 320;
+  const BOSS_BAR_Y = 36;
+  const BOSS_BAR_W = 420;
+  const BOSS_BAR_H = 16;
+
+  // Corner buttons. The touch toggle sits left of music, music sits left of mute.
+  const CORNER_Y = 28;
+  const SPEAKER_X = 928;
+  const MUSIC_X = 884;
+  const TOUCH_TOGGLE_X = 840;
+
+  // ------------------------------------------------------------
+  // Rookie Captain
+  //
+  // A big robot Rookie. Professor Cube sits in the dome.
+  // He shakes, charges, and slams a wall. Stuck hands take real damage.
+  // Five solid hits in each stuck window, and about five windows, end the fight.
+  // ------------------------------------------------------------
+
+  // Hit points. Five stuck windows of five big hits (24 each) empty this bar.
+  const BOSS_MAX_HP = 600;
+
+  // Big hits while his hands are stuck. Punch and shot match, so either one counts.
+  const BOSS_STUCK_PUNCH_DAMAGE = 24;
+  const BOSS_STUCK_SHOT_DAMAGE = 24;
+
+  // How many of those big hits land in one stuck window. Later hits in that window are small.
+  const BOSS_STUCK_MAJOR_HITS = 5;
+
+  // Little hits while he is charging, winding up, or pulling free.
+  const BOSS_FREE_PUNCH_DAMAGE = 3;
+  const BOSS_FREE_SHOT_DAMAGE = 3;
+
+  // How long the stuck hands last, in milliseconds.
+  const BOSS_STUCK_MS = 2500;
+
+  // Shake and flash before the charge, in milliseconds.
+  const BOSS_TELEGRAPH_MS = 800;
+
+  // Pause after the door shuts, before the first wind-up.
+  const BOSS_INTRO_MS = 700;
+
+  // How long he tugs his hands free after a stuck, before the next wind-up.
+  const BOSS_RECOVER_MS = 450;
+
+  // Charge speed, in pixels per second. The room is wide enough to jump him.
+  const BOSS_CHARGE_SPEED = 420;
+
+  // Body size. Short enough that a full jump clears him. Wide, so he reads as big.
+  const BOSS_W = 120;
+  const BOSS_H = 68;
+
+  // Damage and shove when the charge clips VertiXe.
+  const BOSS_CHARGE_DAMAGE = 22;
+  const BOSS_KNOCKBACK_SPEED = 460;
+  const BOSS_KNOCKBACK_LIFT = -340;
+
+  // How long a hit flash lasts on the robot, in milliseconds.
+  const BOSS_FLASH_MS = 90;
+
+  // How long the robot's defeat line stays up.
+  const BOSS_DEFEAT_TALK_MS = 1400;
+
+  // How long Professor Cube's taunt stays up before he flies.
+  const CUBE_TAUNT_MS = 1200;
+
+  // How fast he rises off the screen, in pixels per second.
+  const CUBE_ESCAPE_SPEED = 420;
+
+  // How long he has to be rising before the cage breaks. Keeps the escape readable.
+  const CUBE_ESCAPE_MS = 650;
+
+  // Funny lines. The robot says one when it falls.
+  const BOSS_DEFEAT_LINES = [
+    "My warranty does NOT cover this!",
+    "Error 404: victory not found.",
+    "Hands stuck. Pride stuck. Everything stuck."
+  ];
+
+  // Professor Cube, on his way out.
+  const CUBE_TAUNT = "You haven't seen the last of me, VertiXe!";
+
+  // Blockster, VertiXe's red brother. A tank: sturdy, blunt, and kind.
+  const BLOCKSTER_SIZE = 42;
+  const BLOCKSTER_TALK_MS = 1200;
+  const BLOCKSTER_LINE = "Thanks, VertiXe. I was about to punch my way out anyway.";
+  const BLOCKSTER_RESCUED_TEXT = "Blockster rescued!";
+
+  // How long the bars take to fly off the cage, in milliseconds.
+  const CAGE_BREAK_MS = 320;
+
+  // After the rescued line appears, wait this long, then the lift opens.
+  const LIFT_AFTER_RESCUE_MS = 420;
+
+  // Feet of the cage ledge. High enough that a jump and the charge cannot touch it.
+  const CAGE_FEET_Y = 842;
+
+  // How wide a checkpoint's touch area is, so a running jump still trips it.
+  const CHECKPOINT_HALF_W = 52;
+  const CHECKPOINT_HALF_H = 160;
+
   // ------------------------------------------------------------
   // Level size
   //
-  // The view is the screen. The world is bigger, and the camera follows VertiXe.
+  // The old lobby was 4480 pixels wide. This floor is about three times that,
+  // in three phases, plus a boss room at the end. The camera follows VertiXe.
   // A full jump reaches about 112 pixels up. Keep a step under about 100.
   // ------------------------------------------------------------
 
   const VIEW_WIDTH = 960;
   const VIEW_HEIGHT = 540;
-  const WORLD_WIDTH = 4480;
   const WORLD_HEIGHT = 1200;
-
-  // Top of the floor. Smaller y is higher on the screen.
   const GROUND_TOP = 1020;
+
+  // Where each phase's checkpoint sits, and where the boss door is.
+  const PHASE2_X = 4700;
+  const PHASE3_X = 9000;
+  const BOSS_CP_X = 13300;
+  const BOSS_DOOR_X = 13440;
+  const BOSS_DOOR_W = 26;
+  const ARENA_LEFT = BOSS_DOOR_X + BOSS_DOOR_W + 30;
+  const ARENA_RIGHT = ARENA_LEFT + 1020;
+  const LIFT_X = ARENA_RIGHT + 90;
+  const WORLD_WIDTH = LIFT_X + 150;
 
   const PLAYER_SIZE = 36;
   const FIST_RADIUS = 6;
@@ -255,52 +386,138 @@
   const ROOKIE_FIST_GAP = 2;
   const ROOKIE_FIST_OFFSET = ROOKIE_SIZE / 2 + ROOKIE_FIST_GAP + ROOKIE_FIST_RADIUS;
 
-  const START_X = 78;
+  const START_X = 160;
   const START_Y = GROUND_TOP - PLAYER_SIZE / 2;
 
   const FONT = 'Inter, "Liberation Sans", "DejaVu Sans", sans-serif';
 
   const HINT_BAR_HEIGHT = 58;
 
-  // x and y are the top-left corner. h runs down toward the floor.
-  // Full blocks reach the ground and must be jumped. Thin oneWay shelves
-  // can be jumped through from below, and Rookies will not leave them.
+  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Mute: M     Music: N     Touch controls (T)";
+  const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nMute: M     Music: N     Touch controls (T)     Keys work too";
+
+  // Level music, eighth notes. 0 is a rest. Midi numbers, C major, upbeat.
+  const LEVEL_MELODY = [
+    76, 79, 81, 79, 72, 74, 76, 79,
+    81, 84, 83, 81, 79, 76, 74, 72,
+    76, 79, 81, 79, 77, 76, 74, 77,
+    76, 72, 74, 76, 79, 77, 76, 74
+  ];
+  const LEVEL_BASS = [
+    48, 0, 48, 0, 53, 0, 53, 0,
+    55, 0, 55, 0, 48, 0, 43, 0,
+    48, 0, 48, 0, 53, 0, 45, 0,
+    55, 0, 43, 0, 48, 0, 48, 0
+  ];
+
+  // Boss music. Faster, A minor, still a tune and not a scare.
+  const BOSS_MELODY = [
+    69, 72, 76, 81, 79, 76, 72, 74,
+    76, 79, 81, 84, 83, 81, 79, 76,
+    69, 72, 76, 79, 77, 76, 74, 72,
+    74, 76, 79, 76, 72, 69, 72, 76
+  ];
+  const BOSS_BASS = [
+    45, 45, 0, 45, 40, 40, 0, 40,
+    41, 41, 0, 41, 40, 40, 45, 0,
+    45, 45, 0, 45, 43, 43, 40, 0,
+    45, 45, 40, 40, 45, 0, 45, 0
+  ];
+
+  function ground(x, w, arena) {
+    return {
+      x: x,
+      y: GROUND_TOP,
+      w: w,
+      h: WORLD_HEIGHT - GROUND_TOP,
+      color: 0x2c3548,
+      lip: 0x9aa8bc,
+      arena: !!arena
+    };
+  }
+
+  function step(x, top, w) {
+    return {
+      x: x,
+      y: top,
+      w: w,
+      h: GROUND_TOP - top,
+      color: 0x46526c,
+      lip: 0xd5deea
+    };
+  }
+
+  function shelf(x, top, w) {
+    return {
+      x: x,
+      y: top,
+      w: w,
+      h: 22,
+      color: 0x46526c,
+      lip: 0xd5deea,
+      oneWay: true
+    };
+  }
+
+  // x and y are the top-left corner. Full steps reach the ground.
+  // Thin shelves can be jumped through from below. arena floors are for the
+  // boss room only: Rookies do not patrol them, so they stay out of that room.
   const SOLIDS = [
-    { x: 0, y: GROUND_TOP, w: WORLD_WIDTH, h: WORLD_HEIGHT - GROUND_TOP, color: 0x2c3548, lip: 0x9aa8bc },
+    // Phase 1, the lobby, through the phase-2 gate. Same steps as the old lab.
+    ground(0, 5080),
+    step(300, 936, 220),
+    step(500, 848, 250),
+    step(860, 948, 130),
+    shelf(1020, 868, 220),
+    step(1560, 932, 200),
+    step(1740, 844, 250),
+    shelf(2080, 860, 170),
+    step(2360, 968, 64),
+    step(2680, 930, 200),
+    step(2860, 842, 240),
+    shelf(3140, 754, 200),
+    shelf(2920, 668, 150),
+    step(3520, 936, 170),
+    step(3670, 848, 230),
+    step(3920, 960, 110),
+    shelf(4040, 900, 200),
 
-    // First two steps. The gun cabinet sits on the higher one. Rises: 84, then 88.
-    { x: 300, y: 936, w: 220, h: GROUND_TOP - 936, color: 0x46526c, lip: 0xd5deea },
-    { x: 540, y: 848, w: 210, h: GROUND_TOP - 848, color: 0x46526c, lip: 0xd5deea },
+    // Phase 2, broken islands. Gaps are about 88 pixels, a running hop.
+    ground(5168, 780),
+    step(5360, 932, 180),
+    shelf(5580, 844, 200),
+    ground(6036, 764),
+    step(6220, 948, 70),
+    ground(6888, 800),
+    step(7080, 932, 180),
+    step(7240, 844, 230),
+    shelf(7520, 756, 150),
+    ground(7776, 904),
+    shelf(8400, 940, 180),
+    ground(8768, 644),
 
-    // A low step (72) and a shelf a Rookie cannot climb down from.
-    { x: 860, y: 948, w: 130, h: GROUND_TOP - 948, color: 0x46526c, lip: 0xd5deea },
-    { x: 1020, y: 868, w: 220, h: 22, color: 0x46526c, lip: 0xd5deea, oneWay: true },
+    // Phase 3, a required climb, then stepping stones over pits.
+    ground(9532, 1080),
+    step(9780, 928, 220),
+    step(9980, 840, 280),
+    shelf(10240, 752, 180),
+    shelf(10430, 664, 160),
+    shelf(10220, 576, 160),
+    ground(10712, 240),
+    ground(11048, 220),
+    step(11364, 936, 186),
+    step(11520, 868, 316),
+    ground(11790, 1580),
+    step(12180, 936, 160),
+    step(12320, 848, 240),
+    shelf(12620, 760, 160),
 
-    // Middle stairs. Rises: 88, then 88. The side shelf is a separate ledge.
-    { x: 1560, y: 932, w: 200, h: GROUND_TOP - 932, color: 0x46526c, lip: 0xd5deea },
-    { x: 1800, y: 844, w: 190, h: GROUND_TOP - 844, color: 0x46526c, lip: 0xd5deea },
-    { x: 2080, y: 860, w: 170, h: 22, color: 0x46526c, lip: 0xd5deea, oneWay: true },
-
-    // Short pillar. VertiXe hops it. A Rookie on the ground cannot.
-    { x: 2360, y: 968, w: 64, h: GROUND_TOP - 968, color: 0x46526c, lip: 0xd5deea },
-
-    // Taller climb. The first rise is 90, which the old shorter hop could not clear. Then 88, then 88.
-    { x: 2680, y: 930, w: 200, h: GROUND_TOP - 930, color: 0x46526c, lip: 0xd5deea },
-    { x: 2920, y: 842, w: 180, h: GROUND_TOP - 842, color: 0x46526c, lip: 0xd5deea },
-    { x: 3140, y: 754, w: 200, h: 22, color: 0x46526c, lip: 0xd5deea, oneWay: true },
-
-    // Quiet shelf up and back from that high ledge. Easy to walk past.
-    { x: 2920, y: 668, w: 150, h: 22, color: 0x46526c, lip: 0xd5deea, oneWay: true },
-
-    // Last stairs, then a high ledge with one more Rookie.
-    { x: 3520, y: 936, w: 170, h: GROUND_TOP - 936, color: 0x46526c, lip: 0xd5deea },
-    { x: 3740, y: 848, w: 160, h: GROUND_TOP - 848, color: 0x46526c, lip: 0xd5deea },
-    { x: 3920, y: 960, w: 110, h: GROUND_TOP - 960, color: 0x46526c, lip: 0xd5deea },
-    { x: 4040, y: 900, w: 200, h: 22, color: 0x46526c, lip: 0xd5deea, oneWay: true }
+    // Boss room floor. Rookies ignore it.
+    ground(13350, WORLD_WIDTH - 13350, true)
   ];
 
   // Where each Rookie starts. It walks the platform under its feet.
-  // platformTop uses the same top y as the floors in SOLIDS.
+  // Anything that starts in the boss room would not come back. None do.
   const ROOKIE_SPOTS = [
     { x: 400, platformTop: 936 },
     { x: 1130, platformTop: 868 },
@@ -308,33 +525,62 @@
     { x: 2160, platformTop: 860 },
     { x: 2160, platformTop: GROUND_TOP },
     { x: 3240, platformTop: 754 },
-    { x: 4140, platformTop: 900 }
+    { x: 4140, platformTop: 900 },
+    { x: 4900, platformTop: GROUND_TOP },
+    { x: 5300, platformTop: GROUND_TOP },
+    { x: 5680, platformTop: 844 },
+    { x: 6500, platformTop: GROUND_TOP },
+    { x: 7000, platformTop: GROUND_TOP },
+    { x: 7590, platformTop: 756 },
+    { x: 8200, platformTop: GROUND_TOP },
+    { x: 9320, platformTop: GROUND_TOP },
+    { x: 9640, platformTop: GROUND_TOP },
+    { x: 10500, platformTop: GROUND_TOP },
+    { x: 10840, platformTop: GROUND_TOP },
+    { x: 11740, platformTop: 868 },
+    { x: 12020, platformTop: GROUND_TOP },
+    { x: 12780, platformTop: GROUND_TOP },
+    { x: 13020, platformTop: GROUND_TOP }
   ];
 
   // kind is "heal", "gun", or "ammo".
-  // Heal cabinets pick a random number from HEAL_CABINET_MIN to HEAL_CABINET_MAX.
-  // ammo is how many shots a gun or ammo cabinet adds, and it will not pass MAX_AMMO.
-  // The gun is early, up the first steps. Ammo is a little later, on the ground.
+  // The gun cabinet is still early, on the second step. Ammo has no maximum.
   const CABINETS = [
     { x: 180, platformTop: GROUND_TOP, kind: "heal" },
-    { x: 640, platformTop: 848, kind: "gun", ammo: 8 },
+    { x: 640, platformTop: 848, kind: "gun" },
     { x: 1280, platformTop: GROUND_TOP, kind: "ammo", ammo: 8 },
     { x: 1660, platformTop: 932, kind: "heal" },
     { x: 3010, platformTop: 842, kind: "heal" },
-    { x: 3820, platformTop: 848, kind: "heal" }
+    { x: 3820, platformTop: 848, kind: "heal" },
+    { x: 4360, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 5440, platformTop: 932, kind: "heal" },
+    { x: 6600, platformTop: GROUND_TOP, kind: "ammo", ammo: 8 },
+    { x: 7380, platformTop: 844, kind: "heal" },
+    { x: 8000, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 9200, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 9600, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 10100, platformTop: 840, kind: "heal" },
+    { x: 12080, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 12480, platformTop: 848, kind: "ammo", ammo: 8 },
+    { x: 12920, platformTop: GROUND_TOP, kind: "heal" },
+    { x: 13240, platformTop: GROUND_TOP, kind: "heal" }
   ];
 
-  // Where the kitten sits. x is the center. platformTop is the shelf it stands on.
-  const KITTEN_SPOT = { x: 2990, platformTop: 668 };
+  // The kitten sits up and back from the phase-3 climb. Easy to walk past.
+  const KITTEN_SPOT = { x: 10300, platformTop: 576 };
 
-  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Mute: M";
-  const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets     Mute: M\nKeys work too: Arrows or WASD, Shift or F, hold E";
+  const CHECKPOINT_SPOTS = [
+    { x: 160, platformTop: GROUND_TOP },
+    { x: PHASE2_X, platformTop: GROUND_TOP },
+    { x: PHASE3_X, platformTop: GROUND_TOP },
+    { x: BOSS_CP_X, platformTop: GROUND_TOP }
+  ];
 
   let player;
   let leftFist;
   let rightFist;
   let shadow;
-  let gunBadge;
+  let heldGun;
   let cursors;
   let keyA;
   let keyD;
@@ -344,24 +590,23 @@
   let keyShift;
   let keyE;
   let keyM;
+  let keyN;
+  let keyT;
   let hintText;
 
   let coyoteTimer = COYOTE_TIME_MS;
   let jumpBufferTimer = 0;
-  // True while a jump is still going up, so one press cannot become two jumps in the same hop.
   let jumpIsRising = false;
   let runTime = 0;
-  // 1 faces right, -1 faces left. A punch and a shot use the direction he is already facing.
   let facing = 1;
-  // Direction locked in when the punch starts, so turning mid-swing does not swap fists.
   let punchFacing = 1;
   let punchTimer = 0;
   let punchCooldown = 0;
-  // Set by the Punch button. Cleared on the next update, whether or not the punch starts.
   let punchRequested = false;
 
   let health = MAX_HEALTH;
   let regenDelay = 0;
+  let regenBank = 0;
   let invincibleTimer = 0;
   let flashTimer = 0;
   let knockbackTimer = 0;
@@ -373,6 +618,8 @@
   let cabinets = [];
   let shots = [];
   let pickups = [];
+  let checkpoints = [];
+  let dynamicSolids = [];
 
   let hasGun = false;
   let ammo = 0;
@@ -380,13 +627,25 @@
   let gunIcon;
   let ammoText;
 
-  // Secret points. The kitten adds KITTEN_BONUS once.
   let secretScore = 0;
   let kitten = null;
 
   let audioCtx = null;
   let muted = false;
+  let musicOn = true;
+  let musicTrack = "level";
+  let musicGraph = false;
+  let musicMaster = null;
+  let levelGain = null;
+  let bossGain = null;
+  let musicTimer = null;
+  let noiseBuf = null;
+  const levelCursor = { time: 0, step: 0 };
+  const bossCursor = { time: 0, step: 0 };
+
   let speakerIcon = null;
+  let musicIcon = null;
+  let touchIcon = null;
 
   let touchOn = null;
   let touchLeftHeld = false;
@@ -395,6 +654,26 @@
   let touchFireHeld = false;
   let touchButtons = [];
   const heldPointers = { left: null, right: null, jump: null, punch: null, fire: null };
+
+  let respawnX = START_X;
+  let respawnTop = GROUND_TOP;
+  let activeCp = 0;
+
+  let boss = null;
+  let blockster = null;
+  let lift = null;
+  let doorBody = null;
+  let doorVisual = null;
+  let doorClosed = false;
+  let stuckLabel = null;
+  let speech = null;
+  let bossBar = null;
+  let ended = false;
+  let solidsGroup = null;
+
+  function shown(n) {
+    return String(Math.round(n));
+  }
 
   function textureFor(scene, color) {
     const key = "solid-" + color.toString(16);
@@ -417,17 +696,12 @@
   function drawLab(scene) {
     const wall = scene.add.graphics();
     wall.setDepth(0);
-
     wall.fillStyle(0x121722, 1);
     wall.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-
-    // Columns of the skyscraper frame.
     wall.fillStyle(0x0c1018, 1);
     for (let x = 0; x < WORLD_WIDTH; x += 240) {
       wall.fillRect(x, 0, 12, GROUND_TOP);
     }
-
-    // Windows on the back wall. A few of them are lit.
     const cols = Math.ceil(WORLD_WIDTH / 38);
     const rows = Math.ceil(GROUND_TOP / 54);
     for (let col = 0; col < cols; col += 1) {
@@ -442,12 +716,9 @@
         wall.fillRect(x, y, 12, 18);
       }
     }
-
-    // Pale vertical lights, like lift shafts.
     wall.fillStyle(0x8be9ff, 0.2);
     wall.fillRect(34, 0, 2, GROUND_TOP);
     wall.fillRect(WORLD_WIDTH - 120, 0, 2, GROUND_TOP);
-
     wall.fillStyle(0x0c1018, 1);
     wall.fillRect(0, 0, 8, WORLD_HEIGHT);
     wall.fillRect(WORLD_WIDTH - 8, 0, 8, WORLD_HEIGHT);
@@ -462,67 +733,76 @@
     block.setDisplaySize(solid.w, solid.h);
     block.refreshBody();
     block.setDepth(1);
-
-    // Thin shelves only collide from above, so the edge does not snag him.
     if (solid.oneWay) {
       block.body.checkCollision.left = false;
       block.body.checkCollision.right = false;
       block.body.checkCollision.down = false;
     }
-
     const lip = scene.add.rectangle(solid.x + solid.w / 2, solid.y + 3, solid.w, 6, solid.lip);
     lip.setDepth(2);
-
-    // A tiny lab light on the corner. Not on the ground strip.
     if (solid.y < GROUND_TOP) {
       const light = scene.add.rectangle(solid.x + 12, solid.y + 3, 10, 6, 0x8be9ff);
       light.setDepth(3);
     }
   }
 
-  function addLiftDoor(scene) {
-    const x = WORLD_WIDTH - 86;
-    const doorH = 128;
-    const doorW = 58;
-    const g = scene.add.graphics();
-    g.setDepth(3);
-    g.fillStyle(0x0c1018, 1);
-    g.fillRect(x, GROUND_TOP - doorH, doorW, doorH);
-    g.lineStyle(3, 0x8be9ff, 0.85);
-    g.strokeRect(x, GROUND_TOP - doorH, doorW, doorH);
-    g.lineStyle(2, 0x8be9ff, 0.45);
-    g.lineBetween(x + doorW / 2, GROUND_TOP - doorH, x + doorW / 2, GROUND_TOP);
-    const label = scene.add.text(x + doorW / 2, GROUND_TOP - doorH - 16, "LIFT", {
-      fontFamily: FONT,
-      fontSize: "14px",
-      fontStyle: "bold",
-      color: "#8be9ff"
-    });
-    label.setOrigin(0.5, 1);
-    label.setDepth(4);
+  function platformUnder(x, top) {
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const s = SOLIDS[i];
+      if (s.arena) {
+        continue;
+      }
+      if (x >= s.x + 6 && x <= s.x + s.w - 6 && Math.abs(s.y - top) <= 1) {
+        return true;
+      }
+    }
+    return false;
   }
 
-  function addSigns(scene) {
-    // Placed in the starting view. The camera sits low because the lab is tall.
-    const title = scene.add.text(48, 790, "LOBBY LABORATORY", {
+  function checkLevelSpots() {
+    const spots = [];
+    for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
+      spots.push(["rookie", ROOKIE_SPOTS[i].x, ROOKIE_SPOTS[i].platformTop]);
+    }
+    for (let i = 0; i < CABINETS.length; i += 1) {
+      spots.push(["cabinet", CABINETS[i].x, CABINETS[i].platformTop]);
+    }
+    spots.push(["kitten", KITTEN_SPOT.x, KITTEN_SPOT.platformTop]);
+    for (let i = 0; i < CHECKPOINT_SPOTS.length; i += 1) {
+      spots.push(["checkpoint", CHECKPOINT_SPOTS[i].x, CHECKPOINT_SPOTS[i].platformTop]);
+    }
+    for (let i = 0; i < spots.length; i += 1) {
+      if (!platformUnder(spots[i][1], spots[i][2])) {
+        console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
+      }
+    }
+  }
+
+  function addSign(scene, x, y, text) {
+    const label = scene.add.text(x, y, text, {
       fontFamily: FONT,
       fontSize: "22px",
       fontStyle: "bold",
       color: "#8be9ff"
     });
-    title.setDepth(4);
+    label.setDepth(4);
+  }
 
+  function addSigns(scene) {
+    addSign(scene, 48, 790, "LOBBY LABORATORY");
     const note = scene.add.text(48, 822, "Punch a file cabinet", {
       fontFamily: FONT,
       fontSize: "16px",
       color: "#c9cfdb"
     });
     note.setDepth(4);
+    addSign(scene, PHASE2_X - 20, 790, "GLASS ATRIUM");
+    addSign(scene, PHASE3_X - 20, 790, "UPPER STACKS");
+    addSign(scene, BOSS_CP_X - 160, 790, "TESTING BAY");
 
     const bar = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT - HINT_BAR_HEIGHT / 2, VIEW_WIDTH, HINT_BAR_HEIGHT, 0x090b10, 0.78);
     bar.setScrollFactor(0);
     bar.setDepth(20);
-
     hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, KEYBOARD_HINT, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -531,6 +811,72 @@
     });
     hintText.setScrollFactor(0);
     hintText.setDepth(21);
+  }
+
+  function addCheckpoint(scene, spec, index) {
+    const x = spec.x;
+    const top = spec.platformTop;
+    const pole = scene.add.rectangle(x, top - 28, 8, 56, 0x2c3548);
+    pole.setDepth(3);
+    const lamp = scene.add.circle(x, top - 64, 10, 0x1c2230);
+    lamp.setStrokeStyle(2, 0x5a6a80, 1);
+    lamp.setDepth(4);
+    lamp.setName("cp-" + index);
+    const cp = {
+      index: index,
+      x: x,
+      platformTop: top,
+      lit: false,
+      pole: pole,
+      lamp: lamp
+    };
+    checkpoints.push(cp);
+    return cp;
+  }
+
+  function paintCheckpoint(cp) {
+    if (cp.lit) {
+      cp.lamp.setFillStyle(0x8be9ff, 1);
+      cp.lamp.setStrokeStyle(3, 0xd8fbff, 1);
+      cp.pole.setFillStyle(0x8be9ff);
+    } else {
+      cp.lamp.setFillStyle(0x1c2230, 1);
+      cp.lamp.setStrokeStyle(2, 0x5a6a80, 1);
+      cp.pole.setFillStyle(0x2c3548);
+    }
+    cp.lamp.setData("lit", cp.lit);
+  }
+
+  function activateCheckpoint(cp, silent) {
+    const first = !cp.lit;
+    cp.lit = true;
+    paintCheckpoint(cp);
+    if (cp.index >= activeCp) {
+      activeCp = cp.index;
+      respawnX = cp.x;
+      respawnTop = cp.platformTop;
+    }
+    if (first && !silent) {
+      floatText(cp.lamp.scene, cp.x, cp.platformTop - 86, "Checkpoint!", "#d7f7ff", 16);
+      playSound("checkpoint");
+    }
+  }
+
+  function updateCheckpoints() {
+    if (!player || !player.body) {
+      return;
+    }
+    for (let i = 0; i < checkpoints.length; i += 1) {
+      const cp = checkpoints[i];
+      if (cp.lit && cp.index <= activeCp) {
+        continue;
+      }
+      const dx = Math.abs(player.x - cp.x);
+      const feet = player.body.bottom;
+      if (dx < CHECKPOINT_HALF_W && Math.abs(feet - cp.platformTop) < CHECKPOINT_HALF_H) {
+        activateCheckpoint(cp, false);
+      }
+    }
   }
 
   function addHealthBar(scene) {
@@ -542,7 +888,6 @@
     });
     label.setScrollFactor(0);
     label.setDepth(24);
-
     const barX = 16;
     const barY = 40;
     const back = scene.add.rectangle(
@@ -556,15 +901,13 @@
     back.setStrokeStyle(3, 0xd5deea, 0.95);
     back.setScrollFactor(0);
     back.setDepth(24);
-
     const innerW = HEALTH_BAR_WIDTH - 8;
     const innerH = HEALTH_BAR_HEIGHT - 8;
     healthFill = scene.add.rectangle(barX + 4, barY, innerW, innerH, 0x8be9ff);
     healthFill.setOrigin(0, 0.5);
     healthFill.setScrollFactor(0);
     healthFill.setDepth(25);
-
-    healthValueText = scene.add.text(barX + HEALTH_BAR_WIDTH + 12, barY, String(MAX_HEALTH), {
+    healthValueText = scene.add.text(barX + HEALTH_BAR_WIDTH + 12, barY, shown(MAX_HEALTH), {
       fontFamily: FONT,
       fontSize: "18px",
       fontStyle: "bold",
@@ -573,7 +916,6 @@
     healthValueText.setOrigin(0, 0.5);
     healthValueText.setScrollFactor(0);
     healthValueText.setDepth(25);
-
     updateHealthBar();
   }
 
@@ -582,7 +924,6 @@
       return;
     }
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    // Light metal, so the little gun shows up on the dark bar.
     g.fillStyle(0xd5deea, 1);
     g.fillRect(1, 5, 20, 6);
     g.fillRect(5, 10, 5, 7);
@@ -601,8 +942,7 @@
     gunIcon.setScrollFactor(0);
     gunIcon.setDepth(25);
     gunIcon.setVisible(false);
-
-    ammoText = scene.add.text(48, 74, "0 / " + MAX_AMMO, {
+    ammoText = scene.add.text(48, 74, "0", {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -618,7 +958,7 @@
     if (!ammoText) {
       return;
     }
-    ammoText.setText(ammo + " / " + MAX_AMMO);
+    ammoText.setText(shown(ammo));
     ammoText.setColor(ammo <= 0 ? "#ffb086" : "#f4f6fb");
   }
 
@@ -637,12 +977,10 @@
     const low = ratio <= LOW_HEALTH_FRACTION;
     healthFill.setScale(Math.max(ratio, 0.001), 1);
     healthFill.setFillStyle(low ? 0xffb086 : 0x8be9ff, 1);
-    healthValueText.setText(String(Math.round(health)));
+    healthValueText.setText(shown(health));
     healthValueText.setColor(low ? "#ffb086" : "#f4f6fb");
   }
 
-  // Refill hook. Passive regen uses this. Cabinets call it with a bigger amount.
-  // Returns how many points were actually added (0 if he was already full).
   function heal(amount) {
     if (health <= 0 || amount <= 0) {
       return 0;
@@ -654,23 +992,20 @@
   }
 
   function addAmmo(amount) {
-    if (amount <= 0) {
+    const n = Math.round(amount);
+    if (n <= 0) {
       return 0;
     }
-    const before = ammo;
-    ammo = Math.min(MAX_AMMO, ammo + amount);
+    ammo += n;
     if (hasGun) {
       updateAmmoHud();
     }
-    return ammo - before;
+    return n;
   }
 
   function grantGun(startAmmo) {
     const first = !hasGun;
     hasGun = true;
-    if (gunBadge) {
-      gunBadge.setVisible(true);
-    }
     if (first) {
       showAmmoHud();
       applyTouchVisibility();
@@ -684,18 +1019,53 @@
     }
     const s = ROOKIE_SIZE;
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    // Light rim so the gray square reads against the darker platforms.
     g.fillStyle(0x9aa3b5, 1);
     g.fillRect(0, 0, s, s);
     g.fillStyle(0x5c6778, 1);
     g.fillRect(3, 3, s - 6, s - 6);
-    // One helmet band. No eyes — squares do not have faces.
     g.fillStyle(0x2c3340, 1);
     g.fillRect(3, 3, s - 6, 8);
-    // A lab stripe along the bottom. One bar, not eyes.
     g.fillStyle(0x8be9ff, 1);
     g.fillRect(8, s - 8, s - 16, 3);
     g.generateTexture("rookie", s, s);
+    g.destroy();
+  }
+
+  function makeBlocksterTexture(scene) {
+    if (scene.textures.exists("blockster")) {
+      return;
+    }
+    const s = BLOCKSTER_SIZE;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x7a1418, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0xe23b3b, 1);
+    g.fillRect(4, 4, s - 8, s - 8);
+    g.fillStyle(0xff8d86, 1);
+    g.fillRect(4, 4, s - 8, 7);
+    g.fillStyle(0x6e1212, 1);
+    g.fillRect(4, s - 14, s - 8, 8);
+    g.fillStyle(0xffd0c9, 1);
+    g.fillRect(8, s - 12, s - 16, 3);
+    g.generateTexture("blockster", s, s);
+    g.destroy();
+  }
+
+  function makeProfessorTexture(scene) {
+    if (scene.textures.exists("professor")) {
+      return;
+    }
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0xd8d0c4, 1);
+    g.fillRect(2, 12, 22, 14);
+    g.fillStyle(0x8d97a8, 1);
+    g.fillRect(6, 2, 14, 14);
+    g.fillStyle(0x16343a, 1);
+    g.fillRect(7, 7, 12, 4);
+    g.fillStyle(0x37d6c5, 1);
+    g.fillRect(8, 8, 4, 2);
+    g.fillRect(14, 8, 4, 2);
+    g.generateTexture("professor", 26, 26);
     g.destroy();
   }
 
@@ -709,8 +1079,6 @@
     paintCabinet(closed, 0, w, h, false);
     closed.generateTexture("cabinet", w, h);
     closed.destroy();
-
-    // Extra space above the body so the open drawer can show a sheet of paper.
     const opened = scene.make.graphics({ x: 0, y: 0, add: false });
     paintCabinet(opened, 14, w, h, true);
     opened.generateTexture("cabinet-open", w, h + 14);
@@ -725,7 +1093,6 @@
     g.fillRect(2, y0 + 2, w - 4, h - 6);
     g.fillStyle(0xd5deea, 1);
     g.fillRect(2, y0 + 2, w - 4, 4);
-
     const drawerTop = y0 + 10;
     const dh = 12;
     for (let i = 0; i < 3; i += 1) {
@@ -742,16 +1109,13 @@
       g.fillStyle(0x8be9ff, 1);
       g.fillRect(w / 2 - 5, y + pull + 5, 10, 3);
     }
-
     if (open) {
-      // Paper above the cabinet, coming out of the top drawer.
       g.fillStyle(0xf4f6fb, 1);
       g.fillRect(10, 1, 16, 16);
       g.fillStyle(0x8be9ff, 1);
       g.fillRect(12, 5, 10, 2);
       g.fillRect(12, 9, 7, 2);
     }
-
     g.fillStyle(0x1c2230, 1);
     g.fillRect(4, y0 + h - 4, 6, 4);
     g.fillRect(w - 10, y0 + h - 4, 6, 4);
@@ -759,7 +1123,6 @@
 
   function spawnCabinet(scene, spec) {
     const sprite = scene.add.image(spec.x, spec.platformTop, "cabinet");
-    // Bottom of the picture sits on the platform, so an open cabinet can grow upward.
     sprite.setOrigin(0.5, 1);
     sprite.setDepth(5);
     sprite.setName("cabinet");
@@ -822,28 +1185,24 @@
   }
 
   function spawnRookie(scene, solids, spot) {
-    const sprite = scene.physics.add.sprite(
-      spot.x,
-      spot.platformTop - ROOKIE_SIZE / 2 - 6,
-      "rookie"
-    );
+    const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
+    const sprite = scene.physics.add.sprite(spot.x, spawnY, "rookie");
     sprite.setCollideWorldBounds(true);
     sprite.setBounce(0);
     sprite.setDrag(0, 0);
     sprite.setMaxVelocity(4000, MAX_FALL_SPEED);
     sprite.setDepth(6);
+    sprite.setName("rookie");
     scene.physics.add.collider(sprite, solids);
-
     const shadowEllipse = scene.add.ellipse(spot.x, spot.platformTop, 24, 8, 0x000000, 0.35);
     shadowEllipse.setDepth(4);
-
     const left = scene.add.circle(0, 0, ROOKIE_FIST_RADIUS, 0xd5dbe6);
     const right = scene.add.circle(0, 0, ROOKIE_FIST_RADIUS, 0xd5dbe6);
     left.setStrokeStyle(2, 0x1c2230);
     right.setStrokeStyle(2, 0x1c2230);
     left.setDepth(5);
     right.setDepth(5);
-
+    const canRespawn = spot.x < BOSS_DOOR_X && !spot.noRespawn;
     rookies.push({
       sprite: sprite,
       left: left,
@@ -853,7 +1212,7 @@
       mode: "patrol",
       turnLock: 0,
       runTime: 0,
-      hits: 0,
+      hp: ROOKIE_MAX_HP,
       flash: 0,
       hitPush: 0,
       pushDir: 1,
@@ -861,8 +1220,673 @@
       defeatTime: 0,
       feetY: 0,
       stuckMs: 0,
-      gaveUp: false
+      gaveUp: false,
+      state: "live",
+      wait: 0,
+      spawnX: spot.x,
+      spawnY: spawnY,
+      canRespawn: canRespawn
     });
+  }
+
+  function addBlocksterCage(scene) {
+    makeBlocksterTexture(scene);
+    const x = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    const feet = CAGE_FEET_Y;
+    const ledge = scene.add.rectangle(x, feet - 8, 168, 16, 0x46526c);
+    ledge.setDepth(2);
+    const lip = scene.add.rectangle(x, feet - 16, 168, 6, 0xd5deea);
+    lip.setDepth(2);
+    const back = scene.add.rectangle(x, feet - 46, 78, 70, 0x10141c, 0.92);
+    back.setDepth(3);
+    const sprite = scene.add.image(x, feet, "blockster");
+    sprite.setOrigin(0.5, 1);
+    sprite.setDepth(4);
+    sprite.setName("blockster");
+    const left = scene.add.circle(x - 24, feet - 20, 7, 0xffd0c9);
+    const right = scene.add.circle(x + 24, feet - 20, 7, 0xffd0c9);
+    left.setStrokeStyle(2, 0x4a1014);
+    right.setStrokeStyle(2, 0x4a1014);
+    left.setDepth(4);
+    right.setDepth(4);
+    const bars = [];
+    const topBar = scene.add.rectangle(x, feet - 78, 84, 8, 0xd5deea);
+    topBar.setDepth(5);
+    bars.push(topBar);
+    for (let i = 0; i < 4; i += 1) {
+      const bx = x - 30 + i * 20;
+      const bar = scene.add.rectangle(bx, feet - 44, 6, 64, 0xd5deea);
+      bar.setDepth(5);
+      bars.push(bar);
+    }
+    blockster = {
+      x: x,
+      baseY: feet,
+      freeX: x + 46,
+      sprite: sprite,
+      left: left,
+      right: right,
+      bars: bars,
+      ledge: ledge,
+      state: "caged",
+      cheerMs: 0,
+      timer: 0,
+      talked: false
+    };
+  }
+
+  function updateBlockster(time, delta) {
+    if (!blockster) {
+      return;
+    }
+    let bob = Math.sin(time / 320) * 1.4;
+    if (blockster.cheerMs > 0 && blockster.state === "caged") {
+      blockster.cheerMs -= delta;
+      bob = Math.abs(Math.sin(time / 70)) * 8;
+    }
+    if (blockster.state === "caged") {
+      blockster.sprite.y = blockster.baseY + bob;
+      const pump = blockster.cheerMs > 0 ? -7 : 0;
+      blockster.left.setPosition(blockster.x - 24, blockster.sprite.y - 22 + pump);
+      blockster.right.setPosition(blockster.x + 24, blockster.sprite.y - 22 + pump);
+    }
+  }
+
+  function breakCage(scene) {
+    if (!blockster || blockster.state !== "caged") {
+      return;
+    }
+    blockster.state = "break";
+    blockster.timer = CAGE_BREAK_MS;
+    playSound("break");
+    for (let i = 0; i < blockster.bars.length; i += 1) {
+      const bar = blockster.bars[i];
+      const dir = bar.x < blockster.x ? -1 : 1;
+      scene.tweens.add({
+        targets: bar,
+        x: bar.x + dir * 36,
+        y: bar.y + 50,
+        angle: dir * 40,
+        alpha: 0,
+        duration: CAGE_BREAK_MS,
+        onComplete: function () {
+          bar.setVisible(false);
+        }
+      });
+    }
+  }
+
+  function finishCageBreak(scene) {
+    blockster.state = "talk";
+    blockster.timer = BLOCKSTER_TALK_MS;
+    blockster.talked = true;
+    blockster.sprite.setDepth(8);
+    blockster.left.setDepth(9);
+    blockster.right.setDepth(9);
+    scene.tweens.add({
+      targets: blockster.sprite,
+      x: blockster.freeX,
+      duration: 260
+    });
+    showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, BLOCKSTER_LINE, "mid");
+    playSound("rescue");
+  }
+
+  function updateRescue(scene, delta) {
+    if (!blockster) {
+      return;
+    }
+    if (blockster.state === "break") {
+      blockster.timer -= delta;
+      if (blockster.timer <= 0) {
+        finishCageBreak(scene);
+      }
+      return;
+    }
+    if (blockster.state === "talk") {
+      blockster.sprite.y = blockster.baseY;
+      const x = blockster.sprite.x;
+      blockster.left.setPosition(x - 26, blockster.sprite.y - 18);
+      blockster.right.setPosition(x + 26, blockster.sprite.y - 18);
+      if (speech) {
+        speech.x = x + 150;
+        speech.y = blockster.baseY - 36;
+      }
+      blockster.timer -= delta;
+      if (blockster.timer <= 0) {
+        clearSpeech();
+        floatText(scene, x, blockster.baseY - 70, BLOCKSTER_RESCUED_TEXT, "#ffd0c9", 18);
+        blockster.state = "banner";
+        blockster.timer = LIFT_AFTER_RESCUE_MS;
+      }
+      return;
+    }
+    if (blockster.state === "banner") {
+      blockster.timer -= delta;
+      if (blockster.timer <= 0) {
+        openLift();
+        playSound("lift");
+        blockster.state = "free";
+        if (boss) {
+          boss.state = "wait";
+        }
+      }
+    }
+  }
+
+  function addLift(scene) {
+    const g = scene.add.graphics();
+    g.setDepth(3);
+    g.setName("lift");
+    const label = scene.add.text(LIFT_X + 29, GROUND_TOP - 144, "LIFT", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#8be9ff"
+    });
+    label.setOrigin(0.5, 1);
+    label.setDepth(4);
+    lift = { g: g, label: label, open: false };
+    drawLift();
+  }
+
+  function drawLift() {
+    if (!lift) {
+      return;
+    }
+    const g = lift.g;
+    const x = LIFT_X;
+    const doorH = 128;
+    const doorW = 58;
+    g.clear();
+    g.fillStyle(lift.open ? 0x12343a : 0x0c1018, 1);
+    g.fillRect(x, GROUND_TOP - doorH, doorW, doorH);
+    g.lineStyle(3, 0x8be9ff, lift.open ? 1 : 0.45);
+    g.strokeRect(x, GROUND_TOP - doorH, doorW, doorH);
+    if (!lift.open) {
+      g.lineStyle(2, 0x8be9ff, 0.35);
+      g.lineBetween(x + doorW / 2, GROUND_TOP - doorH, x + doorW / 2, GROUND_TOP);
+    }
+    lift.g.setData("open", lift.open);
+  }
+
+  function openLift() {
+    if (!lift) {
+      return;
+    }
+    lift.open = true;
+    drawLift();
+    openBossDoor();
+  }
+
+  function playerInLift() {
+    if (!lift || !lift.open || ended || !player.body) {
+      return false;
+    }
+    const doorW = 58;
+    const doorH = 128;
+    const cx = LIFT_X + doorW / 2;
+    return Math.abs(player.x - cx) < doorW / 2 + 12 &&
+      player.body.bottom > GROUND_TOP - doorH &&
+      player.body.bottom < GROUND_TOP + 12;
+  }
+
+  function addBoss(scene) {
+    makeProfessorTexture(scene);
+    const homeX = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    const y = GROUND_TOP - BOSS_H / 2;
+    const root = scene.add.container(homeX, y);
+    root.setDepth(10);
+    root.setName("boss");
+    const tread = scene.add.rectangle(0, BOSS_H / 2 - 8, BOSS_W + 8, 16, 0x1c2230);
+    const body = scene.add.rectangle(0, 4, BOSS_W, BOSS_H - 16, 0x6d7686);
+    body.setStrokeStyle(4, 0x2c3340);
+    const stripe = scene.add.rectangle(0, BOSS_H / 2 - 20, BOSS_W - 28, 6, 0x8be9ff);
+    const dome = scene.add.circle(0, -BOSS_H / 2 + 6, 24, 0x102028, 0.95);
+    dome.setStrokeStyle(3, 0x8be9ff, 0.9);
+    const professor = scene.add.image(0, -BOSS_H / 2 + 2, "professor");
+    const left = scene.add.circle(-BOSS_W / 2 - 10, 6, 14, 0xd5dbe6);
+    const right = scene.add.circle(BOSS_W / 2 + 10, 6, 14, 0xd5dbe6);
+    left.setStrokeStyle(3, 0x1c2230);
+    right.setStrokeStyle(3, 0x1c2230);
+    root.add([tread, body, stripe, dome, professor, left, right]);
+    const sparks = [];
+    for (let i = 0; i < 5; i += 1) {
+      const spark = scene.add.rectangle(0, 0, 6, 3, 0xffe08a);
+      spark.setVisible(false);
+      spark.setDepth(11);
+      sparks.push(spark);
+    }
+    stuckLabel = scene.add.text(homeX, y - BOSS_H, "STUCK!", {
+      fontFamily: FONT,
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#ffe08a",
+      stroke: "#10141e",
+      strokeThickness: 4
+    });
+    stuckLabel.setOrigin(0.5, 1);
+    stuckLabel.setDepth(12);
+    stuckLabel.setVisible(false);
+    const shadowEllipse = scene.add.ellipse(homeX, GROUND_TOP, 80, 14, 0x000000, 0.35);
+    shadowEllipse.setDepth(4);
+    boss = {
+      root: root,
+      body: body,
+      professor: professor,
+      left: left,
+      right: right,
+      sparks: sparks,
+      shadow: shadowEllipse,
+      x: homeX,
+      y: y,
+      homeX: homeX,
+      dir: -1,
+      state: "asleep",
+      hp: BOSS_MAX_HP,
+      timer: 0,
+      started: false,
+      beaten: false,
+      shakeX: 0,
+      wobble: 0,
+      flash: 0,
+      stuckHits: 0,
+      hitPlayer: false,
+      cheered: false,
+      professorFree: false
+    };
+    const plateL = scene.add.rectangle(ARENA_LEFT - 8, GROUND_TOP - 70, 18, 150, 0x2c3548);
+    const plateR = scene.add.rectangle(ARENA_RIGHT + 8, GROUND_TOP - 70, 18, 150, 0x3a2a2a);
+    plateL.setDepth(2);
+    plateR.setDepth(2);
+    plateL.setStrokeStyle(2, 0x8be9ff, 0.4);
+    plateR.setStrokeStyle(2, 0xffb086, 0.45);
+  }
+
+  function layoutBoss() {
+    if (!boss) {
+      return;
+    }
+    boss.root.x = boss.x + boss.shakeX;
+    boss.root.y = boss.y;
+    boss.root.angle = boss.wobble;
+    const lead = boss.dir < 0 ? boss.left : boss.right;
+    const trail = boss.dir < 0 ? boss.right : boss.left;
+    const stuck = boss.state === "stuck";
+    lead.x = boss.dir * (BOSS_W / 2 + (stuck ? 22 : 10));
+    trail.x = -boss.dir * (BOSS_W / 2 + 10);
+    lead.y = stuck ? 10 : 6;
+    trail.y = 6;
+    boss.shadow.setPosition(boss.x, GROUND_TOP);
+    if (stuckLabel) {
+      stuckLabel.setPosition(boss.x, boss.y - BOSS_H / 2 - 18);
+      stuckLabel.setVisible(stuck);
+    }
+    for (let i = 0; i < boss.sparks.length; i += 1) {
+      const spark = boss.sparks[i];
+      spark.setVisible(stuck);
+      if (stuck) {
+        const jx = Math.sin(performance.now() / 40 + i) * 10;
+        const jy = Math.cos(performance.now() / 55 + i * 2) * 12;
+        spark.setPosition(boss.x + boss.dir * (BOSS_W / 2 + 26) + jx, boss.y + jy);
+      }
+    }
+    if (boss.flash > 0) {
+      boss.body.setFillStyle(0xf4f6fb);
+    } else if (stuck) {
+      boss.body.setFillStyle(0xffb086);
+    } else {
+      boss.body.setFillStyle(0x6d7686);
+    }
+    boss.root.setData("state", boss.state);
+    boss.root.setData("hp", Math.max(0, Math.round(boss.hp)));
+  }
+
+  function addBossBar(scene) {
+    const label = scene.add.text(BOSS_BAR_X, 14, "ROOKIE CAPTAIN", {
+      fontFamily: FONT,
+      fontSize: "13px",
+      fontStyle: "bold",
+      color: "#ffb086"
+    });
+    label.setScrollFactor(0);
+    label.setDepth(26);
+    const back = scene.add.rectangle(BOSS_BAR_X + BOSS_BAR_W / 2, BOSS_BAR_Y, BOSS_BAR_W, BOSS_BAR_H, 0x141820, 0.94);
+    back.setStrokeStyle(3, 0xffb086, 0.9);
+    back.setScrollFactor(0);
+    back.setDepth(26);
+    const fill = scene.add.rectangle(BOSS_BAR_X + 3, BOSS_BAR_Y, BOSS_BAR_W - 6, BOSS_BAR_H - 6, 0xff8d7a);
+    fill.setOrigin(0, 0.5);
+    fill.setScrollFactor(0);
+    fill.setDepth(27);
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(BOSS_MAX_HP), {
+      fontFamily: FONT,
+      fontSize: "16px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    text.setOrigin(0, 0.5);
+    text.setScrollFactor(0);
+    text.setDepth(27);
+    bossBar = { label: label, back: back, fill: fill, text: text, inner: BOSS_BAR_W - 6 };
+    setBossBarVisible(false);
+  }
+
+  function setBossBarVisible(on) {
+    if (!bossBar) {
+      return;
+    }
+    bossBar.label.setVisible(on);
+    bossBar.back.setVisible(on);
+    bossBar.fill.setVisible(on);
+    bossBar.text.setVisible(on);
+  }
+
+  function updateBossBar() {
+    if (!bossBar || !boss) {
+      return;
+    }
+    const ratio = Phaser.Math.Clamp(boss.hp / BOSS_MAX_HP, 0, 1);
+    bossBar.fill.setScale(Math.max(ratio, 0.001), 1);
+    bossBar.text.setText(shown(Math.max(0, boss.hp)));
+  }
+
+  function showBossBar() {
+    setBossBarVisible(true);
+    updateBossBar();
+  }
+
+  function hideBossBar() {
+    setBossBarVisible(false);
+  }
+
+  function closeBossDoor(scene) {
+    if (doorClosed) {
+      return;
+    }
+    doorClosed = true;
+    const w = BOSS_DOOR_W;
+    const h = 210;
+    const x = BOSS_DOOR_X;
+    const y = GROUND_TOP - h;
+    doorVisual = scene.add.rectangle(x + w / 2, y + h / 2, w, h, 0x10141c);
+    doorVisual.setStrokeStyle(3, 0x8be9ff, 0.9);
+    doorVisual.setDepth(6);
+    doorVisual.setName("boss-door");
+    doorBody = solidsGroup.create(x + w / 2, y + h / 2, textureFor(scene, 0x10141c));
+    doorBody.setDisplaySize(w, h);
+    doorBody.refreshBody();
+    doorBody.setVisible(false);
+    scene.physics.add.collider(player, doorBody);
+    for (let i = 0; i < rookies.length; i += 1) {
+      scene.physics.add.collider(rookies[i].sprite, doorBody);
+    }
+    dynamicSolids.push({ x: x, y: y, w: w, h: h });
+  }
+
+  function openBossDoor() {
+    doorClosed = false;
+    dynamicSolids.length = 0;
+    if (doorBody) {
+      doorBody.destroy();
+      doorBody = null;
+    }
+    if (doorVisual) {
+      doorVisual.destroy();
+      doorVisual = null;
+    }
+  }
+
+  function bossVulnerable() {
+    if (!boss || !boss.started || boss.beaten) {
+      return false;
+    }
+    return boss.state === "intro" || boss.state === "telegraph" ||
+      boss.state === "charge" || boss.state === "stuck" || boss.state === "recover";
+  }
+
+  function damageBoss(kind) {
+    if (!bossVulnerable()) {
+      return false;
+    }
+    let amount;
+    if (boss.state === "stuck" && boss.stuckHits < BOSS_STUCK_MAJOR_HITS) {
+      boss.stuckHits += 1;
+      amount = kind === "shot" ? BOSS_STUCK_SHOT_DAMAGE : BOSS_STUCK_PUNCH_DAMAGE;
+    } else if (kind === "shot") {
+      amount = BOSS_FREE_SHOT_DAMAGE;
+    } else {
+      amount = BOSS_FREE_PUNCH_DAMAGE;
+    }
+    const before = boss.hp;
+    const dealt = Math.min(before, amount);
+    boss.hp = Math.max(0, before - dealt);
+    showDamage(boss.root.scene, boss.x, boss.y - BOSS_H / 2 - 8, dealt, "enemy");
+    boss.flash = BOSS_FLASH_MS;
+    updateBossBar();
+    if (boss.hp <= 0) {
+      beginBossDefeat(boss.root.scene);
+    }
+    return true;
+  }
+
+  function beginBossDefeat(scene) {
+    if (!boss || boss.beaten) {
+      return;
+    }
+    boss.beaten = true;
+    boss.state = "down";
+    boss.timer = BOSS_DEFEAT_TALK_MS;
+    boss.shakeX = 0;
+    boss.wobble = 0;
+    boss.flash = 0;
+    if (stuckLabel) {
+      stuckLabel.setVisible(false);
+    }
+    hideBossBar();
+    setMusicTrack("level");
+    playSound("bossDown");
+    const line = BOSS_DEFEAT_LINES[Math.floor(Math.random() * BOSS_DEFEAT_LINES.length)];
+    showSpeech(scene, boss.x, boss.y - BOSS_H / 2 - 16, line, "above");
+  }
+
+  function popProfessor(scene) {
+    if (!boss || boss.professorFree) {
+      return;
+    }
+    const localX = boss.professor.x;
+    const localY = boss.professor.y;
+    const wx = boss.root.x + localX;
+    const wy = boss.root.y + localY;
+    boss.root.remove(boss.professor);
+    boss.professor.setPosition(wx, wy);
+    scene.add.existing(boss.professor);
+    boss.professor.setDepth(12);
+    boss.professorFree = true;
+  }
+
+  function beginCubeTaunt(scene) {
+    boss.state = "taunt";
+    boss.timer = CUBE_TAUNT_MS;
+    popProfessor(scene);
+    boss.professor.y -= 28;
+    showSpeech(scene, boss.professor.x, boss.professor.y - 8, CUBE_TAUNT, "above");
+    playSound("escape");
+  }
+
+  function beginCubeEscape() {
+    clearSpeech();
+    boss.state = "escape";
+    boss.timer = 0;
+  }
+
+  function bossHitsPlayer() {
+    const dx = Math.abs(player.x - boss.x);
+    const dy = Math.abs(player.y - boss.y);
+    return dx < (PLAYER_SIZE + BOSS_W) / 2 - 10 &&
+      dy < (PLAYER_SIZE + BOSS_H) / 2 - 8;
+  }
+
+  function enterBossStuck() {
+    boss.state = "stuck";
+    boss.timer = BOSS_STUCK_MS;
+    boss.stuckHits = 0;
+    boss.shakeX = 0;
+    playSound("stuck");
+  }
+
+  function tryStartBoss(scene) {
+    if (!boss || boss.started || boss.beaten) {
+      return;
+    }
+    if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
+      boss.started = true;
+      closeBossDoor(scene);
+      if (checkpoints.length > 3) {
+        activateCheckpoint(checkpoints[3], false);
+      }
+      setMusicTrack("boss");
+      boss.hp = BOSS_MAX_HP;
+      showBossBar();
+      boss.state = "intro";
+      boss.timer = BOSS_INTRO_MS;
+    }
+  }
+
+  function abortBossFight() {
+    openBossDoor();
+    if (!boss) {
+      return;
+    }
+    boss.started = false;
+    boss.beaten = false;
+    boss.state = "asleep";
+    boss.hp = BOSS_MAX_HP;
+    boss.x = boss.homeX;
+    boss.dir = -1;
+    boss.shakeX = 0;
+    boss.wobble = 0;
+    boss.stuckHits = 0;
+    boss.hitPlayer = false;
+    boss.flash = 0;
+    boss.timer = 0;
+    if (boss.root) {
+      boss.root.angle = 0;
+    }
+    hideBossBar();
+    clearSpeech();
+    if (stuckLabel) {
+      stuckLabel.setVisible(false);
+    }
+    setMusicTrack("level");
+  }
+
+  function updateBoss(scene, delta, time) {
+    if (!boss) {
+      return;
+    }
+    if (boss.flash > 0) {
+      boss.flash = Math.max(0, boss.flash - delta);
+    }
+    if (boss.state === "asleep" || boss.state === "wait") {
+      boss.shakeX = 0;
+      boss.wobble = 0;
+      layoutBoss();
+      return;
+    }
+    if (boss.state === "intro") {
+      boss.timer -= delta;
+      if (boss.timer <= 0) {
+        beginTelegraph();
+      }
+    } else if (boss.state === "telegraph") {
+      boss.timer -= delta;
+      boss.shakeX = Math.sin(time / 18) * 7;
+      const dx = player.x - boss.x;
+      if (Math.abs(dx) > 8) {
+        boss.dir = dx < 0 ? -1 : 1;
+      }
+      if (boss.timer <= 0) {
+        boss.state = "charge";
+        boss.shakeX = 0;
+        boss.hitPlayer = false;
+      }
+    } else if (boss.state === "charge") {
+      boss.x += boss.dir * BOSS_CHARGE_SPEED * delta / 1000;
+      const front = boss.x + boss.dir * (BOSS_W / 2);
+      const hitWall = boss.dir < 0 ? front <= ARENA_LEFT : front >= ARENA_RIGHT;
+      if (!boss.hitPlayer && bossHitsPlayer()) {
+        boss.hitPlayer = true;
+        if (hurt(boss.x, BOSS_CHARGE_DAMAGE)) {
+          return;
+        }
+      }
+      if (hitWall) {
+        boss.x = boss.dir < 0
+          ? ARENA_LEFT + BOSS_W / 2
+          : ARENA_RIGHT - BOSS_W / 2;
+        enterBossStuck();
+      }
+    } else if (boss.state === "stuck") {
+      boss.timer -= delta;
+      boss.wobble = Math.sin(time / 28) * 5;
+      if (!boss.cheered) {
+        boss.cheered = true;
+        if (blockster && blockster.state === "caged") {
+          blockster.cheerMs = 900;
+        }
+      }
+      if (boss.timer <= 0) {
+        boss.state = "recover";
+        boss.timer = BOSS_RECOVER_MS;
+        boss.wobble = 0;
+        boss.cheered = false;
+      }
+    } else if (boss.state === "recover") {
+      boss.timer -= delta;
+      boss.wobble = Math.sin(time / 40) * 2;
+      if (boss.timer <= 0) {
+        beginTelegraph();
+      }
+    } else if (boss.state === "down") {
+      boss.timer -= delta;
+      boss.wobble = Math.sin(time / 80) * 1.5;
+      if (boss.timer <= 0) {
+        beginCubeTaunt(scene);
+      }
+    } else if (boss.state === "taunt") {
+      boss.timer -= delta;
+      if (speech && boss.professorFree) {
+        speech.x = boss.professor.x;
+        speech.y = boss.professor.y - 8;
+      }
+      if (boss.timer <= 0) {
+        beginCubeEscape();
+      }
+    } else if (boss.state === "escape") {
+      boss.timer += delta;
+      if (boss.professorFree) {
+        boss.professor.y -= CUBE_ESCAPE_SPEED * delta / 1000;
+      }
+      if (boss.timer >= CUBE_ESCAPE_MS) {
+        boss.state = "rescue";
+        breakCage(scene);
+      }
+    } else if (boss.state === "rescue" || boss.state === "banner") {
+      updateRescue(scene, delta);
+    }
+    layoutBoss();
+  }
+
+  function beginTelegraph() {
+    boss.state = "telegraph";
+    boss.timer = BOSS_TELEGRAPH_MS;
+    boss.wobble = 0;
+    boss.cheered = false;
+    playSound("telegraph");
+    if (boss.root) {
+      floatText(boss.root.scene, boss.x, boss.y - BOSS_H / 2 - 24, "!", "#ffb086", 22);
+    }
   }
 
   function deviceHasTouch(scene) {
@@ -871,6 +1895,26 @@
       return true;
     }
     return typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
+  }
+
+  function readTouchPref() {
+    try {
+      const value = window.localStorage.getItem(TOUCH_CONTROLS_KEY);
+      if (value === "on" || value === "off") {
+        return value;
+      }
+    } catch (err) {
+      return null;
+    }
+    return null;
+  }
+
+  function writeTouchPref(on) {
+    try {
+      window.localStorage.setItem(TOUCH_CONTROLS_KEY, on ? "on" : "off");
+    } catch (err) {
+      // A private window can refuse storage. The button still works for this visit.
+    }
   }
 
   function syncTouchHeld() {
@@ -929,13 +1973,20 @@
 
   function setTouchVisible(on) {
     if (touchOn === on) {
+      drawTouchIcon();
       return;
     }
     touchOn = on;
     applyTouchVisibility();
+    drawTouchIcon();
     if (hintText) {
       hintText.setText(on ? TOUCH_HINT : KEYBOARD_HINT);
     }
+  }
+
+  function toggleTouchControls() {
+    setTouchVisible(!touchOn);
+    writeTouchPref(!!touchOn);
   }
 
   function arrowTexture(scene, dir) {
@@ -961,7 +2012,7 @@
     circle.setStrokeStyle(4, 0xf4f6fb, 0.55);
     circle.setScrollFactor(0);
     circle.setDepth(40);
-
+    circle.setName("touch-" + kind);
     let icon;
     if (kind === "jump" || kind === "punch" || kind === "fire") {
       const label = kind === "jump" ? "JUMP" : kind === "punch" ? "PUNCH" : "FIRE";
@@ -980,9 +2031,7 @@
     icon.setAlpha(0.92);
     circle.setVisible(false);
     icon.setVisible(false);
-
     circle.on("pointerdown", function (pointer) {
-      // Left click or a finger. A right-click should not hold the button.
       if (!pointer.wasTouch && pointer.button !== 0) {
         return;
       }
@@ -992,7 +2041,6 @@
         punchRequested = true;
       }
     });
-
     touchButtons.push({ circle: circle, icon: icon, kind: kind, x: x, y: y, shown: false });
   }
 
@@ -1001,19 +2049,15 @@
     const y = TOUCH_BUTTON_Y;
     const leftX = TOUCH_CLUSTER_X + radius;
     const rightX = leftX + TOUCH_BUTTON_SIZE + TOUCH_BUTTON_GAP;
-    // Outer right slot is Jump. Punch sits in the slot just to its left.
-    // Fire sits above Punch, so the Punch-then-Jump row stays easy to hit.
     const jumpX = VIEW_WIDTH - TOUCH_MARGIN_X - radius;
     const punchX = jumpX - TOUCH_BUTTON_SIZE - TOUCH_BUTTON_GAP;
     const fireX = punchX;
     const fireY = y - TOUCH_BUTTON_SIZE - TOUCH_BUTTON_GAP;
-
     makeTouchButton(scene, leftX, y, "left");
     makeTouchButton(scene, rightX, y, "right");
     makeTouchButton(scene, punchX, y, "punch");
     makeTouchButton(scene, jumpX, y, "jump");
     makeTouchButton(scene, fireX, fireY, "fire");
-
     scene.input.addPointer(4);
     scene.input.mouse.disableContextMenu();
     scene.input.on("pointerup", function (pointer) {
@@ -1022,14 +2066,17 @@
     scene.input.on("pointerupoutside", function (pointer) {
       releasePointer(pointer.id);
     });
-    scene.input.on("pointerdown", function (pointer) {
+    scene.input.on("pointerdown", function () {
       unlockAudio();
-      if (pointer.wasTouch) {
-        setTouchVisible(true);
-      }
     });
-
-    setTouchVisible(deviceHasTouch(scene));
+    const pref = readTouchPref();
+    if (pref === "on") {
+      setTouchVisible(true);
+    } else if (pref === "off") {
+      setTouchVisible(false);
+    } else {
+      setTouchVisible(deviceHasTouch(scene));
+    }
   }
 
   function drawSpeakerIcon() {
@@ -1056,32 +2103,73 @@
     }
   }
 
+  function drawMusicIcon() {
+    if (!musicIcon) {
+      return;
+    }
+    const g = musicIcon;
+    g.clear();
+    g.fillStyle(musicOn ? 0xf4f6fb : 0x9aa3b5, 1);
+    g.fillEllipse(-6, 2, 10, 8);
+    g.fillRect(2, -11, 2, 16);
+    g.fillRect(2, -11, 8, 3);
+    if (!musicOn) {
+      g.lineStyle(3, 0xffb086, 1);
+      g.lineBetween(-8, -8, 10, 10);
+    }
+  }
+
+  function drawTouchIcon() {
+    if (!touchIcon) {
+      return;
+    }
+    const g = touchIcon;
+    g.clear();
+    g.fillStyle(touchOn ? 0xf4f6fb : 0x9aa3b5, 1);
+    g.fillRoundedRect(-11, -6, 22, 14, 4);
+    g.fillRect(-8, -1, 7, 2);
+    g.fillRect(-6, -4, 2, 8);
+    g.fillCircle(4, -2, 1.7);
+    g.fillCircle(8, 2, 1.7);
+    if (!touchOn) {
+      g.lineStyle(3, 0xffb086, 1);
+      g.lineBetween(-9, -8, 10, 9);
+    }
+  }
+
   function toggleMute() {
     muted = !muted;
     drawSpeakerIcon();
   }
 
-  function addMuteButton(scene) {
-    const x = VIEW_WIDTH - 32;
-    const y = 28;
+  function addCornerButton(scene, x, y, name, onDown) {
     const zone = scene.add.circle(x, y, 18, 0x10141c, 0.72);
     zone.setStrokeStyle(2, 0xf4f6fb, 0.75);
     zone.setScrollFactor(0);
-    zone.setDepth(42);
+    zone.setDepth(52);
     zone.setInteractive({ useHandCursor: true });
+    zone.setName(name);
     zone.on("pointerdown", function (pointer) {
       if (!pointer.wasTouch && pointer.button !== 0) {
         return;
       }
       unlockAudio();
-      toggleMute();
+      onDown();
     });
+    const icon = scene.add.graphics();
+    icon.setPosition(x, y);
+    icon.setScrollFactor(0);
+    icon.setDepth(53);
+    return icon;
+  }
 
-    speakerIcon = scene.add.graphics();
-    speakerIcon.setPosition(x, y);
-    speakerIcon.setScrollFactor(0);
-    speakerIcon.setDepth(43);
+  function addCornerButtons(scene) {
+    speakerIcon = addCornerButton(scene, SPEAKER_X, CORNER_Y, "mute-toggle", toggleMute);
     drawSpeakerIcon();
+    musicIcon = addCornerButton(scene, MUSIC_X, CORNER_Y, "music-toggle", toggleMusic);
+    drawMusicIcon();
+    touchIcon = addCornerButton(scene, TOUCH_TOGGLE_X, CORNER_Y, "touch-toggle", toggleTouchControls);
+    drawTouchIcon();
   }
 
   function unlockAudio() {
@@ -1100,6 +2188,147 @@
     if (audioCtx.state === "suspended") {
       audioCtx.resume();
     }
+  }
+
+  function midiHz(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function playMusicNote(midi, when, dur, dest, type, peak) {
+    if (!midi || !audioCtx || !dest || !musicOn) {
+      return;
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(midiHz(midi), when);
+    const top = Math.max(0.0002, peak);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(top, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur));
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(when);
+    osc.stop(when + dur + 0.03);
+  }
+
+  function ensureNoise() {
+    if (noiseBuf || !audioCtx) {
+      return;
+    }
+    const len = Math.floor(audioCtx.sampleRate * 0.04);
+    noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i += 1) {
+      data[i] = Math.random() * 2 - 1;
+    }
+  }
+
+  function playHat(when, dest) {
+    if (!musicOn || !audioCtx) {
+      return;
+    }
+    ensureNoise();
+    if (!noiseBuf) {
+      return;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "highpass";
+    filter.frequency.value = 1800;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(0.08, when + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    src.start(when);
+    src.stop(when + 0.05);
+  }
+
+  function schedulePattern(pattern, cursor, dest, hats) {
+    const eighth = 60 / pattern.bpm / 2;
+    if (cursor.time < audioCtx.currentTime - 0.05) {
+      cursor.time = audioCtx.currentTime;
+    }
+    const horizon = audioCtx.currentTime + 0.28;
+    let guard = 0;
+    while (cursor.time < horizon && guard < 8) {
+      guard += 1;
+      const i = cursor.step % pattern.melody.length;
+      const when = cursor.time;
+      playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", 0.2);
+      if (pattern.bass[i]) {
+        playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, "triangle", 0.24);
+      }
+      if (hats && i % 2 === 1) {
+        playHat(when, dest);
+      }
+      cursor.time += eighth;
+      cursor.step += 1;
+    }
+  }
+
+  function scheduleMusic() {
+    if (!audioCtx || !musicGraph) {
+      return;
+    }
+    schedulePattern({ bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS }, levelCursor, levelGain, false);
+    schedulePattern({ bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS }, bossCursor, bossGain, true);
+  }
+
+  function ensureMusicGraph() {
+    if (musicGraph || !audioCtx) {
+      return;
+    }
+    musicGraph = true;
+    musicMaster = audioCtx.createGain();
+    musicMaster.gain.value = musicOn ? MUSIC_VOLUME : 0;
+    musicMaster.connect(audioCtx.destination);
+    levelGain = audioCtx.createGain();
+    bossGain = audioCtx.createGain();
+    levelGain.gain.value = musicTrack === "boss" ? 0 : 1;
+    bossGain.gain.value = musicTrack === "boss" ? 1 : 0;
+    levelGain.connect(musicMaster);
+    bossGain.connect(musicMaster);
+    const now = audioCtx.currentTime + 0.06;
+    levelCursor.time = now;
+    bossCursor.time = now;
+    musicTimer = window.setInterval(scheduleMusic, 70);
+    scheduleMusic();
+  }
+
+  function applyMusicGain() {
+    if (!audioCtx || !musicMaster) {
+      return;
+    }
+    const now = audioCtx.currentTime;
+    musicMaster.gain.cancelScheduledValues(now);
+    musicMaster.gain.setValueAtTime(musicMaster.gain.value, now);
+    musicMaster.gain.linearRampToValueAtTime(musicOn ? MUSIC_VOLUME : 0, now + 0.12);
+  }
+
+  function toggleMusic() {
+    musicOn = !musicOn;
+    drawMusicIcon();
+    applyMusicGain();
+  }
+
+  function setMusicTrack(which) {
+    musicTrack = which === "boss" ? "boss" : "level";
+    if (!audioCtx || !levelGain || !bossGain) {
+      return;
+    }
+    const now = audioCtx.currentTime;
+    const t = now + MUSIC_CROSSFADE_SEC;
+    levelGain.gain.cancelScheduledValues(now);
+    bossGain.gain.cancelScheduledValues(now);
+    levelGain.gain.setValueAtTime(levelGain.gain.value, now);
+    bossGain.gain.setValueAtTime(bossGain.gain.value, now);
+    levelGain.gain.linearRampToValueAtTime(musicTrack === "level" ? 1 : 0, t);
+    bossGain.gain.linearRampToValueAtTime(musicTrack === "boss" ? 1 : 0, t);
   }
 
   function tone(opts) {
@@ -1154,6 +2383,29 @@
       tone({ type: "sine", from: 659, to: 659, dur: 0.1, vol: v * 0.45, delay: 0.09 });
       tone({ type: "sine", from: 784, to: 784, dur: 0.12, vol: v * 0.45, delay: 0.18 });
       tone({ type: "sine", from: 1046, to: 1046, dur: 0.16, vol: v * 0.4, delay: 0.28 });
+    } else if (name === "checkpoint") {
+      tone({ type: "square", from: 523, to: 523, dur: 0.08, vol: v * 0.4 });
+      tone({ type: "square", from: 659, to: 659, dur: 0.08, vol: v * 0.4, delay: 0.08 });
+      tone({ type: "square", from: 784, to: 784, dur: 0.12, vol: v * 0.45, delay: 0.16 });
+    } else if (name === "telegraph") {
+      tone({ type: "square", from: 220, to: 180, dur: 0.12, vol: v * 0.35 });
+    } else if (name === "stuck") {
+      tone({ type: "square", from: 90, to: 40, dur: 0.18, vol: v * 0.65 });
+      tone({ type: "square", from: 180, to: 70, dur: 0.1, vol: v * 0.35, delay: 0.06 });
+    } else if (name === "bossDown") {
+      tone({ type: "square", from: 330, to: 90, dur: 0.28, vol: v * 0.55 });
+      tone({ type: "square", from: 220, to: 60, dur: 0.22, vol: v * 0.4, delay: 0.12 });
+    } else if (name === "escape") {
+      tone({ type: "square", from: 440, to: 880, dur: 0.18, vol: v * 0.4 });
+    } else if (name === "break") {
+      tone({ type: "square", from: 180, to: 70, dur: 0.12, vol: v * 0.5 });
+      tone({ type: "square", from: 90, to: 40, dur: 0.16, vol: v * 0.4, delay: 0.05 });
+    } else if (name === "rescue") {
+      tone({ type: "sine", from: 523, to: 523, dur: 0.1, vol: v * 0.45 });
+      tone({ type: "sine", from: 659, to: 659, dur: 0.1, vol: v * 0.45, delay: 0.08 });
+      tone({ type: "sine", from: 784, to: 784, dur: 0.14, vol: v * 0.4, delay: 0.16 });
+    } else if (name === "lift") {
+      tone({ type: "sine", from: 392, to: 523, dur: 0.16, vol: v * 0.45 });
     }
   }
 
@@ -1180,23 +2432,72 @@
     return t;
   }
 
+  function showDamage(scene, x, y, amount, who) {
+    const n = Math.round(amount);
+    if (n <= 0) {
+      return;
+    }
+    const color = who === "player" ? PLAYER_DAMAGE_COLOR : ENEMY_DAMAGE_COLOR;
+    floatText(scene, x, y - 28, String(n), color, 18);
+  }
+
+  function clearSpeech() {
+    if (!speech) {
+      return;
+    }
+    speech.destroy();
+    speech = null;
+  }
+
+  function showSpeech(scene, x, y, text, mode) {
+    clearSpeech();
+    const label = scene.add.text(0, 0, text, {
+      fontFamily: FONT,
+      fontSize: "15px",
+      color: "#1c2230",
+      align: "center",
+      wordWrap: { width: 220 }
+    });
+    const w = Math.ceil(label.width + 20);
+    const h = Math.ceil(label.height + 14);
+    const root = scene.add.container(x, y);
+    const g = scene.add.graphics();
+    g.fillStyle(0xf7f8fb, 0.97);
+    if (mode === "mid") {
+      g.fillRoundedRect(-w / 2, -h / 2, w, h, 8);
+      label.setOrigin(0.5);
+    } else {
+      g.fillRoundedRect(-w / 2, -h, w, h, 8);
+      g.fillTriangle(-6, 0, 6, 0, 0, 8);
+      label.setOrigin(0.5, 1);
+      label.setPosition(0, -7);
+    }
+    root.add(g);
+    root.add(label);
+    root.setDepth(32);
+    speech = root;
+  }
+
   function create() {
     const scene = this;
-
+    checkLevelSpots();
     drawLab(scene);
-
-    scene.physics.world.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    scene.physics.world.setBounds(0, -400, WORLD_WIDTH, WORLD_HEIGHT + 900);
     scene.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-
     const solids = scene.physics.add.staticGroup();
+    solidsGroup = solids;
     for (let i = 0; i < SOLIDS.length; i += 1) {
       addSolid(scene, solids, SOLIDS[i]);
     }
-
+    makeGunIcon(scene);
     makeCabinetTextures(scene);
     for (let i = 0; i < CABINETS.length; i += 1) {
       spawnCabinet(scene, CABINETS[i]);
     }
+    for (let i = 0; i < CHECKPOINT_SPOTS.length; i += 1) {
+      addCheckpoint(scene, CHECKPOINT_SPOTS[i], i);
+    }
+    activateCheckpoint(checkpoints[0], true);
 
     const body = scene.make.graphics({ x: 0, y: 0, add: false });
     body.fillStyle(0xf4f6fb, 1);
@@ -1205,38 +2506,35 @@
     body.destroy();
 
     player = scene.physics.add.sprite(START_X, START_Y, "vertixe");
+    player.setName("player");
     player.setCollideWorldBounds(true);
     player.setMaxVelocity(4000, MAX_FALL_SPEED);
     player.setBounce(0);
     player.setDrag(0, 0);
     player.setDepth(8);
-
     scene.physics.add.collider(player, solids);
-
     shadow = scene.add.ellipse(START_X, GROUND_TOP, 26, 8, 0x000000, 0.35);
     shadow.setDepth(4);
-
-    // Fists are circles on either side. No face.
     leftFist = scene.add.circle(0, 0, FIST_RADIUS, 0xd5e2f2);
     rightFist = scene.add.circle(0, 0, FIST_RADIUS, 0xd5e2f2);
     leftFist.setStrokeStyle(2, 0x10141e);
     rightFist.setStrokeStyle(2, 0x10141e);
     leftFist.setDepth(7);
     rightFist.setDepth(7);
-
-    // A tiny cube on his front, shown once the cabinet gives him the gun.
-    gunBadge = scene.add.rectangle(0, 0, 8, 8, 0x141820);
-    gunBadge.setStrokeStyle(1, 0xd5deea);
-    gunBadge.setDepth(9);
-    gunBadge.setVisible(false);
+    heldGun = scene.add.image(0, 0, "gun-icon");
+    heldGun.setScale(GUN_HELD_SCALE);
+    heldGun.setDepth(9);
+    heldGun.setVisible(false);
 
     makeRookieTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
     }
-
     addKitten(scene);
-    addLiftDoor(scene);
+    addBlocksterCage(scene);
+    addBoss(scene);
+    addLift(scene);
+    addBossBar(scene);
 
     cursors = scene.input.keyboard.createCursorKeys();
     const codes = Phaser.Input.Keyboard.KeyCodes;
@@ -1248,32 +2546,34 @@
     keyShift = scene.input.keyboard.addKey(codes.SHIFT);
     keyE = scene.input.keyboard.addKey(codes.E);
     keyM = scene.input.keyboard.addKey(codes.M);
-    // S and Down are captured so the page does not scroll. W, Up, and Space jump.
+    keyN = scene.input.keyboard.addKey(codes.N);
+    keyT = scene.input.keyboard.addKey(codes.T);
     scene.input.keyboard.addCapture([
       codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
       codes.SPACE, codes.W, codes.A, codes.S, codes.D,
-      codes.F, codes.E, codes.M, codes.SHIFT
+      codes.F, codes.E, codes.M, codes.N, codes.T, codes.SHIFT
     ]);
     scene.input.keyboard.on("keydown", unlockAudio);
-
     scene.cameras.main.startFollow(player, true, 0.12, 0.12);
     addSigns(scene);
     addHealthBar(scene);
     addAmmoHud(scene);
-    addMuteButton(scene);
+    addCornerButtons(scene);
     addTouchControls(scene);
     placeFists(0, true);
   }
 
   function onGround() {
     const feet = player.body.blocked.down || player.body.touching.down;
-    // Right after a jump the feet can still be touching for a moment.
     return feet && !jumpIsRising;
   }
 
   function hasFooting(x, feet) {
     for (let i = 0; i < SOLIDS.length; i += 1) {
       const solid = SOLIDS[i];
+      if (solid.arena) {
+        continue;
+      }
       if (x <= solid.x + 1 || x >= solid.x + solid.w - 1) {
         continue;
       }
@@ -1287,6 +2587,9 @@
   function footingAt(x, feet) {
     for (let i = 0; i < SOLIDS.length; i += 1) {
       const solid = SOLIDS[i];
+      if (solid.arena) {
+        continue;
+      }
       if (x < solid.x - 4 || x > solid.x + solid.w + 4) {
         continue;
       }
@@ -1301,6 +2604,9 @@
     const y = feet - ROOKIE_SIZE * 0.55;
     for (let i = 0; i < SOLIDS.length; i += 1) {
       const solid = SOLIDS[i];
+      if (solid.arena || solid.oneWay) {
+        continue;
+      }
       if (x < solid.x || x > solid.x + solid.w) {
         continue;
       }
@@ -1311,7 +2617,6 @@
     return false;
   }
 
-  // True when VertiXe is on the same floor and nothing blocks the walk between them.
   function canReachPlayer(sprite) {
     if (!player || !player.body) {
       return false;
@@ -1379,22 +2684,24 @@
     return overlapsX && overlapsY;
   }
 
-  function punchOverlaps(rookie) {
-    const sprite = rookie.sprite;
-    return punchOverlapsBox(sprite.x, sprite.y, ROOKIE_SIZE / 2, ROOKIE_SIZE / 2);
-  }
-
   function startPunch() {
     punchTimer = PUNCH_MS;
     punchCooldown = PUNCH_COOLDOWN_MS;
     punchFacing = facing;
+    let punched = false;
     for (let i = 0; i < rookies.length; i += 1) {
       const rookie = rookies[i];
-      if (rookie.defeated) {
+      if (rookie.state !== "live") {
         continue;
       }
-      if (punchOverlaps(rookie)) {
+      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, ROOKIE_SIZE / 2, ROOKIE_SIZE / 2)) {
         hitRookie(rookie, "punch");
+        punched = true;
+      }
+    }
+    if (boss && punchOverlapsBox(boss.x, boss.y, BOSS_W / 2, BOSS_H / 2)) {
+      if (damageBoss("punch")) {
+        punched = true;
       }
     }
     for (let c = 0; c < cabinets.length; c += 1) {
@@ -1406,6 +2713,24 @@
         openCabinet(cab);
       }
     }
+    if (!punched) {
+      playSound("punch");
+    }
+  }
+
+  function popGunFromCabinet(scene, cab) {
+    const pop = scene.add.image(cab.x, cab.y - 24, "gun-icon");
+    pop.setScale(GUN_POP_SCALE);
+    pop.setDepth(12);
+    scene.tweens.add({
+      targets: pop,
+      y: cab.y - CABINET_H - 36,
+      alpha: 0,
+      duration: 680,
+      onComplete: function () {
+        pop.destroy();
+      }
+    });
   }
 
   function openCabinet(cab) {
@@ -1422,23 +2747,30 @@
     if (kind === "heal") {
       const roll = Phaser.Math.Between(HEAL_CABINET_MIN, HEAL_CABINET_MAX);
       const gained = heal(roll);
-      floatText(scene, x, y, gained > 0 ? "+" + gained + " HP" : "HP full", "#b6f3c8");
+      floatText(scene, x, y, gained > 0 ? "+" + shown(gained) + " HP" : "HP full", "#b6f3c8");
     } else if (kind === "gun") {
-      const gained = grantGun(cab.getData("ammo") || 0);
+      popGunFromCabinet(scene, cab);
+      const gained = grantGun(GUN_STARTING_AMMO);
       floatText(scene, x, y, "Black Cube Gun", "#8be9ff");
       if (gained > 0) {
-        floatText(scene, x, y - 22, "+" + gained + " ammo", "#f4f6fb");
+        floatText(scene, x, y - 22, "+" + shown(gained) + " ammo", "#f4f6fb");
       }
     } else {
       const gained = addAmmo(cab.getData("ammo") || 0);
-      floatText(scene, x, y, gained > 0 ? "+" + gained + " ammo" : "Ammo full", "#f4f6fb");
+      if (gained > 0) {
+        floatText(scene, x, y, "+" + shown(gained) + " ammo", "#f4f6fb");
+      }
     }
   }
 
   function hitRookie(rookie, kind) {
-    rookie.hits += 1;
+    const amount = kind === "shot" ? SHOT_DAMAGE : PUNCH_DAMAGE;
+    const before = rookie.hp;
+    const dealt = Math.min(before, amount);
+    rookie.hp = Math.max(0, before - dealt);
     rookie.flash = ROOKIE_FLASH_MS;
-    if (rookie.hits >= ROOKIE_HITS_TO_DEFEAT) {
+    showDamage(rookie.sprite.scene, rookie.sprite.x, rookie.sprite.y - ROOKIE_SIZE / 2, dealt, "enemy");
+    if (rookie.hp <= 0) {
       beginDefeat(rookie);
       playSound("defeat");
       return;
@@ -1453,12 +2785,19 @@
   }
 
   function beginDefeat(rookie) {
+    if (rookie.state !== "live") {
+      return;
+    }
     rookie.defeated = true;
+    rookie.state = "down";
     rookie.defeatTime = 0;
     rookie.hitPush = 0;
-    rookie.feetY = rookie.sprite.body.bottom;
+    rookie.feetY = rookie.sprite.body ? rookie.sprite.body.bottom : rookie.sprite.y + ROOKIE_SIZE / 2;
     rookie.sprite.setVelocity(0, 0);
-    rookie.sprite.body.enable = false;
+    if (rookie.sprite.body) {
+      rookie.sprite.body.enable = false;
+    }
+    syncRookieData(rookie);
     maybeDropAmmo(rookie);
   }
 
@@ -1470,6 +2809,61 @@
       return;
     }
     spawnPickup(rookie.sprite.scene, rookie.sprite.x, rookie.feetY, ROOKIE_AMMO_DROP_AMOUNT);
+  }
+
+  function hideRookie(rookie) {
+    rookie.state = "wait";
+    rookie.wait = ROOKIE_RESPAWN_MS;
+    rookie.sprite.setVisible(false);
+    rookie.left.setVisible(false);
+    rookie.right.setVisible(false);
+    rookie.shadow.setVisible(false);
+    if (rookie.sprite.body) {
+      rookie.sprite.body.enable = false;
+    }
+    syncRookieData(rookie);
+  }
+
+  function reviveRookie(rookie) {
+    rookie.hp = ROOKIE_MAX_HP;
+    rookie.defeated = false;
+    rookie.state = "live";
+    rookie.flash = 0;
+    rookie.hitPush = 0;
+    rookie.stuckMs = 0;
+    rookie.gaveUp = false;
+    rookie.mode = "patrol";
+    rookie.dir = 1;
+    rookie.defeatTime = 0;
+    const sprite = rookie.sprite;
+    sprite.setPosition(rookie.spawnX, rookie.spawnY);
+    sprite.setVisible(true);
+    sprite.setAlpha(1);
+    sprite.setScale(1);
+    sprite.clearTint();
+    if (sprite.body) {
+      sprite.body.enable = true;
+      sprite.body.reset(rookie.spawnX, rookie.spawnY);
+    }
+    sprite.setVelocity(0, 0);
+    rookie.left.setVisible(true);
+    rookie.right.setVisible(true);
+    rookie.left.setAlpha(1);
+    rookie.right.setAlpha(1);
+    rookie.left.setScale(1);
+    rookie.right.setScale(1);
+    rookie.left.setFillStyle(0xd5dbe6, 1);
+    rookie.right.setFillStyle(0xd5dbe6, 1);
+    rookie.shadow.setVisible(true);
+    rookie.shadow.setAlpha(0.35);
+    rookie.shadow.setScale(1);
+    syncRookieData(rookie);
+  }
+
+  function playerNearSpawn(rookie) {
+    const dx = player.x - rookie.spawnX;
+    const dy = player.y - rookie.spawnY;
+    return dx * dx + dy * dy < ROOKIE_RESPAWN_CLEARANCE * ROOKIE_RESPAWN_CLEARANCE;
   }
 
   function spawnPickup(scene, x, feetY, amount) {
@@ -1493,7 +2887,7 @@
       if (close) {
         const gained = addAmmo(pickup.amount);
         if (gained > 0) {
-          floatText(pickup.sprite.scene, pickup.sprite.x, pickup.sprite.y - 16, "+" + gained + " ammo", "#f4f6fb");
+          floatText(pickup.sprite.scene, pickup.sprite.x, pickup.sprite.y - 16, "+" + shown(gained) + " ammo", "#f4f6fb");
           playSound("pickup");
           pickup.sprite.destroy();
           pickups.splice(i, 1);
@@ -1505,8 +2899,7 @@
   }
 
   function tryFire(scene) {
-    // Nothing happens with no gun, or with an empty gun.
-    if (!hasGun || ammo <= 0 || fireCooldown > 0) {
+    if (!hasGun || ammo <= 0 || fireCooldown > 0 || ended) {
       return;
     }
     fireCooldown = FIRE_COOLDOWN_MS;
@@ -1524,21 +2917,18 @@
 
   function shotInsideSolid(x, y) {
     const half = CUBE_SIZE / 2;
-    for (let i = 0; i < SOLIDS.length; i += 1) {
-      const solid = SOLIDS[i];
-      if (x + half > solid.x && x - half < solid.x + solid.w &&
-          y + half > solid.y && y - half < solid.y + solid.h) {
-        return true;
+    const lists = [SOLIDS, dynamicSolids];
+    for (let n = 0; n < lists.length; n += 1) {
+      const list = lists[n];
+      for (let i = 0; i < list.length; i += 1) {
+        const solid = list[i];
+        if (x + half > solid.x && x - half < solid.x + solid.w &&
+            y + half > solid.y && y - half < solid.y + solid.h) {
+          return true;
+        }
       }
     }
     return false;
-  }
-
-  function shotHitsRookie(shot, rookie) {
-    const sprite = rookie.sprite;
-    const half = CUBE_SIZE / 2;
-    return Math.abs(shot.x - sprite.x) < ROOKIE_SIZE / 2 + half &&
-      Math.abs(shot.y - sprite.y) < ROOKIE_SIZE / 2 + half;
   }
 
   function updateShots(delta) {
@@ -1555,14 +2945,25 @@
       }
       if (!remove) {
         for (let r = 0; r < rookies.length; r += 1) {
-          if (rookies[r].defeated) {
+          if (rookies[r].state !== "live") {
             continue;
           }
-          if (shotHitsRookie(shot.sprite, rookies[r])) {
+          const sprite = rookies[r].sprite;
+          const half = CUBE_SIZE / 2;
+          if (Math.abs(x - sprite.x) < ROOKIE_SIZE / 2 + half &&
+              Math.abs(y - sprite.y) < ROOKIE_SIZE / 2 + half) {
             hitRookie(rookies[r], "shot");
             remove = true;
             break;
           }
+        }
+      }
+      if (!remove && boss) {
+        const half = CUBE_SIZE / 2;
+        const hit = Math.abs(x - boss.x) < BOSS_W / 2 + half &&
+          Math.abs(y - boss.y) < BOSS_H / 2 + half;
+        if (hit && damageBoss("shot")) {
+          remove = true;
         }
       }
       if (remove) {
@@ -1623,8 +3024,7 @@
     const line = KITTEN_LINES[Math.floor(Math.random() * KITTEN_LINES.length)];
     showKittenBubble(scene, line);
     secretScore += KITTEN_BONUS;
-    // Beside the bubble, so the bonus does not cover the words.
-    floatText(scene, kitten.sprite.x + 52, kitten.sprite.y - 24, "+" + KITTEN_BONUS, "#ffe08a", 14);
+    floatText(scene, kitten.sprite.x + 52, kitten.sprite.y - 24, "+" + shown(KITTEN_BONUS), "#ffe08a", 14);
     playSound("kitten");
   }
 
@@ -1759,6 +3159,10 @@
 
   function updateRookie(rookie, delta) {
     const sprite = rookie.sprite;
+    if (sprite.y > GROUND_TOP + 90) {
+      beginDefeat(rookie);
+      return;
+    }
     const grounded = rookieGrounded(sprite);
     if (rookie.turnLock > 0) {
       rookie.turnLock -= delta;
@@ -1766,10 +3170,8 @@
     if (rookie.flash > 0) {
       rookie.flash = Math.max(0, rookie.flash - delta);
     }
-
     const margin = rookie.mode === "chase" ? ROOKIE_CHASE_MARGIN : 0;
     const sees = rookieInView(sprite, margin);
-
     if (!sees) {
       rookie.gaveUp = false;
       rookie.stuckMs = 0;
@@ -1780,16 +3182,13 @@
       rookie.gaveUp = false;
       rookie.mode = "chase";
     }
-
     const speed = BASE_RUN_SPEED * (rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED);
-
     if (rookie.mode === "chase") {
       const dx = player.x - sprite.x;
       if (Math.abs(dx) > 4) {
         rookie.dir = dx > 0 ? 1 : -1;
       }
     }
-
     if (rookie.hitPush > 0) {
       rookie.hitPush -= delta;
       const dir = rookie.pushDir;
@@ -1803,7 +3202,6 @@
       }
       rookie.stuckMs = 0;
     } else if (!grounded) {
-      // Stay put in the air so a Rookie cannot walk off its platform.
       sprite.setVelocityX(0);
     } else if (rookie.mode === "chase") {
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
@@ -1832,7 +3230,6 @@
       }
       sprite.setVelocityX(rookie.dir * speed);
     }
-
     const moving = grounded && Math.abs(sprite.body.velocity.x) > 10;
     let bob = 0;
     if (moving) {
@@ -1843,7 +3240,6 @@
     } else {
       rookie.runTime = 0;
     }
-
     const lean = rookie.dir * 2;
     rookie.left.setPosition(sprite.x - ROOKIE_FIST_OFFSET + lean, sprite.y + bob);
     rookie.right.setPosition(sprite.x + ROOKIE_FIST_OFFSET + lean, sprite.y - bob);
@@ -1851,6 +3247,14 @@
     rookie.shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
     rookie.shadow.setAlpha(grounded ? 0.4 : 0.16);
     paintRookieFlash(rookie);
+    syncRookieData(rookie);
+  }
+
+  function syncRookieData(rookie) {
+    rookie.sprite.setData("state", rookie.state);
+    rookie.sprite.setData("hp", Math.round(rookie.hp));
+    rookie.sprite.setData("spawnX", rookie.spawnX);
+    rookie.sprite.setData("visible", rookie.sprite.visible);
   }
 
   function squaresTouch() {
@@ -1858,7 +3262,7 @@
     const halfW = (PLAYER_SIZE + ROOKIE_SIZE) / 2 + pad;
     const halfH = (PLAYER_SIZE + ROOKIE_SIZE) / 2;
     for (let i = 0; i < rookies.length; i += 1) {
-      if (rookies[i].defeated) {
+      if (rookies[i].state !== "live") {
         continue;
       }
       const sprite = rookies[i].sprite;
@@ -1869,26 +3273,34 @@
     return null;
   }
 
-  function hurt(fromX) {
-    if (invincibleTimer > 0) {
-      return;
+  function hurt(fromX, amount) {
+    if (invincibleTimer > 0 || ended || health <= 0) {
+      return false;
     }
-    health = Math.max(0, health - ROOKIE_DAMAGE);
+    const before = health;
+    health = Math.max(0, health - amount);
+    const dealt = before - health;
+    showDamage(player.scene, player.x, player.y - PLAYER_SIZE / 2, dealt, "player");
     regenDelay = REGEN_DELAY_MS;
+    regenBank = 0;
     updateHealthBar();
     playSound("hurt");
     if (health <= 0) {
-      respawn();
-      return;
+      respawnPlayer();
+      return true;
     }
     invincibleTimer = INVINCIBLE_MS;
     flashTimer = INVINCIBLE_MS;
     const away = player.x < fromX ? -1 : 1;
     player.x += away * 8;
     player.setVelocity(away * KNOCKBACK_SPEED, KNOCKBACK_LIFT);
+    if (amount >= BOSS_CHARGE_DAMAGE) {
+      player.setVelocity(away * BOSS_KNOCKBACK_SPEED, BOSS_KNOCKBACK_LIFT);
+    }
     knockbackTimer = KNOCKBACK_MS;
     coyoteTimer = 0;
     jumpIsRising = true;
+    return false;
   }
 
   function resetMotion() {
@@ -1901,23 +3313,39 @@
     player.setVelocity(0, 0);
   }
 
-  function respawn() {
+  function respawnPlayer() {
     health = MAX_HEALTH;
+    regenBank = 0;
     regenDelay = 0;
+    if (hasGun && ammo <= 0) {
+      ammo = RESPAWN_MIN_AMMO;
+    }
     invincibleTimer = SPAWN_GRACE_MS;
     flashTimer = 0;
-    player.setPosition(START_X, START_Y);
+    const spawnX = respawnX;
+    const spawnY = respawnTop - PLAYER_SIZE / 2 - 6;
+    player.setPosition(spawnX, spawnY);
+    if (player.body) {
+      player.body.reset(spawnX, spawnY);
+    }
     player.setAlpha(1);
     leftFist.setAlpha(1);
     rightFist.setAlpha(1);
-    if (gunBadge) {
-      gunBadge.setAlpha(1);
+    if (heldGun) {
+      heldGun.setAlpha(1);
     }
     resetMotion();
     updateHealthBar();
+    updateAmmoHud();
+    if (boss && boss.started && !boss.beaten) {
+      abortBossFight();
+    }
   }
 
   function applyFallGravity() {
+    if (!player.body) {
+      return;
+    }
     if (player.body.velocity.y > 0) {
       player.body.setGravityY(FALL_GRAVITY - GRAVITY);
     } else {
@@ -1951,24 +3379,112 @@
     }
   }
 
+  function showEnding(scene) {
+    if (ended) {
+      return;
+    }
+    ended = true;
+    player.setVelocity(0, 0);
+    if (player.body) {
+      player.body.enable = false;
+    }
+    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 0.78);
+    dim.setScrollFactor(0);
+    dim.setDepth(46);
+    const title = scene.add.text(VIEW_WIDTH / 2, 168, "Floor 1 Complete!", {
+      fontFamily: FONT,
+      fontSize: "42px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      stroke: "#10141e",
+      strokeThickness: 6
+    });
+    title.setOrigin(0.5);
+    title.setScrollFactor(0);
+    title.setDepth(58);
+    const rescued = scene.add.text(VIEW_WIDTH / 2, 230, BLOCKSTER_RESCUED_TEXT, {
+      fontFamily: FONT,
+      fontSize: "28px",
+      fontStyle: "bold",
+      color: "#ffd0c9"
+    });
+    rescued.setOrigin(0.5);
+    rescued.setScrollFactor(0);
+    rescued.setDepth(58);
+    const score = scene.add.text(VIEW_WIDTH / 2, 278, "Secret score: " + shown(secretScore), {
+      fontFamily: FONT,
+      fontSize: "22px",
+      color: "#ffe08a"
+    });
+    score.setOrigin(0.5);
+    score.setScrollFactor(0);
+    score.setDepth(58);
+    const button = scene.add.rectangle(VIEW_WIDTH / 2, 360, 220, 56, 0x8be9ff, 1);
+    button.setScrollFactor(0);
+    button.setDepth(60);
+    button.setInteractive({ useHandCursor: true });
+    button.setName("play-again");
+    const buttonText = scene.add.text(VIEW_WIDTH / 2, 360, "Play again", {
+      fontFamily: FONT,
+      fontSize: "22px",
+      fontStyle: "bold",
+      color: "#102028"
+    });
+    buttonText.setOrigin(0.5);
+    buttonText.setScrollFactor(0);
+    buttonText.setDepth(61);
+    button.on("pointerdown", function (pointer) {
+      if (!pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      window.location.reload();
+    });
+  }
+
+  function publishState(scene) {
+    scene.registry.set("touchOn", !!touchOn);
+    scene.registry.set("musicOn", !!musicOn);
+    scene.registry.set("muted", !!muted);
+    scene.registry.set("ammo", Math.round(ammo));
+    scene.registry.set("health", Math.round(health));
+    scene.registry.set("hasGun", !!hasGun);
+    scene.registry.set("cp", activeCp);
+    scene.registry.set("score", Math.round(secretScore));
+    scene.registry.set("ended", !!ended);
+    scene.registry.set("bossState", boss ? boss.state : "");
+    scene.registry.set("bossHp", boss ? Math.max(0, Math.round(boss.hp)) : 0);
+    scene.registry.set("blockster", blockster ? blockster.state : "");
+    scene.registry.set("liftOpen", !!(lift && lift.open));
+    scene.registry.set("doorClosed", !!doorClosed);
+    scene.registry.set("respawnX", respawnX);
+  }
+
   function update(time, delta) {
     const scene = this;
     releaseStuckPointers(scene);
-
     if (Phaser.Input.Keyboard.JustDown(keyM)) {
       toggleMute();
+    }
+    if (Phaser.Input.Keyboard.JustDown(keyN)) {
+      toggleMusic();
+    }
+    if (Phaser.Input.Keyboard.JustDown(keyT)) {
+      toggleTouchControls();
+    }
+    ensureMusicGraph();
+    if (ended) {
+      publishState(scene);
+      return;
     }
 
     const runSpeed = BASE_RUN_SPEED * VERTIXE_SPEED;
     const left = cursors.left.isDown || keyA.isDown || touchLeftHeld;
     const right = cursors.right.isDown || keyD.isDown || touchRightHeld;
-
     if (left && !right) {
       facing = -1;
     } else if (right && !left) {
       facing = 1;
     }
-
     if (knockbackTimer > 0) {
       knockbackTimer -= delta;
     } else if (left && !right) {
@@ -1978,32 +3494,21 @@
     } else {
       player.setVelocityX(0);
     }
-
-    // Clear this before the ground check. Landing sets velocity.y to 0,
-    // and the jump buffer still needs that landing frame to count.
     if (player.body.velocity.y >= 0) {
       jumpIsRising = false;
     }
-
     const grounded = onGround();
-
-    // Coyote time: just walked off a ledge, but a jump still counts briefly.
     if (grounded) {
       coyoteTimer = COYOTE_TIME_MS;
     } else {
       coyoteTimer = Math.max(0, coyoteTimer - delta);
     }
-
-    // Holding jump (key or button) keeps the buffer full, so he hops again
-    // on each landing. Releasing starts the countdown, so a tap just before
-    // landing still counts. He does not have to release between jumps.
     const jumpHeld = cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld;
     if (jumpHeld) {
       jumpBufferTimer = JUMP_BUFFER_MS;
     } else {
       jumpBufferTimer = Math.max(0, jumpBufferTimer - delta);
     }
-
     if (jumpBufferTimer > 0 && coyoteTimer > 0) {
       player.setVelocityY(JUMP_VELOCITY);
       jumpBufferTimer = 0;
@@ -2011,13 +3516,11 @@
       jumpIsRising = true;
       playSound("jump");
     }
-
     const punchPressed =
       Phaser.Input.Keyboard.JustDown(keyF) ||
       Phaser.Input.Keyboard.JustDown(keyShift) ||
       punchRequested;
     punchRequested = false;
-
     if (punchTimer > 0) {
       punchTimer = Math.max(0, punchTimer - delta);
     }
@@ -2027,24 +3530,33 @@
     if (punchPressed && punchCooldown <= 0) {
       startPunch();
     }
-
     if (fireCooldown > 0) {
       fireCooldown = Math.max(0, fireCooldown - delta);
     }
     if (keyE.isDown || touchFireHeld) {
       tryFire(scene);
     }
-
     updateShots(delta);
 
     let i = 0;
     while (i < rookies.length) {
       const rookie = rookies[i];
-      if (rookie.defeated) {
+      if (rookie.state === "down") {
         if (updateDefeat(rookie, delta)) {
-          destroyRookie(rookie);
-          rookies.splice(i, 1);
-          continue;
+          if (rookie.canRespawn) {
+            hideRookie(rookie);
+          } else {
+            destroyRookie(rookie);
+            rookies.splice(i, 1);
+            continue;
+          }
+        }
+      } else if (rookie.state === "wait") {
+        if (rookie.wait > 0) {
+          rookie.wait -= delta;
+        }
+        if (rookie.wait <= 0 && !playerNearSpawn(rookie)) {
+          reviveRookie(rookie);
         }
       } else {
         updateRookie(rookie, delta);
@@ -2054,50 +3566,54 @@
 
     const hitX = squaresTouch();
     if (hitX !== null) {
-      hurt(hitX);
+      hurt(hitX, ROOKIE_DAMAGE);
     }
-
     updatePickups(time);
     updateKitten(scene, delta);
+    updateCheckpoints();
+    tryStartBoss(scene);
+    updateBoss(scene, delta, time);
+    updateBlockster(time, delta);
 
     applyFallGravity();
-
-    if (player.y > WORLD_HEIGHT + PLAYER_SIZE) {
-      player.setPosition(START_X, START_Y);
-      resetMotion();
+    if (player.y > GROUND_TOP + 80) {
+      respawnPlayer();
     }
-
     if (regenDelay > 0) {
       regenDelay = Math.max(0, regenDelay - delta);
     } else if (health > 0 && health < MAX_HEALTH) {
-      heal(REGEN_PER_SECOND * delta / 1000);
+      regenBank += REGEN_PER_SECOND * delta / 1000;
+      if (regenBank >= 1) {
+        const whole = Math.floor(regenBank);
+        regenBank -= whole;
+        heal(whole);
+      }
     }
-
     if (invincibleTimer > 0) {
       invincibleTimer = Math.max(0, invincibleTimer - delta);
     }
     if (flashTimer > 0) {
       flashTimer = Math.max(0, flashTimer - delta);
     }
-
     placeFists(delta, onGround());
-
     const blink = flashTimer > 0 && Math.floor(time / FLASH_MS) % 2 === 0;
     const alpha = blink ? 0.28 : 1;
     player.setAlpha(alpha);
     leftFist.setAlpha(alpha);
     rightFist.setAlpha(alpha);
-    if (gunBadge && hasGun) {
-      gunBadge.setAlpha(alpha);
+    if (heldGun) {
+      heldGun.setAlpha(alpha);
     }
-
     paintTouchButtons();
+    if (playerInLift()) {
+      showEnding(scene);
+    }
+    publishState(scene);
   }
 
   function placeFists(delta, grounded) {
     const moving = grounded && Math.abs(player.body.velocity.x) > 10;
     let bob = 0;
-
     if (moving) {
       runTime += delta;
       bob = Math.sin(runTime / 70) * 4;
@@ -2106,7 +3622,6 @@
     } else {
       runTime = 0;
     }
-
     const y = player.y;
     let leftX = player.x - FIST_OFFSET;
     let rightX = player.x + FIST_OFFSET;
@@ -2135,13 +3650,25 @@
     }
     leftFist.setPosition(leftX, y + bob);
     rightFist.setPosition(rightX, y - bob);
-
-    if (gunBadge) {
-      const dir = facing < 0 ? -1 : 1;
-      gunBadge.setPosition(player.x + dir * (PLAYER_SIZE / 2 + 5), player.y - 2);
-      gunBadge.setVisible(hasGun);
+    const punching = punchTimer > 0;
+    if (hasGun && !punching) {
+      const frontLeft = facing < 0;
+      leftFist.setVisible(!frontLeft);
+      rightFist.setVisible(frontLeft);
+      heldGun.setVisible(true);
+      heldGun.setFlipX(frontLeft);
+      if (frontLeft) {
+        heldGun.setPosition(leftX, y + bob);
+      } else {
+        heldGun.setPosition(rightX, y - bob);
+      }
+    } else {
+      leftFist.setVisible(true);
+      rightFist.setVisible(true);
+      if (heldGun) {
+        heldGun.setVisible(false);
+      }
     }
-
     shadow.setPosition(player.x, player.y + PLAYER_SIZE / 2 + 3);
     shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
     shadow.setAlpha(grounded ? 0.4 : 0.16);
