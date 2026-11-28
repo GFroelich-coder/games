@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VertiXe — movement test</title>
+  <meta name="description" content="Run and jump as VertiXe, a white square, in a small lab test level.">
+  <meta name="theme-color" content="#090b10">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #090b10;
+      overflow: hidden;
+    }
+
+    #game {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #game canvas {
+      display: block;
+    }
+
+    .miss {
+      margin: 0;
+      padding: 24px;
+      color: #f4f6fb;
+      font-family: Inter, "Liberation Sans", "DejaVu Sans", sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <main id="game" aria-label="VertiXe movement test. Arrow keys or A and D to run. Up, W, or Space to jump."></main>
+  <!-- Phaser 3.90.0, pinned so the game does not change under us. -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
