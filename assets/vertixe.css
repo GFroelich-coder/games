@@ -195,7 +195,7 @@
 
 .climber {
   position: absolute;
-  left: 20px;
+  left: 36px;
   bottom: 42%;
   width: 28px;
   height: 28px;
@@ -208,15 +208,17 @@
 .climber::after {
   content: "";
   position: absolute;
-  top: 9px;
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: #1c2230;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #d5e2f2;
+  box-shadow: 0 0 0 1px #10141e;
 }
 
-.climber::before { left: 6px; }
-.climber::after { right: 6px; }
+.climber::before { left: -12px; }
+.climber::after { right: -12px; }
 
 .door {
   position: absolute;
@@ -293,6 +295,7 @@
 .square-face {
   width: 76px;
   height: 76px;
+  margin-left: 18px;
   border-radius: 8px;
   position: relative;
   box-shadow:
@@ -301,30 +304,35 @@
 }
 
 .square-face--white {
+  --fist: #8ea0b8;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.55), transparent 46%),
     #f4f6fb;
 }
 
 .square-face--red {
+  --fist: #ffd0c9;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.38), transparent 46%),
     var(--red);
 }
 
 .square-face--yellow {
+  --fist: #fff1b8;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.45), transparent 46%),
     var(--yellow);
 }
 
 .square-face--green {
+  --fist: #c8f8dc;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.35), transparent 46%),
     var(--green);
 }
 
 .square-face--purple {
+  --fist: #e4d4ff;
   background:
     linear-gradient(145deg, rgba(255, 255, 255, 0.38), transparent 46%),
     var(--purple);
@@ -334,15 +342,17 @@
 .square-face::after {
   content: "";
   position: absolute;
-  top: 28px;
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  background: #1c2230;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--fist);
+  box-shadow: 0 0 0 2px var(--bg-raised);
 }
 
-.square-face::before { left: 20px; }
-.square-face::after { right: 20px; }
+.square-face::before { left: -16px; }
+.square-face::after { right: -16px; }
 
 .portrait-professor {
   position: relative;
@@ -374,6 +384,22 @@
     var(--gray);
   box-shadow: 0 12px 24px rgba(0, 0, 0, 0.28);
 }
+
+.portrait-professor .head::before,
+.portrait-professor .head::after {
+  content: "";
+  position: absolute;
+  top: 29px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #f4f7fb;
+  box-shadow: 0 0 0 2px var(--bg-raised);
+  z-index: 1;
+}
+
+.portrait-professor .head::before { left: -17px; }
+.portrait-professor .head::after { right: -17px; }
 
 .portrait-professor .strap {
   position: absolute;

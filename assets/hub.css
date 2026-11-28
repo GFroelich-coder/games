@@ -115,22 +115,40 @@
 
 .brother-row {
   display: flex;
-  gap: 8px;
+  gap: 22px;
   margin: 8px 0 4px;
+  padding-left: 8px;
 }
 
 .swatch {
+  position: relative;
   width: 28px;
   height: 28px;
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
 }
 
-.swatch-white { background: #f4f6fb; }
-.swatch-red { background: var(--red); }
-.swatch-yellow { background: var(--yellow); }
-.swatch-green { background: var(--green); }
-.swatch-purple { background: var(--purple); }
+.swatch::before,
+.swatch::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--fist);
+  box-shadow: 0 0 0 1.5px var(--bg-raised);
+}
+
+.swatch::before { left: -8px; }
+.swatch::after { right: -8px; }
+
+.swatch-white { --fist: #8ea0b8; background: #f4f6fb; }
+.swatch-red { --fist: #ffd0c9; background: var(--red); }
+.swatch-yellow { --fist: #fff1b8; background: var(--yellow); }
+.swatch-green { --fist: #c8f8dc; background: var(--green); }
+.swatch-purple { --fist: #e4d4ff; background: var(--purple); }
 
 .card-cta {
   margin-top: auto;
