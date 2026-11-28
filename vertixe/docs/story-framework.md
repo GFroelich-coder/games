@@ -36,7 +36,9 @@ Each rescued sibling increases VertiXe's Max Health, unlocks the next chapter, a
 Five major floors plus the final tower. Each floor is a stage of Professor Cube's experiments; the higher VertiXe climbs, the more dangerous the technology.
 
 ## Chapter Structure
-Each chapter: Exploration Rooms (movement/platforming), Combat Rooms (enemies), Treasure Rooms (weapon chests), Puzzle Rooms (simple science puzzles), Mini-Boss Battle, Sibling Rescue, Professor Cube Battle (end-of-chapter showdown).
+Each chapter: Exploration Rooms (movement/platforming), Combat Rooms (enemies), Treasure Rooms (weapon chests), Puzzle Rooms (simple science puzzles), Mini-Boss Battle (Professor Cube is inside, driving it), Sibling Rescue.
+
+Professor Cube does not get a separate fight at the end of a chapter. He is piloting that chapter's mini-boss. When VertiXe defeats the machine, Cube jumps out and escapes to the next floor with that chapter's invention: Rocket Boots, then the Teleporter, the Hover Platform, and the Mega Drill. On the Cube Citadel the escape fails. Cornered, he flees into the Transformation Core for the final fight.
 
 | Ch | Floor | Theme | Sibling | Weapon | Mini-Boss | Final Ability (Cube copies it) | Cube's Escape |
 |---|---|---|---|---|---|---|---|
@@ -44,7 +46,7 @@ Each chapter: Exploration Rooms (movement/platforming), Combat Rooms (enemies), 
 | 2 | Factory Floor | Mass production of evil squares | Edge | Cube Boomerang | Dash Commander | Hyper Dash | Teleporter |
 | 3 | Power Core | Energy generation | Quadra | Lightning Launcher | Shock Engineer | Electric Cubes | Hover Platform |
 | 4 | Mutation Facility | Experimental creatures | Titan Square | Energy Blade | Mutant Prime | Clone Creation | Mega Drill |
-| 5 | Cube Citadel | Cube's private fortress | Final sibling rescue | Ultimate Weapon Upgrade | Titan Crusher | Ground Shockwave | Fails (he runs out of escape inventions) |
+| 5 | Cube Citadel | Cube's private fortress | Final sibling rescue | Ultimate Weapon Upgrade | Titan Crusher | Ground Shockwave | Fails; cornered, he flees into the Transformation Core |
 
 ## Final Chapter: The Transformation Core
 The transformation machine is complete and Professor Cube reveals his master plan.
@@ -80,8 +82,8 @@ Professor Cube is defeated, the siblings are safe, the machine is destroyed. The
 5. Black Cube Gun
 6. Ammo system (16 max)
 7. Chest opening
-8. Cage Warden mini-boss
-9. Blockster rescue
-10. Professor Cube Chapter 1 fight
+8. Cage Warden mini-boss, driven by Professor Cube
+9. Cube escapes with Rocket Boots
+10. Blockster rescue
 11. Chapter Complete screen
 12. Unlock Blockster for multiplayer
