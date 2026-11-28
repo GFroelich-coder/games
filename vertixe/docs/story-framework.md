@@ -61,6 +61,8 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Energy Blade: short-range melee
 - Upgrades Reset (called "a very important Henry rule" in the original doc): when a chapter ends, temporary upgrades and power-ups disappear. Players must find new upgrades on each floor, which keeps exploration important.
 
+16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, and 16 attacks before Edge's cooldown.
+
 ## Multiplayer (unlocked gradually)
 - After Ch 1: VertiXe, Blockster; Chapter 1
 - After Ch 2: + Edge; Chapters 1-2
