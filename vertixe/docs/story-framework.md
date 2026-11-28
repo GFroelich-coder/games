@@ -71,7 +71,7 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Sibling Mode: after the main story, replay unlocked chapters as any rescued sibling.
 
 ## Hidden Collectible: Hen-Fish
-A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). Never required.
+A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required.
 
 ## Ending
 Professor Cube is defeated, the siblings are safe, the machine is destroyed. The heroes find a sealed blueprint on Cube's desk labeled PROJECT QB. It's never explained. Fade to black: "To Be Continued..."

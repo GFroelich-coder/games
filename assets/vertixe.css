@@ -554,141 +554,16 @@
   margin-top: 8px;
 }
 
-.kitten {
-  --fur: #f4f6fb;
-  --ink: #16181f;
-  --blush: #ffc6d6;
-  position: relative;
+.hen-portrait {
   display: block;
-  width: 1.72em;
-  height: 1.78em;
-  font-size: 68px;
+  width: min(320px, 100%);
+  height: auto;
 }
 
-.kitten--tiny {
-  font-size: 30px;
-}
-
-.kitten .ear,
-.kitten .head,
-.kitten .eye,
-.kitten .nose,
-.kitten .whiskers,
-.kitten .body,
-.kitten .paw,
-.kitten .tail {
-  position: absolute;
-}
-
-.kitten .ear {
-  top: 0;
-  width: 0.36em;
-  height: 0.42em;
-  background: var(--ink);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  z-index: 3;
-}
-
-.kitten .ear::after {
-  content: "";
-  position: absolute;
-  left: 28%;
-  top: 40%;
-  width: 44%;
-  height: 46%;
-  background: var(--blush);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-
-.kitten .ear-l { left: 0.28em; }
-.kitten .ear-r { left: 0.86em; }
-
-.kitten .head {
-  left: 0.24em;
-  top: 0.28em;
-  width: 1.05em;
-  height: 0.84em;
-  background: var(--ink);
-  border-radius: 0.44em 0.44em 0.36em 0.36em;
-  z-index: 2;
-}
-
-.kitten .eye {
-  top: 0.26em;
-  width: 0.22em;
-  height: 0.24em;
-  background: var(--fur);
-  border-radius: 50%;
-}
-
-.kitten .eye::after {
-  content: "";
-  position: absolute;
-  left: 0.08em;
-  top: 0.08em;
-  width: 0.08em;
-  height: 0.09em;
-  background: var(--ink);
-  border-radius: 50%;
-}
-
-.kitten .eye-l { left: 0.16em; }
-.kitten .eye-r { right: 0.16em; }
-
-.kitten .nose {
-  left: 50%;
-  top: 0.54em;
-  width: 0.14em;
-  height: 0.09em;
-  margin-left: -0.07em;
-  background: var(--blush);
-  border-radius: 0 0 0.08em 0.08em;
-}
-
-.kitten .whiskers {
-  top: 0.56em;
-  width: 0.34em;
-  height: 0.045em;
-  background: var(--fur);
-  border-radius: 1px;
-  box-shadow: 0 -0.1em 0 var(--fur), 0 0.1em 0 var(--fur);
-}
-
-.kitten .whiskers-l { left: -0.22em; }
-.kitten .whiskers-r { right: -0.22em; }
-
-.kitten .body {
-  left: 0.34em;
-  top: 0.98em;
-  width: 0.86em;
-  height: 0.58em;
-  background: var(--fur);
-  border-radius: 0.36em 0.36em 0.26em 0.22em;
-  z-index: 1;
-}
-
-.kitten .paw {
-  top: 1.48em;
-  width: 0.26em;
-  height: 0.18em;
-  background: var(--fur);
-  border-radius: 0.1em;
-  box-shadow: inset 0 -0.055em 0 var(--blush);
-  z-index: 3;
-}
-
-.kitten .paw-l { left: 0.4em; }
-.kitten .paw-r { left: 0.86em; }
-
-.kitten .tail {
-  left: 1.02em;
-  top: 0.9em;
-  width: 0.18em;
-  height: 0.64em;
-  background: var(--ink);
-  border-radius: 0.14em;
-  transform: rotate(36deg);
-  transform-origin: 40% 88%;
+.hen-portrait--sit {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .hen-fish {
@@ -696,13 +571,13 @@
   grid-column: 2;
   grid-row: 3;
   align-self: end;
-  width: 64px;
-  height: 72px;
+  width: 72px;
+  height: 96px;
   margin-top: 2px;
-  padding: 0;
+  padding: 4px;
   border: 0;
-  border-radius: 10px;
-  background: #0d1018;
+  border-radius: 12px;
+  background: var(--bg-raised);
   box-shadow: inset 0 0 0 2px rgba(244, 246, 251, 0.28);
   cursor: pointer;
   display: grid;
@@ -772,7 +647,7 @@
     animation: climb 12s ease-in-out infinite alternate;
   }
 
-  .hen-fish.is-found .kitten--tiny {
+  .hen-fish.is-found .hen-portrait--sit {
     animation: hop 0.45s ease;
   }
 }
