@@ -1,13 +1,21 @@
 # VertiXe game
 
-This folder is the mount point for the playable game.
+Entry file: `index.html`. This step is a movement test: VertiXe can run, fall, and jump on a small lab level. No enemies, health, or weapons yet.
 
-The game will be HTML5, built with Phaser, and dropped in here when it is ready. Expected entry file: `index.html`.
+The landing page Play button stays disabled. Leave `#play-vertixe` alone until the game is ready to be public.
 
-On the landing page, `#play-vertixe` is disabled and labeled **Coming soon**. It carries `data-game-src="game/index.html"`. To hook the game up:
+## Try it locally
 
-1. Add the Phaser build to this folder so `index.html` boots the game.
-2. Remove `disabled` from `#play-vertixe` in `../index.html`.
-3. On click, send the player to `game/index.html`.
+From the repo root:
 
-Story and systems notes for builders live in `../docs/story-framework.md`. That file includes the ending. Keep those spoilers off the public landing page.
+```
+python3 -m http.server 8080
+```
+
+Open `http://localhost:8080/vertixe/game/`.
+
+Arrow keys or A and D run. Up, W, or Space jumps.
+
+Tuning knobs are the named constants at the top of `game.js`.
+
+Story notes for builders live in `../docs/story-framework.md`. That file includes the ending. Keep those spoilers out of the game.
