@@ -4,7 +4,7 @@
 // ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level.
 // File cabinets open when he punches them.
 // A kitten is hiding somewhere. The Rookie Captain waits in a room at the end.
-// Open index.html to play.
+// Open index.html to play. A title screen comes up before Floor 1.
 // Change one number at a time, then reload.
 
 (function () {
@@ -280,6 +280,31 @@
 
   // Remember whether the on-screen touch buttons are shown. "on" or "off".
   const TOUCH_CONTROLS_KEY = "vertixe-touch-controls";
+
+  // Points added when a Rookie Square is defeated. A respawned Rookie can score again.
+  const ROOKIE_SCORE = 25;
+
+  // Points added when the Rookie Captain is defeated.
+  const BOSS_SCORE = 1000;
+
+  // Countdown on the HUD, in milliseconds. Ten minutes.
+  // The clock stops while the game is paused. At 0:00, play continues and the time bonus is zero.
+  const TIME_LIMIT_MS = 10 * 60 * 1000;
+
+  // On Floor 1 Complete, each whole second still showing on the clock is worth this many points.
+  // The HUD and the bonus use the same second count, so the clock on screen is the clock that pays.
+  const TIME_BONUS_PER_SECOND = 10;
+
+  // Top scores on this device. Each row is a name, a total, and the run time.
+  const LEADERBOARD_KEY = "vertixe-leaderboard";
+  const LEADERBOARD_LIMIT = 10;
+
+  // Initials or a short name. Letters and numbers only.
+  const NAME_MAX_CHARS = 8;
+
+  // "on" or "off". The title screen Settings and the in-game buttons share these.
+  const MUSIC_KEY = "vertixe-music";
+  const SFX_KEY = "vertixe-sfx";
 
   // On-screen buttons for tablets. Big enough for a kid's finger.
   const TOUCH_BUTTON_SIZE = 100;
@@ -660,10 +685,13 @@
   let keyT;
   let keyP;
   let keyEsc;
+  let keyS;
+  let keyEnter;
   let hintText;
   let gamePaused = false;
   let pauseIcon = null;
   let pauseNodes = null;
+  let pauseIndex = 0;
 
   let coyoteTimer = COYOTE_TIME_MS;
   let jumpBufferTimer = 0;
@@ -699,11 +727,27 @@
   let ammoText;
 
   let secretScore = 0;
+  let rookiePoints = 0;
+  let bossPoints = 0;
+  let rookiesDefeated = 0;
+  let bossDefeated = false;
+  let timeLeftMs = TIME_LIMIT_MS;
+  let runElapsedMs = 0;
+  let scoreText = null;
+  let timerText = null;
+  let finalScore = 0;
+  let finalElapsedMs = 0;
+  let naming = false;
+  let nameEntry = "";
+  let nameSaved = false;
+  let nameField = null;
+  let namePrompt = null;
+  let resultsBoardNodes = [];
   let kitten = null;
 
   let audioCtx = null;
-  let muted = false;
-  let musicOn = true;
+  let muted = !readStoredFlag(SFX_KEY, true);
+  let musicOn = readStoredFlag(MUSIC_KEY, true);
   let musicTrack = "level";
   let musicGraph = false;
   let musicMaster = null;
@@ -760,8 +804,12 @@
   }
 
   function preload() {
-    this.load.image("hen-sit", "../assets/henfish-sitting.webp");
-    this.load.image("hen-run", "../assets/henfish-pounce.webp");
+    if (!this.textures.exists("hen-sit")) {
+      this.load.image("hen-sit", "../assets/henfish-sitting.webp");
+    }
+    if (!this.textures.exists("hen-run")) {
+      this.load.image("hen-run", "../assets/henfish-pounce.webp");
+    }
   }
 
   function drawLab(scene) {
@@ -1821,6 +1869,10 @@
     }
     hideBossBar();
     setMusicTrack("level");
+    bossPoints += BOSS_SCORE;
+    bossDefeated = true;
+    updateScoreHud();
+    floatText(scene, boss.x, boss.y - BOSS_H, "+" + shown(BOSS_SCORE), ENEMY_DAMAGE_COLOR, 20);
     playSound("bossDown");
     const line = BOSS_DEFEAT_LINES[Math.floor(Math.random() * BOSS_DEFEAT_LINES.length)];
     showSpeech(scene, boss.x, boss.y - BOSS_H / 2 - 16, line, "above");
@@ -2109,6 +2161,210 @@
     return typeof navigator !== "undefined" && navigator.maxTouchPoints > 0;
   }
 
+  function readStoredFlag(key, fallback) {
+    try {
+      const value = window.localStorage.getItem(key);
+      if (value === "on") {
+        return true;
+      }
+      if (value === "off") {
+        return false;
+      }
+    } catch (err) {
+      return fallback;
+    }
+    return fallback;
+  }
+
+  function writeStoredFlag(key, on) {
+    try {
+      window.localStorage.setItem(key, on ? "on" : "off");
+    } catch (err) {
+      // A private window can refuse storage. The switch still works for this visit.
+    }
+  }
+
+  function syncSettingsFromStorage() {
+    musicOn = readStoredFlag(MUSIC_KEY, musicOn);
+    muted = !readStoredFlag(SFX_KEY, !muted);
+    const pref = readTouchPref();
+    if (pref === "on" || pref === "off") {
+      touchOn = pref === "on";
+    }
+  }
+
+  function wholeSecondsRemaining() {
+    if (timeLeftMs <= 0) {
+      return 0;
+    }
+    return Math.ceil(timeLeftMs / 1000);
+  }
+
+  function formatClock(ms) {
+    const whole = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(whole / 60);
+    const seconds = whole % 60;
+    const mm = minutes < 10 ? "0" + minutes : String(minutes);
+    const ss = seconds < 10 ? "0" + seconds : String(seconds);
+    return mm + ":" + ss;
+  }
+
+  function formatCountdown() {
+    return formatClock(wholeSecondsRemaining() * 1000);
+  }
+
+  function pointsEarned() {
+    return rookiePoints + bossPoints + secretScore;
+  }
+
+  function timeBonusPoints() {
+    return wholeSecondsRemaining() * TIME_BONUS_PER_SECOND;
+  }
+
+  function displayedScore() {
+    if (ended) {
+      return pointsEarned() + timeBonusPoints();
+    }
+    return pointsEarned();
+  }
+
+  function updateScoreHud() {
+    if (!scoreText) {
+      return;
+    }
+    scoreText.setText("SCORE " + shown(displayedScore()));
+  }
+
+  function updateTimerHud() {
+    if (!timerText) {
+      return;
+    }
+    timerText.setText(formatCountdown());
+    if (timeLeftMs <= 0) {
+      timerText.setColor("#ff8d7a");
+    } else if (wholeSecondsRemaining() <= 60) {
+      timerText.setColor("#ffb086");
+    } else {
+      timerText.setColor("#f4f6fb");
+    }
+  }
+
+  function addScoreHud(scene) {
+    scoreText = scene.add.text(16, 100, "SCORE 0", {
+      fontFamily: FONT,
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#ffe08a",
+      stroke: "#10141e",
+      strokeThickness: 3
+    });
+    scoreText.setScrollFactor(0);
+    scoreText.setDepth(25);
+    scoreText.setName("hud-score");
+    timerText = scene.add.text(VIEW_WIDTH - 16, 58, formatCountdown(), {
+      fontFamily: FONT,
+      fontSize: "22px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      stroke: "#10141e",
+      strokeThickness: 4
+    });
+    timerText.setOrigin(1, 0);
+    timerText.setScrollFactor(0);
+    timerText.setDepth(25);
+    timerText.setName("hud-timer");
+    updateScoreHud();
+    updateTimerHud();
+  }
+
+  function cleanName(raw) {
+    return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, NAME_MAX_CHARS);
+  }
+
+  function validBoardRow(row) {
+    return !!row &&
+      typeof row.name === "string" &&
+      /^[A-Z0-9]{1,8}$/.test(row.name) &&
+      typeof row.score === "number" &&
+      isFinite(row.score) &&
+      typeof row.timeMs === "number" &&
+      isFinite(row.timeMs);
+  }
+
+  function sortBoard(rows) {
+    return rows.slice().sort(function (a, b) {
+      if (b.score !== a.score) {
+        return b.score - a.score;
+      }
+      if (a.timeMs !== b.timeMs) {
+        return a.timeMs - b.timeMs;
+      }
+      return (a.at || 0) - (b.at || 0);
+    });
+  }
+
+  function readLeaderboard() {
+    try {
+      const raw = window.localStorage.getItem(LEADERBOARD_KEY);
+      if (!raw) {
+        return [];
+      }
+      const data = JSON.parse(raw);
+      if (!Array.isArray(data)) {
+        return [];
+      }
+      const clean = [];
+      for (let i = 0; i < data.length; i += 1) {
+        const row = data[i];
+        if (!validBoardRow(row)) {
+          continue;
+        }
+        clean.push({
+          name: row.name,
+          score: Math.round(row.score),
+          timeMs: Math.max(0, Math.round(row.timeMs)),
+          at: typeof row.at === "number" ? row.at : 0
+        });
+      }
+      return sortBoard(clean).slice(0, LEADERBOARD_LIMIT);
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function writeLeaderboard(rows) {
+    try {
+      window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(rows.slice(0, LEADERBOARD_LIMIT)));
+    } catch (err) {
+      // Storage can be full or blocked. The results screen still shows the score.
+    }
+  }
+
+  function scoreMakesBoard(score) {
+    const board = readLeaderboard();
+    if (board.length < LEADERBOARD_LIMIT) {
+      return true;
+    }
+    return score > board[board.length - 1].score;
+  }
+
+  function insertScore(name, score, timeMs) {
+    const clean = cleanName(name);
+    if (!clean) {
+      return readLeaderboard();
+    }
+    const board = readLeaderboard();
+    board.push({
+      name: clean,
+      score: Math.round(score),
+      timeMs: Math.max(0, Math.round(timeMs)),
+      at: Date.now()
+    });
+    const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
+    writeLeaderboard(next);
+    return next;
+  }
+
   function readTouchPref() {
     try {
       const value = window.localStorage.getItem(TOUCH_CONTROLS_KEY);
@@ -2196,9 +2452,18 @@
     }
   }
 
+  function applyTouchSetting(on) {
+    const next = !!on;
+    writeTouchPref(next);
+    if (touchButtons.length > 0) {
+      setTouchVisible(next);
+    } else {
+      touchOn = next;
+    }
+  }
+
   function toggleTouchControls() {
-    setTouchVisible(!touchOn);
-    writeTouchPref(!!touchOn);
+    applyTouchSetting(!touchOn);
   }
 
   function arrowTexture(scene, dir) {
@@ -2363,9 +2628,14 @@
     }
   }
 
-  function toggleMute() {
-    muted = !muted;
+  function applySfxSetting(on) {
+    muted = !on;
+    writeStoredFlag(SFX_KEY, !muted);
     drawSpeakerIcon();
+  }
+
+  function toggleMute() {
+    applySfxSetting(muted);
   }
 
   function addCornerButton(scene, x, y, name, onDown) {
@@ -2403,20 +2673,38 @@
     drawTouchIcon();
   }
 
-  function setPauseNodeLive(node, on) {
-    node.setVisible(on);
-    if (!node.getData("pauseInput")) {
-      return;
+  function handButton(button) {
+    const w = button.width;
+    const h = button.height;
+    button.setInteractive(
+      new Phaser.Geom.Rectangle(0, 0, w, h),
+      Phaser.Geom.Rectangle.Contains
+    );
+    if (button.input) {
+      button.input.cursor = "pointer";
     }
-    if (on) {
-      if (node.getData("pauseHand")) {
+  }
+
+  function setHitLive(node, on, hand) {
+    if (!node.input) {
+      if (hand && node.type === "Rectangle") {
+        handButton(node);
+      } else if (hand) {
         node.setInteractive({ useHandCursor: true });
       } else {
         node.setInteractive();
       }
-    } else if (node.input) {
-      node.disableInteractive();
     }
+    node.setVisible(on);
+    node.input.enabled = !!on;
+  }
+
+  function setPauseNodeLive(node, on) {
+    if (!node.getData("pauseInput")) {
+      node.setVisible(on);
+      return;
+    }
+    setHitLive(node, on, !!node.getData("pauseHand"));
   }
 
   function buildPauseOverlay(scene) {
@@ -2430,7 +2718,7 @@
     dim.setName("pause-dim");
     dim.setData("pauseInput", true);
     nodes.push(dim);
-    const title = scene.add.text(VIEW_WIDTH / 2, 168, "PAUSED", {
+    const title = scene.add.text(VIEW_WIDTH / 2, 118, "PAUSED", {
       fontFamily: FONT,
       fontSize: "48px",
       fontStyle: "bold",
@@ -2468,14 +2756,29 @@
       text.setOrigin(0.5);
       text.setScrollFactor(0);
       text.setDepth(61);
+      text.setName(name + "-label");
+      text.setData("choice", name);
       nodes.push(button, text);
     }
-    addChoice(268, 220, "Resume", "pause-resume", function () {
+    addChoice(214, 240, "Resume", "pause-resume", function () {
       resumeGame(scene);
     });
-    addChoice(344, 420, "Restart from checkpoint", "pause-restart", function () {
+    addChoice(286, 460, "Restart from checkpoint", "pause-restart", function () {
       restartFromCheckpoint(scene);
     });
+    addChoice(358, 280, "Quit to Title", "pause-quit", function () {
+      leaveToTitle(scene);
+    });
+    const hint = scene.add.text(VIEW_WIDTH / 2, 430, "Up and Down to move. Enter to choose. Esc resumes.", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#c9d4e4"
+    });
+    hint.setOrigin(0.5);
+    hint.setScrollFactor(0);
+    hint.setDepth(58);
+    hint.setName("pause-hint");
+    nodes.push(hint);
     pauseNodes = nodes;
     for (let i = 0; i < nodes.length; i += 1) {
       setPauseNodeLive(nodes[i], false);
@@ -2501,7 +2804,9 @@
     scene.time.paused = true;
     scene.cameras.main.stopFollow();
     applyMusicGain();
+    pauseIndex = 0;
     setPauseOverlay(scene, true);
+    paintPauseSelection();
     drawPauseIcon();
   }
 
@@ -2538,6 +2843,54 @@
     }
     resumeGame(scene);
     respawnPlayer();
+  }
+
+  function leaveToTitle(scene) {
+    stopMusicLoop();
+    scene.scene.start("Title");
+  }
+
+  function restartPlay(scene) {
+    stopMusicLoop();
+    scene.scene.restart();
+  }
+
+  function paintPauseSelection() {
+    if (!pauseNodes) {
+      return;
+    }
+    const names = ["pause-resume", "pause-restart", "pause-quit"];
+    for (let i = 0; i < pauseNodes.length; i += 1) {
+      const node = pauseNodes[i];
+      const index = names.indexOf(node.name);
+      if (index >= 0) {
+        const selected = index === pauseIndex;
+        node.setFillStyle(selected ? 0x8be9ff : 0x16323a, 1);
+        node.setStrokeStyle(selected ? 4 : 2, selected ? 0xf4f6fb : 0x8be9ff, 1);
+      }
+      if (typeof node.setColor === "function") {
+        const choice = node.getData("choice");
+        const labelIndex = names.indexOf(choice);
+        if (labelIndex >= 0) {
+          node.setColor(labelIndex === pauseIndex ? "#102028" : "#f4f6fb");
+        }
+      }
+    }
+  }
+
+  function movePauseSelection(dir) {
+    pauseIndex = (pauseIndex + dir + 3) % 3;
+    paintPauseSelection();
+  }
+
+  function activatePauseSelection(scene) {
+    if (pauseIndex === 0) {
+      resumeGame(scene);
+    } else if (pauseIndex === 1) {
+      restartFromCheckpoint(scene);
+    } else {
+      leaveToTitle(scene);
+    }
   }
 
   function swallowPausedInputs() {
@@ -2663,25 +3016,44 @@
     schedulePattern({ bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS }, bossCursor, bossGain, true);
   }
 
+  function stopMusicLoop() {
+    if (musicTimer) {
+      window.clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    if (audioCtx && musicMaster) {
+      const now = audioCtx.currentTime;
+      musicMaster.gain.cancelScheduledValues(now);
+      musicMaster.gain.setValueAtTime(0, now);
+    }
+  }
+
   function ensureMusicGraph() {
-    if (musicGraph || !audioCtx) {
+    if (!audioCtx) {
       return;
     }
-    musicGraph = true;
-    musicMaster = audioCtx.createGain();
-    musicMaster.gain.value = musicOn && !gamePaused ? MUSIC_VOLUME : 0;
-    musicMaster.connect(audioCtx.destination);
-    levelGain = audioCtx.createGain();
-    bossGain = audioCtx.createGain();
-    levelGain.gain.value = musicTrack === "boss" ? 0 : 1;
-    bossGain.gain.value = musicTrack === "boss" ? 1 : 0;
-    levelGain.connect(musicMaster);
-    bossGain.connect(musicMaster);
-    const now = audioCtx.currentTime + 0.06;
-    levelCursor.time = now;
-    bossCursor.time = now;
-    musicTimer = window.setInterval(scheduleMusic, 70);
-    scheduleMusic();
+    if (!musicGraph) {
+      musicGraph = true;
+      musicMaster = audioCtx.createGain();
+      musicMaster.gain.value = 0;
+      musicMaster.connect(audioCtx.destination);
+      levelGain = audioCtx.createGain();
+      bossGain = audioCtx.createGain();
+      levelGain.gain.value = musicTrack === "boss" ? 0 : 1;
+      bossGain.gain.value = musicTrack === "boss" ? 1 : 0;
+      levelGain.connect(musicMaster);
+      bossGain.connect(musicMaster);
+    }
+    if (!musicTimer) {
+      const now = audioCtx.currentTime + 0.06;
+      levelCursor.time = now;
+      bossCursor.time = now;
+      levelCursor.step = 0;
+      bossCursor.step = 0;
+      musicTimer = window.setInterval(scheduleMusic, 70);
+      scheduleMusic();
+      applyMusicGain();
+    }
   }
 
   function applyMusicGain() {
@@ -2700,10 +3072,15 @@
     musicMaster.gain.linearRampToValueAtTime(target, now + 0.12);
   }
 
-  function toggleMusic() {
-    musicOn = !musicOn;
+  function applyMusicSetting(on) {
+    musicOn = !!on;
+    writeStoredFlag(MUSIC_KEY, musicOn);
     drawMusicIcon();
     applyMusicGain();
+  }
+
+  function toggleMusic() {
+    applyMusicSetting(!musicOn);
   }
 
   function setMusicTrack(which) {
@@ -2868,8 +3245,169 @@
     speech = root;
   }
 
+  function resetPlayState() {
+    player = null;
+    leftFist = null;
+    rightFist = null;
+    shadow = null;
+    heldGun = null;
+    cursors = null;
+    keyA = null;
+    keyD = null;
+    keyW = null;
+    keySpace = null;
+    keyF = null;
+    keyShift = null;
+    keyE = null;
+    keyM = null;
+    keyN = null;
+    keyT = null;
+    keyP = null;
+    keyEsc = null;
+    keyS = null;
+    keyEnter = null;
+    hintText = null;
+    gamePaused = false;
+    pauseIcon = null;
+    pauseNodes = null;
+    pauseIndex = 0;
+    coyoteTimer = COYOTE_TIME_MS;
+    jumpBufferTimer = 0;
+    jumpIsRising = false;
+    runTime = 0;
+    facing = 1;
+    punchFacing = 1;
+    punchTimer = 0;
+    punchCooldown = 0;
+    punchRequested = false;
+    health = MAX_HEALTH;
+    regenDelay = 0;
+    regenBank = 0;
+    invincibleTimer = 0;
+    flashTimer = 0;
+    knockbackTimer = 0;
+    healthFill = null;
+    healthValueText = null;
+    rookies = [];
+    cabinets = [];
+    shots = [];
+    pickups = [];
+    checkpoints = [];
+    dynamicSolids = [];
+    hasGun = false;
+    ammo = 0;
+    fireCooldown = 0;
+    gunIcon = null;
+    ammoText = null;
+    secretScore = 0;
+    rookiePoints = 0;
+    bossPoints = 0;
+    rookiesDefeated = 0;
+    bossDefeated = false;
+    timeLeftMs = TIME_LIMIT_MS;
+    runElapsedMs = 0;
+    scoreText = null;
+    timerText = null;
+    finalScore = 0;
+    finalElapsedMs = 0;
+    naming = false;
+    nameEntry = "";
+    nameSaved = false;
+    nameField = null;
+    namePrompt = null;
+    resultsBoardNodes = [];
+    kitten = null;
+    speakerIcon = null;
+    musicIcon = null;
+    touchIcon = null;
+    touchButtons = [];
+    touchLeftHeld = false;
+    touchRightHeld = false;
+    touchJumpHeld = false;
+    touchFireHeld = false;
+    heldPointers.left = null;
+    heldPointers.right = null;
+    heldPointers.jump = null;
+    heldPointers.punch = null;
+    heldPointers.fire = null;
+    respawnX = START_X;
+    respawnTop = GROUND_TOP;
+    activeCp = 0;
+    boss = null;
+    blockster = null;
+    lift = null;
+    doorBody = null;
+    doorVisual = null;
+    doorClosed = false;
+    stuckLabel = null;
+    speech = null;
+    bossBar = null;
+    ended = false;
+    solidsGroup = null;
+    musicTrack = "level";
+    levelCursor.step = 0;
+    bossCursor.step = 0;
+    playTapQueue = [];
+  }
+
+  function onPlayKeyDown(event) {
+    unlockAudio();
+    const key = event.key || "";
+    if (!naming) {
+      if (event.repeat) {
+        return;
+      }
+      if (key === "m" || key === "M") {
+        playTapQueue.push("mute");
+      } else if (key === "n" || key === "N") {
+        playTapQueue.push("music");
+      } else if (key === "t" || key === "T") {
+        playTapQueue.push("touch");
+      } else if (key === "p" || key === "P") {
+        if (!ended) {
+          playTapQueue.push("pause");
+        }
+      } else if (key === "Escape") {
+        playTapQueue.push(ended ? "back" : "pause");
+      } else if (gamePaused && (key === "ArrowUp" || key === "w" || key === "W")) {
+        playTapQueue.push("up");
+      } else if (gamePaused && (key === "ArrowDown" || key === "s" || key === "S")) {
+        playTapQueue.push("down");
+      } else if (gamePaused && key === "Enter") {
+        playTapQueue.push("enter");
+      }
+      return;
+    }
+    if (key === "Backspace") {
+      event.preventDefault();
+      nameEntry = nameEntry.slice(0, -1);
+      refreshNameEntry();
+      return;
+    }
+    if (key === "Enter") {
+      event.preventDefault();
+      submitName();
+      return;
+    }
+    if (key === "Escape") {
+      event.preventDefault();
+      skipName();
+      return;
+    }
+    if (nameEntry.length >= NAME_MAX_CHARS) {
+      return;
+    }
+    if (/^[a-zA-Z0-9]$/.test(key)) {
+      event.preventDefault();
+      nameEntry += key.toUpperCase();
+      refreshNameEntry();
+    }
+  }
+
   function create() {
     const scene = this;
+    resetPlayState();
+    syncSettingsFromStorage();
     checkLevelSpots();
     drawLab(scene);
     scene.physics.world.setBounds(0, -400, WORLD_WIDTH, WORLD_HEIGHT + 900);
@@ -2940,19 +3478,24 @@
     keyT = scene.input.keyboard.addKey(codes.T);
     keyP = scene.input.keyboard.addKey(codes.P);
     keyEsc = scene.input.keyboard.addKey(codes.ESC);
+    keyS = scene.input.keyboard.addKey(codes.S);
+    keyEnter = scene.input.keyboard.addKey(codes.ENTER);
     scene.input.keyboard.addCapture([
       codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
       codes.SPACE, codes.W, codes.A, codes.S, codes.D,
-      codes.F, codes.E, codes.M, codes.N, codes.T, codes.P, codes.ESC, codes.SHIFT
+      codes.F, codes.E, codes.M, codes.N, codes.T, codes.P, codes.ESC, codes.SHIFT,
+      codes.ENTER
     ]);
-    scene.input.keyboard.on("keydown", unlockAudio);
+    scene.input.keyboard.on("keydown", onPlayKeyDown);
     scene.cameras.main.startFollow(player, true, 0.12, 0.12);
     addSigns(scene);
     addHealthBar(scene);
     addAmmoHud(scene);
+    addScoreHud(scene);
     addCornerButtons(scene);
     addTouchControls(scene);
     placeFists(0, true);
+    scene.events.on("shutdown", stopMusicLoop);
   }
 
   function onGround() {
@@ -3623,6 +4166,17 @@
     rookie.defeated = true;
     rookie.state = "down";
     rookie.defeatTime = 0;
+    rookiePoints += ROOKIE_SCORE;
+    rookiesDefeated += 1;
+    updateScoreHud();
+    floatText(
+      rookie.sprite.scene,
+      rookie.sprite.x,
+      rookie.sprite.y - ROOKIE_SIZE,
+      "+" + shown(ROOKIE_SCORE),
+      ENEMY_DAMAGE_COLOR,
+      16
+    );
     rookie.hitPush = 0;
     rookie.feetY = rookie.sprite.body ? rookie.sprite.body.bottom : rookie.sprite.y + ROOKIE_SIZE / 2;
     rookie.sprite.setVelocity(0, 0);
@@ -3867,6 +4421,7 @@
     const line = KITTEN_LINES[Math.floor(Math.random() * KITTEN_LINES.length)];
     showKittenBubble(scene, line);
     secretScore += KITTEN_BONUS;
+    updateScoreHud();
     floatText(scene, kitten.sprite.x + 52, kitten.sprite.y - 24, "+" + shown(KITTEN_BONUS), "#ffe08a", 14);
     playSound("kitten");
   }
@@ -4277,21 +4832,234 @@
     }
   }
 
+  function addResultsButton(scene, x, y, w, label, name, depth, onDown) {
+    const button = scene.add.rectangle(x, y, w, 44, 0x8be9ff, 1);
+    button.setScrollFactor(0);
+    button.setDepth(depth);
+    handButton(button);
+    button.setName(name);
+    button.on("pointerdown", function (pointer) {
+      if (!pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      onDown();
+    });
+    const text = scene.add.text(x, y, label, {
+      fontFamily: FONT,
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#102028"
+    });
+    text.setOrigin(0.5);
+    text.setScrollFactor(0);
+    text.setDepth(depth + 1);
+    return [button, text];
+  }
+
+  function addResultLine(scene, y, label, value, name, strong) {
+    const left = scene.add.text(VIEW_WIDTH / 2 - 230, y, label, {
+      fontFamily: FONT,
+      fontSize: strong ? "24px" : "20px",
+      fontStyle: strong ? "bold" : "normal",
+      color: strong ? "#f4f6fb" : "#c9d4e4"
+    });
+    left.setScrollFactor(0);
+    left.setDepth(86);
+    left.setName(name);
+    const right = scene.add.text(VIEW_WIDTH / 2 + 230, y, value, {
+      fontFamily: FONT,
+      fontSize: strong ? "24px" : "20px",
+      fontStyle: "bold",
+      color: "#ffe08a"
+    });
+    right.setOrigin(1, 0);
+    right.setScrollFactor(0);
+    right.setDepth(86);
+    right.setName(name + "-value");
+    return [left, right];
+  }
+
+  function addBoardRows(scene, left, top, depth) {
+    const nodes = [];
+    const board = readLeaderboard();
+    const header = {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#8be9ff"
+    };
+    const style = {
+      fontFamily: FONT,
+      fontSize: "18px",
+      color: "#f4f6fb"
+    };
+    function pin(node) {
+      node.setScrollFactor(0);
+      node.setDepth(depth);
+      nodes.push(node);
+      return node;
+    }
+    if (!board.length) {
+      pin(scene.add.text(left, top, "No scores yet.", style)).setName("board-empty");
+      return nodes;
+    }
+    pin(scene.add.text(left, top, "Name", header));
+    pin(scene.add.text(left + 240, top, "Score", header));
+    pin(scene.add.text(left + 380, top, "Time", header));
+    for (let i = 0; i < board.length; i += 1) {
+      const row = board[i];
+      const y = top + 26 + i * 24;
+      pin(scene.add.text(left, y, (i + 1) + ". " + row.name, style)).setName("board-name-" + i);
+      pin(scene.add.text(left + 240, y, shown(row.score), style)).setName("board-score-" + i);
+      pin(scene.add.text(left + 380, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
+    }
+    return nodes;
+  }
+
+  function refreshNameEntry() {
+    if (!nameField) {
+      return;
+    }
+    if (nameEntry.length) {
+      nameField.setText(nameEntry);
+      nameField.setColor("#f4f6fb");
+    } else {
+      nameField.setText("________");
+      nameField.setColor("#9aa3b5");
+    }
+  }
+
+  function submitName() {
+    if (!naming || nameSaved) {
+      return;
+    }
+    const clean = cleanName(nameEntry);
+    if (!clean) {
+      if (namePrompt) {
+        namePrompt.setText("Use letters and numbers, up to 8.");
+      }
+      return;
+    }
+    insertScore(clean, finalScore, finalElapsedMs);
+    nameSaved = true;
+    naming = false;
+    nameEntry = clean;
+    refreshNameEntry();
+    if (namePrompt) {
+      namePrompt.setText("Saved to this device.");
+    }
+  }
+
+  function skipName() {
+    if (!naming) {
+      return;
+    }
+    naming = false;
+    if (namePrompt) {
+      namePrompt.setText("Not saved.");
+    }
+  }
+
+  function closeResultsBoard() {
+    for (let i = 0; i < resultsBoardNodes.length; i += 1) {
+      const node = resultsBoardNodes[i];
+      if (node && node.scene) {
+        node.destroy();
+      }
+    }
+    resultsBoardNodes = [];
+  }
+
+  function openResultsBoard(scene) {
+    if (resultsBoardNodes.length) {
+      return;
+    }
+    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 0.94);
+    dim.setScrollFactor(0);
+    dim.setDepth(100);
+    dim.setInteractive();
+    dim.setName("results-board");
+    const heading = scene.add.text(VIEW_WIDTH / 2, 46, "Leaderboard", {
+      fontFamily: FONT,
+      fontSize: "32px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    heading.setOrigin(0.5);
+    heading.setScrollFactor(0);
+    heading.setDepth(104);
+    const rows = addBoardRows(scene, 220, 84, 104);
+    const back = addResultsButton(scene, VIEW_WIDTH / 2, 490, 180, "Back", "results-board-back", 106, closeResultsBoard);
+    resultsBoardNodes = [dim, heading].concat(rows, back);
+  }
+
+  function pressNameKey(ch) {
+    if (!naming || nameSaved) {
+      return;
+    }
+    if (ch === "DEL") {
+      nameEntry = nameEntry.slice(0, -1);
+    } else if (nameEntry.length < NAME_MAX_CHARS) {
+      nameEntry += ch;
+    }
+    refreshNameEntry();
+  }
+
+  function addNameKey(scene, x, y, label) {
+    const wide = label.length > 1;
+    const button = scene.add.rectangle(x, y, wide ? 88 : 32, 30, 0x141820, 1);
+    button.setStrokeStyle(2, 0x8be9ff, 0.85);
+    button.setScrollFactor(0);
+    button.setDepth(90);
+    handButton(button);
+    button.setName("name-key-" + label);
+    button.on("pointerdown", function (pointer) {
+      if (!pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      pressNameKey(label === "Del" ? "DEL" : label);
+    });
+    const text = scene.add.text(x, y, label, {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    text.setOrigin(0.5);
+    text.setScrollFactor(0);
+    text.setDepth(91);
+    return [button, text];
+  }
+
   function showEnding(scene) {
     if (ended) {
       return;
     }
     ended = true;
-    player.setVelocity(0, 0);
-    if (player.body) {
-      player.body.enable = false;
+    finalScore = pointsEarned() + timeBonusPoints();
+    finalElapsedMs = runElapsedMs;
+    updateScoreHud();
+    if (player) {
+      player.setVelocity(0, 0);
+      if (player.body) {
+        player.body.enable = false;
+      }
     }
-    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 0.78);
+    naming = scoreMakesBoard(finalScore);
+    nameEntry = "";
+    nameSaved = false;
+    if (hintText) {
+      hintText.setVisible(false);
+    }
+
+    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 1);
     dim.setScrollFactor(0);
-    dim.setDepth(46);
-    const title = scene.add.text(VIEW_WIDTH / 2, 168, "Floor 1 Complete!", {
+    dim.setDepth(80);
+    dim.setInteractive();
+    dim.setName("results-dim");
+    const title = scene.add.text(VIEW_WIDTH / 2, 32, "Floor 1 Complete!", {
       fontFamily: FONT,
-      fontSize: "42px",
+      fontSize: "34px",
       fontStyle: "bold",
       color: "#f4f6fb",
       stroke: "#10141e",
@@ -4299,43 +5067,73 @@
     });
     title.setOrigin(0.5);
     title.setScrollFactor(0);
-    title.setDepth(58);
-    const rescued = scene.add.text(VIEW_WIDTH / 2, 230, BLOCKSTER_RESCUED_TEXT, {
+    title.setDepth(86);
+    title.setName("results-title");
+    const rescued = scene.add.text(VIEW_WIDTH / 2, 72, BLOCKSTER_RESCUED_TEXT, {
       fontFamily: FONT,
-      fontSize: "28px",
+      fontSize: "22px",
       fontStyle: "bold",
       color: "#ffd0c9"
     });
     rescued.setOrigin(0.5);
     rescued.setScrollFactor(0);
-    rescued.setDepth(58);
-    const score = scene.add.text(VIEW_WIDTH / 2, 278, "Secret score: " + shown(secretScore), {
-      fontFamily: FONT,
-      fontSize: "22px",
-      color: "#ffe08a"
-    });
-    score.setOrigin(0.5);
-    score.setScrollFactor(0);
-    score.setDepth(58);
-    const button = scene.add.rectangle(VIEW_WIDTH / 2, 360, 220, 56, 0x8be9ff, 1);
-    button.setScrollFactor(0);
-    button.setDepth(60);
-    button.setInteractive({ useHandCursor: true });
-    button.setName("play-again");
-    const buttonText = scene.add.text(VIEW_WIDTH / 2, 360, "Play again", {
-      fontFamily: FONT,
-      fontSize: "22px",
-      fontStyle: "bold",
-      color: "#102028"
-    });
-    buttonText.setOrigin(0.5);
-    buttonText.setScrollFactor(0);
-    buttonText.setDepth(61);
-    button.on("pointerdown", function (pointer) {
-      if (!pointer.wasTouch && pointer.button !== 0) {
-        return;
+    rescued.setDepth(86);
+
+    const clock = formatCountdown();
+    addResultLine(scene, 108, "Rookies", shown(rookiePoints), "results-rookies", false);
+    addResultLine(scene, 136, "Rookie Captain", shown(bossPoints), "results-boss", false);
+    addResultLine(scene, 164, "Secret", shown(secretScore), "results-secret", false);
+    addResultLine(scene, 192, "Time bonus (" + clock + ")", shown(timeBonusPoints()), "results-time", false);
+    addResultLine(scene, 228, "Total", shown(finalScore), "results-total", true);
+
+    if (naming) {
+      namePrompt = scene.add.text(VIEW_WIDTH / 2, 264, "Top 10. Enter a name or initials.", {
+        fontFamily: FONT,
+        fontSize: "16px",
+        color: "#c9d4e4"
+      });
+      namePrompt.setOrigin(0.5);
+      namePrompt.setScrollFactor(0);
+      namePrompt.setDepth(86);
+      namePrompt.setName("results-prompt");
+      const box = scene.add.rectangle(VIEW_WIDTH / 2 - 20, 298, 240, 40, 0x141820, 1);
+      box.setStrokeStyle(2, 0x8be9ff, 1);
+      box.setScrollFactor(0);
+      box.setDepth(86);
+      nameField = scene.add.text(VIEW_WIDTH / 2 - 20, 298, "________", {
+        fontFamily: FONT,
+        fontSize: "24px",
+        fontStyle: "bold",
+        color: "#9aa3b5"
+      });
+      nameField.setOrigin(0.5);
+      nameField.setScrollFactor(0);
+      nameField.setDepth(87);
+      nameField.setName("results-name");
+      addNameKey(scene, VIEW_WIDTH / 2 + 150, 298, "Del");
+      const alphabet = ["ABCDEFGHIJKL", "MNOPQRSTUVWX", "YZ0123456789"];
+      for (let r = 0; r < alphabet.length; r += 1) {
+        const row = alphabet[r];
+        const step = 36;
+        const rowWidth = row.length * step;
+        const start = VIEW_WIDTH / 2 - rowWidth / 2 + step / 2;
+        for (let c = 0; c < row.length; c += 1) {
+          addNameKey(scene, start + c * step, 342 + r * 36, row.charAt(c));
+        }
       }
-      window.location.reload();
+      addResultsButton(scene, 400, 456, 140, "Save", "results-save", 90, submitName);
+      addResultsButton(scene, 560, 456, 140, "Skip", "results-skip", 90, skipName);
+    }
+
+    const buttonY = naming ? 508 : 400;
+    addResultsButton(scene, 250, buttonY, 180, "Play again", "play-again", 90, function () {
+      restartPlay(scene);
+    });
+    addResultsButton(scene, 480, buttonY, 200, "Leaderboard", "results-board-open", 90, function () {
+      openResultsBoard(scene);
+    });
+    addResultsButton(scene, 710, buttonY, 160, "Title", "results-title-button", 90, function () {
+      leaveToTitle(scene);
     });
   }
 
@@ -4347,7 +5145,15 @@
     scene.registry.set("health", Math.round(health));
     scene.registry.set("hasGun", !!hasGun);
     scene.registry.set("cp", activeCp);
-    scene.registry.set("score", Math.round(secretScore));
+    scene.registry.set("score", Math.round(displayedScore()));
+    scene.registry.set("secret", Math.round(secretScore));
+    scene.registry.set("rookieScore", Math.round(rookiePoints));
+    scene.registry.set("bossScore", Math.round(bossPoints));
+    scene.registry.set("rookiesDefeated", rookiesDefeated);
+    scene.registry.set("bossDefeated", !!bossDefeated);
+    scene.registry.set("timeLeftMs", Math.max(0, Math.round(timeLeftMs)));
+    scene.registry.set("timeBonus", timeBonusPoints());
+    scene.registry.set("elapsedMs", Math.round(runElapsedMs));
     scene.registry.set("ended", !!ended);
     scene.registry.set("bossState", boss ? boss.state : "");
     scene.registry.set("bossHp", boss ? Math.max(0, Math.round(boss.hp)) : 0);
@@ -4358,20 +5164,56 @@
     scene.registry.set("paused", !!gamePaused);
   }
 
+  function applyPlayTap(scene, tap) {
+    if (tap === "mute") {
+      if (!naming) {
+        toggleMute();
+      }
+      return;
+    }
+    if (tap === "music") {
+      if (!naming) {
+        toggleMusic();
+      }
+      return;
+    }
+    if (tap === "touch") {
+      if (!naming) {
+        toggleTouchControls();
+      }
+      return;
+    }
+    if (tap === "pause") {
+      if (!ended) {
+        togglePause(scene);
+      }
+      return;
+    }
+    if (tap === "back") {
+      if (ended && !naming && resultsBoardNodes.length) {
+        closeResultsBoard();
+      }
+      return;
+    }
+    if (!gamePaused) {
+      return;
+    }
+    if (tap === "up") {
+      movePauseSelection(-1);
+    } else if (tap === "down") {
+      movePauseSelection(1);
+    } else if (tap === "enter") {
+      activatePauseSelection(scene);
+    }
+  }
+
   function update(time, delta) {
     const scene = this;
     releaseStuckPointers(scene);
-    if (Phaser.Input.Keyboard.JustDown(keyM)) {
-      toggleMute();
-    }
-    if (Phaser.Input.Keyboard.JustDown(keyN)) {
-      toggleMusic();
-    }
-    if (Phaser.Input.Keyboard.JustDown(keyT)) {
-      toggleTouchControls();
-    }
-    if (!ended && (Phaser.Input.Keyboard.JustDown(keyP) || Phaser.Input.Keyboard.JustDown(keyEsc))) {
-      togglePause(scene);
+    const taps = playTapQueue;
+    playTapQueue = [];
+    for (let i = 0; i < taps.length; i += 1) {
+      applyPlayTap(scene, taps[i]);
     }
     ensureMusicGraph();
     if (ended) {
@@ -4384,6 +5226,11 @@
       publishState(scene);
       return;
     }
+    runElapsedMs += delta;
+    if (timeLeftMs > 0) {
+      timeLeftMs = Math.max(0, timeLeftMs - delta);
+    }
+    updateTimerHud();
     recoverPlayerWalls(delta, false);
 
     const runSpeed = BASE_RUN_SPEED * VERTIXE_SPEED;
@@ -4584,6 +5431,629 @@
     shadow.setAlpha(grounded ? 0.4 : 0.16);
   }
 
+  const HOW_TO_PLAY_TEXT = [
+    "Move: Arrow keys, or A and D",
+    "Jump: Up, W, or Space. Hold to hop again on landing.",
+    "Punch: Shift or F. A punch also opens file cabinets.",
+    "Fire the Black Cube Gun: hold E",
+    "Pause: P or Esc",
+    "Mute sound effects: M",
+    "Music on or off: N",
+    "Show or hide touch controls: T",
+    "Touch screen: Left, Right, Punch, Jump, and Fire."
+  ].join("\n");
+
+  let titleUi = null;
+  let titleTaps = [];
+  let playTapQueue = [];
+
+  function drawTitleBackdrop(scene) {
+    const g = scene.add.graphics();
+    g.setDepth(0);
+    g.fillStyle(0x121722, 1);
+    g.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
+    g.fillStyle(0x0c1018, 1);
+    for (let x = 0; x < VIEW_WIDTH; x += 240) {
+      g.fillRect(x, 0, 12, VIEW_HEIGHT);
+    }
+    g.fillStyle(0x8be9ff, 0.16);
+    g.fillRect(0, VIEW_HEIGHT - 8, VIEW_WIDTH, 8);
+  }
+
+  function addWordmark(scene, y) {
+    const size = "68px";
+    function part(text, color) {
+      return scene.add.text(0, y, text, {
+        fontFamily: FONT,
+        fontSize: size,
+        fontStyle: "bold",
+        color: color,
+        stroke: "#10141e",
+        strokeThickness: 8
+      });
+    }
+    const verti = part("Verti", "#f4f6fb");
+    const xMark = part("X", "#8be9ff");
+    const e = part("e", "#f4f6fb");
+    const width = verti.width + xMark.width + e.width;
+    const start = VIEW_WIDTH / 2 - width / 2;
+    verti.setPosition(start, y);
+    xMark.setPosition(start + verti.width, y);
+    e.setPosition(start + verti.width + xMark.width, y);
+    verti.setDepth(2);
+    xMark.setDepth(2);
+    e.setDepth(2);
+    verti.setName("title-verti");
+    xMark.setName("title-x");
+    e.setName("title-e");
+    const sub = scene.add.text(VIEW_WIDTH / 2, y + 78, "Escape from the Cube Conspiracy", {
+      fontFamily: FONT,
+      fontSize: "26px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      stroke: "#10141e",
+      strokeThickness: 4
+    });
+    sub.setOrigin(0.5, 0);
+    sub.setDepth(2);
+    sub.setName("title-sub");
+    return [verti, xMark, e, sub];
+  }
+
+  function preloadTitle() {
+    const scene = this;
+    drawTitleBackdrop(scene);
+    scene.titleWordmark = addWordmark(scene, 36);
+    const barW = 400;
+    const barY = 430;
+    const left = VIEW_WIDTH / 2 - barW / 2;
+    const back = scene.add.rectangle(VIEW_WIDTH / 2, barY, barW + 16, 22, 0x141820, 1);
+    back.setStrokeStyle(3, 0xd5deea, 0.95);
+    back.setDepth(6);
+    back.setName("load-bar-back");
+    const fill = scene.add.rectangle(left, barY, 8, 12, 0x8be9ff, 1);
+    fill.setOrigin(0, 0.5);
+    fill.setDepth(7);
+    fill.setName("load-bar-fill");
+    const label = scene.add.text(VIEW_WIDTH / 2, barY + 28, "Loading 0%", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#c9d4e4"
+    });
+    label.setOrigin(0.5);
+    label.setDepth(7);
+    label.setName("load-label");
+    scene.load.on("progress", function (value) {
+      const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
+      fill.width = Math.max(8, barW * value);
+      label.setText("Loading " + pct + "%");
+      scene.game.registry.set("bootProgress", pct);
+    });
+    if (!scene.textures.exists("hen-sit")) {
+      scene.load.image("hen-sit", "../assets/henfish-sitting.webp");
+    }
+    if (!scene.textures.exists("hen-run")) {
+      scene.load.image("hen-run", "../assets/henfish-pounce.webp");
+    }
+  }
+
+  function setMenuNode(node, on) {
+    if (!node || !node.setVisible) {
+      return;
+    }
+    if (!node.getData || !node.getData("menuHit")) {
+      node.setVisible(on);
+      return;
+    }
+    setHitLive(node, on, true);
+  }
+
+  function setMenuGroup(nodes, on) {
+    if (!nodes) {
+      return;
+    }
+    for (let i = 0; i < nodes.length; i += 1) {
+      setMenuNode(nodes[i], on);
+    }
+  }
+
+  function paintTitleSelection() {
+    if (!titleUi) {
+      return;
+    }
+    const choices = titleUi.choices || [];
+    for (let i = 0; i < choices.length; i += 1) {
+      const choice = choices[i];
+      const selected = i === titleUi.index;
+      choice.button.setFillStyle(selected ? 0x8be9ff : 0x141820, 1);
+      choice.button.setStrokeStyle(selected ? 4 : 2, selected ? 0xf4f6fb : 0x8be9ff, 1);
+      choice.text.setColor(selected ? "#102028" : "#f4f6fb");
+    }
+  }
+
+  function makeChoiceButton(scene, x, y, w, h, label, name) {
+    const button = scene.add.rectangle(x, y, w, h, 0x141820, 1);
+    button.setStrokeStyle(2, 0x8be9ff, 1);
+    button.setDepth(8);
+    button.setName(name);
+    button.setData("menuHit", true);
+    button.setData("menuHand", true);
+    const text = scene.add.text(x, y, label, {
+      fontFamily: FONT,
+      fontSize: "22px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    text.setOrigin(0.5);
+    text.setDepth(9);
+    text.setName(name + "-label");
+    return { button: button, text: text };
+  }
+
+  function wireChoice(scene, choice, index, listName) {
+    choice.button.on("pointerover", function () {
+      if (!titleUi || titleUi.listName !== listName) {
+        return;
+      }
+      titleUi.index = index;
+      paintTitleSelection();
+    });
+    // Release, not press. Hiding the button on press swallows the mouse-up
+    // and the next click never lands.
+    choice.button.on("pointerup", function (pointer) {
+      if (!choice.button.visible || !titleUi || titleUi.listName !== listName) {
+        return;
+      }
+      if (!pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      titleUi.index = index;
+      paintTitleSelection();
+      activateTitleChoice(scene);
+    });
+  }
+
+  function refreshSettingsText() {
+    const rows = titleUi.settingChoices;
+    rows[0].text.setText("Music: " + (musicOn ? "On" : "Off"));
+    rows[1].text.setText("Sound effects: " + (!muted ? "On" : "Off"));
+    rows[2].text.setText("Touch controls: " + (touchOn ? "On" : "Off"));
+  }
+
+  function clearTitleBoardRows() {
+    const rows = titleUi.boardRows || [];
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i] && rows[i].scene) {
+        rows[i].destroy();
+      }
+    }
+    titleUi.boardRows = [];
+  }
+
+  function showTitleMode(scene, mode) {
+    titleUi.mode = mode;
+    titleUi.index = 0;
+    const menu = mode === "menu";
+    setMenuGroup(titleUi.wordmark, menu);
+    setMenuGroup(titleUi.menuNodes, menu);
+    setMenuGroup(titleUi.howNodes, mode === "how");
+    setMenuGroup(titleUi.settingsNodes, mode === "settings");
+    setMenuGroup(titleUi.creditsNodes, mode === "credits");
+    setMenuGroup(titleUi.boardChrome, mode === "board");
+    if (mode === "board") {
+      clearTitleBoardRows();
+      titleUi.boardRows = addBoardRows(scene, 250, 150, 8);
+    } else {
+      clearTitleBoardRows();
+    }
+    if (mode === "menu") {
+      titleUi.choices = titleUi.menuChoices;
+      titleUi.listName = "menu";
+    } else if (mode === "settings") {
+      refreshSettingsText();
+      titleUi.choices = titleUi.settingChoices;
+      titleUi.listName = "settings";
+    } else if (mode === "how") {
+      titleUi.choices = titleUi.howChoices;
+      titleUi.listName = "how";
+    } else if (mode === "credits") {
+      titleUi.choices = titleUi.creditChoices;
+      titleUi.listName = "credits";
+    } else {
+      titleUi.choices = titleUi.boardChoices;
+      titleUi.listName = "board";
+    }
+    paintTitleSelection();
+  }
+
+  function activateTitleChoice(scene) {
+    const choice = titleUi.choices[titleUi.index];
+    if (!choice) {
+      return;
+    }
+    if (choice.kind === "start") {
+      unlockAudio();
+      scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "mode") {
+      showTitleMode(scene, choice.mode);
+      return;
+    }
+    if (choice.kind === "toggle") {
+      choice.toggle();
+      refreshSettingsText();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "back") {
+      showTitleMode(scene, "menu");
+    }
+  }
+
+  function panelHeading(scene, label, name) {
+    const text = scene.add.text(VIEW_WIDTH / 2, 48, label, {
+      fontFamily: FONT,
+      fontSize: "36px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      stroke: "#10141e",
+      strokeThickness: 5
+    });
+    text.setOrigin(0.5);
+    text.setDepth(8);
+    text.setName(name);
+    return text;
+  }
+
+  function panelBody(scene, y, copy, name) {
+    const text = scene.add.text(VIEW_WIDTH / 2, y, copy, {
+      fontFamily: FONT,
+      fontSize: "20px",
+      color: "#f4f6fb",
+      align: "center",
+      lineSpacing: 8
+    });
+    text.setOrigin(0.5, 0);
+    text.setDepth(8);
+    text.setName(name);
+    return text;
+  }
+
+  function ensureTouchSetting(scene) {
+    if (touchOn !== null) {
+      return;
+    }
+    const pref = readTouchPref();
+    if (pref === "on" || pref === "off") {
+      touchOn = pref === "on";
+    } else {
+      touchOn = deviceHasTouch(scene);
+    }
+  }
+
+  function createTitle() {
+    const scene = this;
+    syncSettingsFromStorage();
+    ensureTouchSetting(scene);
+    const barBack = scene.children.getByName("load-bar-back");
+    const barFill = scene.children.getByName("load-bar-fill");
+    const barLabel = scene.children.getByName("load-label");
+    if (barBack) {
+      barBack.destroy();
+    }
+    if (barFill) {
+      barFill.destroy();
+    }
+    if (barLabel) {
+      barLabel.destroy();
+    }
+    scene.game.registry.set("bootProgress", 100);
+
+    titleUi = {
+      mode: "menu",
+      index: 0,
+      listName: "menu",
+      choices: [],
+      wordmark: scene.titleWordmark || [],
+      menuNodes: [],
+      menuChoices: [],
+      howNodes: [],
+      howChoices: [],
+      settingsNodes: [],
+      settingChoices: [],
+      creditsNodes: [],
+      creditChoices: [],
+      boardChrome: [],
+      boardChoices: [],
+      boardRows: []
+    };
+    scene.titleUi = titleUi;
+
+    const codes = Phaser.Input.Keyboard.KeyCodes;
+    scene.titleKeys = {
+      up: scene.input.keyboard.addKey(codes.UP),
+      down: scene.input.keyboard.addKey(codes.DOWN),
+      left: scene.input.keyboard.addKey(codes.LEFT),
+      right: scene.input.keyboard.addKey(codes.RIGHT),
+      w: scene.input.keyboard.addKey(codes.W),
+      a: scene.input.keyboard.addKey(codes.A),
+      s: scene.input.keyboard.addKey(codes.S),
+      d: scene.input.keyboard.addKey(codes.D),
+      enter: scene.input.keyboard.addKey(codes.ENTER),
+      space: scene.input.keyboard.addKey(codes.SPACE),
+      esc: scene.input.keyboard.addKey(codes.ESC)
+    };
+    scene.input.keyboard.addCapture([
+      codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
+      codes.W, codes.A, codes.S, codes.D,
+      codes.SPACE, codes.ENTER, codes.ESC
+    ]);
+    titleTaps = [];
+    scene.input.keyboard.on("keydown", onTitleKeyDown);
+    scene.input.on("pointerdown", unlockAudio);
+
+    const menuSpecs = [
+      { id: "menu-start", label: "Start", kind: "start" },
+      { id: "menu-how", label: "How to Play", kind: "mode", mode: "how" },
+      { id: "menu-settings", label: "Settings", kind: "mode", mode: "settings" },
+      { id: "menu-board", label: "Leaderboard", kind: "mode", mode: "board" },
+      { id: "menu-credits", label: "Credits", kind: "mode", mode: "credits" }
+    ];
+    for (let i = 0; i < menuSpecs.length; i += 1) {
+      const spec = menuSpecs[i];
+      const y = 210 + i * 54;
+      const choice = makeChoiceButton(scene, VIEW_WIDTH / 2, y, 320, 46, spec.label, spec.id);
+      choice.kind = spec.kind;
+      choice.mode = spec.mode;
+      wireChoice(scene, choice, i, "menu");
+      titleUi.menuChoices.push(choice);
+      titleUi.menuNodes.push(choice.button, choice.text);
+    }
+    const hint = scene.add.text(VIEW_WIDTH / 2, 500, "Arrow keys or W and S to move. Enter or click to choose.", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#c9d4e4"
+    });
+    hint.setOrigin(0.5);
+    hint.setDepth(8);
+    hint.setName("menu-hint");
+    titleUi.menuNodes.push(hint);
+
+    const howHeading = panelHeading(scene, "How to Play", "how-heading");
+    const howBody = panelBody(scene, 110, HOW_TO_PLAY_TEXT, "how-body");
+    const howBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 470, 200, 48, "Back", "back-how");
+    howBack.kind = "back";
+    wireChoice(scene, howBack, 0, "how");
+    titleUi.howChoices = [howBack];
+    titleUi.howNodes = [howHeading, howBody, howBack.button, howBack.text];
+
+    const settingsHeading = panelHeading(scene, "Settings", "settings-heading");
+    const settingSpecs = [
+      {
+        id: "setting-music",
+        label: "Music: On",
+        toggle: function () {
+          applyMusicSetting(!musicOn);
+        }
+      },
+      {
+        id: "setting-sfx",
+        label: "Sound effects: On",
+        toggle: function () {
+          applySfxSetting(muted);
+        }
+      },
+      {
+        id: "setting-touch",
+        label: "Touch controls: On",
+        toggle: function () {
+          applyTouchSetting(!touchOn);
+        }
+      }
+    ];
+    const settingNodes = [settingsHeading];
+    for (let i = 0; i < settingSpecs.length; i += 1) {
+      const spec = settingSpecs[i];
+      const choice = makeChoiceButton(scene, VIEW_WIDTH / 2, 170 + i * 72, 520, 56, spec.label, spec.id + "-button");
+      choice.kind = "toggle";
+      choice.toggle = spec.toggle;
+      choice.text.setName(spec.id);
+      wireChoice(scene, choice, i, "settings");
+      titleUi.settingChoices.push(choice);
+      settingNodes.push(choice.button, choice.text);
+    }
+    const settingsBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 430, 200, 48, "Back", "back-settings");
+    settingsBack.kind = "back";
+    wireChoice(scene, settingsBack, settingSpecs.length, "settings");
+    titleUi.settingChoices.push(settingsBack);
+    settingNodes.push(settingsBack.button, settingsBack.text);
+    titleUi.settingsNodes = settingNodes;
+    refreshSettingsText();
+
+    const creditsHeading = panelHeading(scene, "Credits", "credits-heading");
+    const creditsBody = panelBody(
+      scene,
+      160,
+      "Game design by the VertiXe Team\n\nBuilt with Phaser",
+      "credits-body"
+    );
+    const creditsBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 360, 200, 48, "Back", "back-credits");
+    creditsBack.kind = "back";
+    wireChoice(scene, creditsBack, 0, "credits");
+    titleUi.creditChoices = [creditsBack];
+    titleUi.creditsNodes = [creditsHeading, creditsBody, creditsBack.button, creditsBack.text];
+    if (scene.textures.exists("hen-sit")) {
+      const cameo = scene.add.image(860, 450, "hen-sit");
+      cameo.setDisplaySize(70, 104);
+      cameo.setDepth(8);
+      cameo.setName("credits-kitten");
+      cameo.setData("menuHit", true);
+      cameo.setData("menuHand", true);
+      cameo.on("pointerover", function () {
+        if (scene.textures.exists("hen-run")) {
+          cameo.setTexture("hen-run");
+          cameo.setDisplaySize(110, 70);
+        }
+      });
+      cameo.on("pointerout", function () {
+        cameo.setTexture("hen-sit");
+        cameo.setDisplaySize(70, 104);
+      });
+      titleUi.creditsNodes.push(cameo);
+    }
+
+    const boardHeading = panelHeading(scene, "Leaderboard", "board-heading");
+    const boardBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 490, 200, 48, "Back", "back-board");
+    boardBack.kind = "back";
+    wireChoice(scene, boardBack, 0, "board");
+    titleUi.boardChoices = [boardBack];
+    titleUi.boardChrome = [boardHeading, boardBack.button, boardBack.text];
+
+    showTitleMode(scene, "menu");
+  }
+
+  function onTitleKeyDown(event) {
+    unlockAudio();
+    if (!titleUi || event.repeat) {
+      return;
+    }
+    const key = event.key || "";
+    if (key === "ArrowUp" || key === "w" || key === "W") {
+      titleTaps.push("up");
+    } else if (key === "ArrowDown" || key === "s" || key === "S") {
+      titleTaps.push("down");
+    } else if (key === "ArrowLeft" || key === "a" || key === "A") {
+      titleTaps.push("left");
+    } else if (key === "ArrowRight" || key === "d" || key === "D") {
+      titleTaps.push("right");
+    } else if (key === "Enter" || key === " ") {
+      titleTaps.push("go");
+    } else if (key === "Escape") {
+      titleTaps.push("back");
+    }
+  }
+
+  function applyTitleTap(scene, tap) {
+    if (!titleUi) {
+      return;
+    }
+    if (tap === "back") {
+      if (titleUi.mode !== "menu") {
+        showTitleMode(scene, "menu");
+      }
+      return;
+    }
+    const count = titleUi.choices.length;
+    if (!count) {
+      return;
+    }
+    if (tap === "up") {
+      titleUi.index = (titleUi.index - 1 + count) % count;
+      paintTitleSelection();
+      return;
+    }
+    if (tap === "down") {
+      titleUi.index = (titleUi.index + 1) % count;
+      paintTitleSelection();
+      return;
+    }
+    const choice = titleUi.choices[titleUi.index];
+    if (choice && choice.kind === "toggle" && (tap === "left" || tap === "right" || tap === "go")) {
+      choice.toggle();
+      refreshSettingsText();
+      paintTitleSelection();
+      return;
+    }
+    if (tap === "go") {
+      activateTitleChoice(scene);
+    }
+  }
+
+  function updateTitle() {
+    const scene = this;
+    if (!titleUi) {
+      return;
+    }
+    const taps = titleTaps;
+    titleTaps = [];
+    for (let i = 0; i < taps.length; i += 1) {
+      applyTitleTap(scene, taps[i]);
+    }
+  }
+
+  // Headless checks open the game with ?test=1. Players do not see this.
+  function installTestHook() {
+    let enabled = false;
+    try {
+      enabled = new URLSearchParams(window.location.search).get("test") === "1";
+    } catch (err) {
+      enabled = false;
+    }
+    if (!enabled) {
+      return;
+    }
+    window.VertiXeTest = {
+      awardRookie: function () {
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (rookies[i].state === "live") {
+            beginDefeat(rookies[i]);
+            return true;
+          }
+        }
+        return false;
+      },
+      awardBoss: function () {
+        beginBossDefeat(this.game.scene.getScene("Play"));
+        return bossDefeated;
+      },
+      awardSecret: function () {
+        startKitten(this.game.scene.getScene("Play"));
+        return secretScore;
+      },
+      setTimeLeft: function (ms) {
+        timeLeftMs = Math.max(0, Number(ms) || 0);
+        updateTimerHud();
+        return timeLeftMs;
+      },
+      pause: function () {
+        pauseGame(this.game.scene.getScene("Play"));
+      },
+      resume: function () {
+        resumeGame(this.game.scene.getScene("Play"));
+      },
+      finish: function () {
+        showEnding(this.game.scene.getScene("Play"));
+      },
+      state: function () {
+        return {
+          score: pointsEarned(),
+          total: displayedScore(),
+          rookiePoints: rookiePoints,
+          bossPoints: bossPoints,
+          secret: secretScore,
+          rookiesDefeated: rookiesDefeated,
+          bossDefeated: bossDefeated,
+          timeLeftMs: timeLeftMs,
+          secondsLeft: wholeSecondsRemaining(),
+          timeBonus: timeBonusPoints(),
+          elapsedMs: runElapsedMs,
+          paused: gamePaused,
+          ended: ended,
+          naming: naming,
+          nameEntry: nameEntry,
+          nameSaved: nameSaved,
+          musicOn: musicOn,
+          muted: muted,
+          touchOn: touchOn,
+          hud: scoreText ? scoreText.text : "",
+          timer: timerText ? timerText.text : "",
+          finalScore: finalScore
+        };
+      }
+    };
+  }
+
   const config = {
     type: Phaser.AUTO,
     parent: "game",
@@ -4603,12 +6073,25 @@
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH
     },
-    scene: {
-      preload: preload,
-      create: create,
-      update: update
-    }
+    scene: [
+      {
+        key: "Title",
+        preload: preloadTitle,
+        create: createTitle,
+        update: updateTitle
+      },
+      {
+        key: "Play",
+        preload: preload,
+        create: create,
+        update: update
+      }
+    ]
   };
 
-  new Phaser.Game(config);
+  installTestHook();
+  const game = new Phaser.Game(config);
+  if (window.VertiXeTest) {
+    window.VertiXeTest.game = game;
+  }
 })();
