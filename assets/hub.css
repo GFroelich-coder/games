@@ -150,9 +150,28 @@
 .swatch-green { --fist: #c8f8dc; background: var(--green); }
 .swatch-purple { --fist: #e4d4ff; background: var(--purple); }
 
-.card-cta {
+.hub-play {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-top: auto;
-  padding-top: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 2px solid #465066;
+  background: #171d2b;
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hub-play:hover {
+  border-color: rgba(198, 244, 255, 0.7);
+  color: var(--text);
+}
+
+.card-cta {
+  padding-top: 2px;
   color: var(--ice);
   font-weight: 700;
   text-decoration: underline;
