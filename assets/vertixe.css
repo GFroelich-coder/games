@@ -110,7 +110,13 @@
   font: inherit;
   font-weight: 700;
   letter-spacing: 0.01em;
-  cursor: not-allowed;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.play:hover {
+  border-color: rgba(198, 244, 255, 0.7);
+  color: var(--text);
 }
 
 .play-state {
