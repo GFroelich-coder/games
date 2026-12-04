@@ -297,9 +297,20 @@
   // The HUD and the bonus use the same second count, so the clock on screen is the clock that pays.
   const TIME_BONUS_PER_SECOND = 10;
 
-  // Top scores on this device. Each row is a name, a total, and the run time.
+  // Top scores on this device. Each row is a name, a total, a run time, and the date it was saved.
   const LEADERBOARD_KEY = "vertixe-leaderboard";
+  // Which saved row is the run that just finished. The highlight uses it until the next save.
+  const LEADERBOARD_LATEST_KEY = "vertixe-leaderboard-latest";
   const LEADERBOARD_LIMIT = 10;
+
+  // VertiXe, when the score just saved is on the podium. One line, chosen once for that save.
+  const VERTIXE_TOP3_LINES = [
+    "Top 3! Professor Cube just rage-quit his own lab.",
+    "Podium square! My corners have never been sharper.",
+    "Even Hen-Fish is impressed... and she's never impressed.",
+    "Leaderboard? More like LEADER-SQUARED.",
+    "Somebody call my brothers. Actually, I'll just rescue them myself."
+  ];
 
   // Initials or a short name. Letters and numbers only.
   const NAME_MAX_CHARS = 8;
@@ -440,6 +451,15 @@
   // How wide a checkpoint's touch area is, so a running jump still trips it.
   const CHECKPOINT_HALF_W = 52;
   const CHECKPOINT_HALF_H = 160;
+
+  // After he reaches a checkpoint, or comes back at one, enemies that could
+  // walk up during this wait hold still. He sees them. They do not arrive yet.
+  // A respawn timer that finishes in the wait also holds if that spawn could reach him.
+  const CHECKPOINT_SAFE_MS = 5000;
+
+  // Patrols turn around this far from a checkpoint lamp, so a Rookie is never
+  // standing on it. Still on screen from the lamp, so he sees them coming.
+  const CHECKPOINT_STANDOFF = 280;
 
   // ------------------------------------------------------------
   // Floor 2, the factory
@@ -771,7 +791,8 @@
     { x: 2160, platformTop: GROUND_TOP },
     { x: 3240, platformTop: 754 },
     { x: 4140, platformTop: 900 },
-    { x: 4900, platformTop: GROUND_TOP },
+    // Was 4900, twenty pixels from the phase-2 lamp's old walk. Past the standoff now.
+    { x: 5020, platformTop: GROUND_TOP },
     { x: 5300, platformTop: GROUND_TOP },
     { x: 5680, platformTop: 844 },
     { x: 6500, platformTop: GROUND_TOP },
@@ -970,7 +991,8 @@
         { x: 12640, platformTop: GROUND_TOP, kind: "junior" },
         { x: 13120, platformTop: GROUND_TOP, kind: "gear" },
         { x: 14000, platformTop: GROUND_TOP, kind: "junior" },
-        { x: 14920, platformTop: GROUND_TOP, kind: "junior" }
+        // Was 14920, behind the step before the boss lamp, so the lamp never saw him.
+        { x: 15520, platformTop: GROUND_TOP, kind: "junior" }
       ],
       checkpoints: [
         { x: 200, platformTop: GROUND_TOP },
@@ -988,16 +1010,17 @@
         { x: 11890, platformTop: 620 }
       ],
       spikes: [
-        { x: 1280, w: 100 },
-        { x: 2050, w: 110 },
-        // 3rd row from the start. Was 120 wide at x=3800. A third shorter, still centered.
+        // Each row is 30% shorter and still centered on its old spot.
+        // Floor 1 has no spike rows. The 3rd Floor 2 row was already cut in #17.
+        { x: 1295, w: 70 },
+        { x: 2066.5, w: 77 },
         { x: 3820, w: 80 },
-        { x: 5200, w: 100 },
-        { x: 7800, w: 130 },
-        { x: 9100, w: 100 },
-        { x: 10520, w: 110 },
-        { x: 12360, w: 120 },
-        { x: 14640, w: 100 }
+        { x: 5215, w: 70 },
+        { x: 7819.5, w: 91 },
+        { x: 9115, w: 70 },
+        { x: 10536.5, w: 77 },
+        { x: 12378, w: 84 },
+        { x: 14655, w: 70 }
       ],
       // Each gear turns with the platform it drives.
       // low meets the floor so he can walk on. high meets the shelf.
@@ -1197,6 +1220,9 @@
   let respawnX = START_X;
   let respawnTop = GROUND_TOP;
   let activeCp = 0;
+  let checkpointSafeMs = 0;
+  let safeCheckpoint = null;
+  let checkpointTouch = -1;
 
   let boss = null;
   let blockster = null;
@@ -1354,6 +1380,18 @@
         console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
       }
     }
+    for (let r = 0; r < ROOKIE_SPOTS.length; r += 1) {
+      const spot = ROOKIE_SPOTS[r];
+      for (let c = 0; c < CHECKPOINT_SPOTS.length; c += 1) {
+        const cp = CHECKPOINT_SPOTS[c];
+        if (Math.abs(spot.platformTop - cp.platformTop) > 1) {
+          continue;
+        }
+        if (Math.abs(spot.x - cp.x) < CHECKPOINT_STANDOFF) {
+          console.error("LEVEL rookie spawn is on a checkpoint: " + spot.x + " near " + cp.x);
+        }
+      }
+    }
   }
 
   function addSign(scene, x, y, text) {
@@ -1450,27 +1488,240 @@
       respawnX = cp.x;
       respawnTop = cp.platformTop;
     }
+    armCheckpointSafety(cp);
     if (first && !silent) {
       floatText(cp.lamp.scene, cp.x, cp.platformTop - 86, "Checkpoint!", "#d7f7ff", 16);
       playSound("checkpoint");
     }
   }
 
+  function armCheckpointSafety(cp) {
+    checkpointSafeMs = CHECKPOINT_SAFE_MS;
+    safeCheckpoint = cp || safeCheckpoint;
+    for (let i = 0; i < rookies.length; i += 1) {
+      rookies[i].safeHold = false;
+    }
+    if (cp) {
+      clearEnemiesFromCheckpoint(cp);
+    }
+  }
+
+  function enemyFeet(rookie) {
+    if (rookie.sprite && rookie.sprite.body) {
+      return rookie.sprite.body.bottom;
+    }
+    return rookie.spawnY + ROOKIE_SIZE / 2 + 6;
+  }
+
+  function sameDeck(feet, top) {
+    return Math.abs(feet - top) <= 36;
+  }
+
+  function enemyChaseSpeed(rookie) {
+    const scale = rookie.kind === "junior" ? JUNIOR_SPEED_MULT : 1;
+    return BASE_RUN_SPEED * ROOKIE_SPEED * scale;
+  }
+
+  function enemyHitReach(rookie) {
+    if (rookie.kind === "gear") {
+      return GEAR_ROOKIE_HIT_RANGE + 12;
+    }
+    const pad = FIST_GAP + FIST_RADIUS + ROOKIE_FIST_GAP + ROOKIE_FIST_RADIUS;
+    return (PLAYER_SIZE + ROOKIE_SIZE) / 2 + pad + 12;
+  }
+
+  // How far this enemy could close before the safe wait ends, plus a hit.
+  function enemyThreatRange(rookie, ms) {
+    return enemyChaseSpeed(rookie) * (Math.max(0, ms) / 1000) + enemyHitReach(rookie);
+  }
+
+  function enemyOnSafeDeck(rookie) {
+    const feet = enemyFeet(rookie);
+    if (player && player.body && sameDeck(player.body.bottom, feet)) {
+      return true;
+    }
+    if (safeCheckpoint && sameDeck(safeCheckpoint.platformTop, feet)) {
+      return true;
+    }
+    return false;
+  }
+
+  function holdRookieForSafety(rookie) {
+    if (checkpointSafeMs <= 0 || !player || !rookie.sprite || rookie.state !== "live") {
+      rookie.safeHold = false;
+      return false;
+    }
+    if (!enemyOnSafeDeck(rookie)) {
+      rookie.safeHold = false;
+      return false;
+    }
+    if (rookie.safeHold) {
+      return true;
+    }
+    const dist = Math.abs(player.x - rookie.sprite.x);
+    if (dist <= enemyThreatRange(rookie, checkpointSafeMs)) {
+      rookie.safeHold = true;
+      return true;
+    }
+    return false;
+  }
+
+  function spawnFeet(rookie) {
+    return rookie.spawnY + ROOKIE_SIZE / 2 + 6;
+  }
+
+  // The respawn timer can hit zero during the wait. Do not bring the Rookie
+  // back if that spawn is close enough to reach VertiXe before the wait ends.
+  // Measure the whole wait, not the time left: appearing halfway through
+  // still leaves him time to close the gap.
+  function spawnBlockedBySafety(rookie) {
+    if (checkpointSafeMs <= 0 || !player) {
+      return false;
+    }
+    const feet = spawnFeet(rookie);
+    const onDeck = (player.body && sameDeck(player.body.bottom, feet)) ||
+      (safeCheckpoint && sameDeck(safeCheckpoint.platformTop, feet));
+    if (!onDeck) {
+      return false;
+    }
+    return Math.abs(player.x - rookie.spawnX) <= enemyThreatRange(rookie, CHECKPOINT_SAFE_MS);
+  }
+
+  function checkpointAhead(sprite, dir) {
+    if (!sprite || !sprite.body) {
+      return false;
+    }
+    const feet = sprite.body.bottom;
+    const next = sprite.x + dir * (ROOKIE_SIZE / 2 + 6);
+    for (let i = 0; i < checkpoints.length; i += 1) {
+      const cp = checkpoints[i];
+      if (!sameDeck(feet, cp.platformTop)) {
+        continue;
+      }
+      const nextDist = Math.abs(next - cp.x);
+      const here = Math.abs(sprite.x - cp.x);
+      if (nextDist < CHECKPOINT_STANDOFF && nextDist < here) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function tooCloseToCheckpoint(x, feet) {
+    for (let i = 0; i < checkpoints.length; i += 1) {
+      const cp = checkpoints[i];
+      if (!sameDeck(feet, cp.platformTop)) {
+        continue;
+      }
+      if (Math.abs(x - cp.x) < CHECKPOINT_STANDOFF - 4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function placeRookieX(rookie, x) {
+    const sprite = rookie.sprite;
+    const y = sprite.y;
+    sprite.setPosition(x, y);
+    if (sprite.body) {
+      sprite.body.reset(x, y);
+      sprite.setVelocity(0, 0);
+    }
+  }
+
+  function clearEnemiesFromCheckpoint(cp) {
+    for (let i = 0; i < rookies.length; i += 1) {
+      const rookie = rookies[i];
+      if (rookie.state !== "live" || !rookie.sprite) {
+        continue;
+      }
+      const feet = enemyFeet(rookie);
+      if (!sameDeck(feet, cp.platformTop)) {
+        continue;
+      }
+      if (Math.abs(rookie.sprite.x - cp.x) >= CHECKPOINT_STANDOFF) {
+        continue;
+      }
+      const prefer = rookie.sprite.x >= cp.x ? 1 : -1;
+      const dirs = [prefer, -prefer];
+      let placed = false;
+      for (let d = 0; d < dirs.length && !placed; d += 1) {
+        for (let dist = CHECKPOINT_STANDOFF; dist <= CHECKPOINT_STANDOFF + 240; dist += 20) {
+          const x = cp.x + dirs[d] * dist;
+          if (!hasFooting(x, cp.platformTop) || tooCloseToCheckpoint(x, cp.platformTop)) {
+            continue;
+          }
+          placeRookieX(rookie, x);
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        rookie.safeHold = true;
+      }
+    }
+  }
+
+  function checkpointAtRespawn() {
+    let best = null;
+    let bestD = Infinity;
+    for (let i = 0; i < checkpoints.length; i += 1) {
+      const cp = checkpoints[i];
+      const d = Math.abs(cp.x - respawnX) + Math.abs(cp.platformTop - respawnTop);
+      if (d < bestD) {
+        bestD = d;
+        best = cp;
+      }
+    }
+    return best;
+  }
+
+  function parkHeldRookie(rookie) {
+    const sprite = rookie.sprite;
+    sprite.setVelocityX(0);
+    rookie.attack = "";
+    rookie.chargeMs = 0;
+    rookie.chargeRatio = 0;
+    rookie.hitPush = 0;
+    rookie.air = null;
+    rookie.left.setScale(1);
+    rookie.right.setScale(1);
+    rookie.left.setPosition(sprite.x - ROOKIE_FIST_OFFSET, sprite.y);
+    rookie.right.setPosition(sprite.x + ROOKIE_FIST_OFFSET, sprite.y);
+    rookie.shadow.setPosition(sprite.x, sprite.y + ROOKIE_SIZE / 2 + 3);
+    rookie.shadow.setScale(1, 1);
+    rookie.shadow.setAlpha(0.4);
+    paintRookieFlash(rookie);
+    paintGearTelegraph(rookie);
+    syncRookieData(rookie);
+  }
+
   function updateCheckpoints() {
     if (!player || !player.body) {
       return;
     }
+    let touched = -1;
     for (let i = 0; i < checkpoints.length; i += 1) {
       const cp = checkpoints[i];
-      if (cp.lit && cp.index <= activeCp) {
-        continue;
-      }
       const dx = Math.abs(player.x - cp.x);
       const feet = player.body.bottom;
-      if (dx < CHECKPOINT_HALF_W && Math.abs(feet - cp.platformTop) < CHECKPOINT_HALF_H) {
+      const inside = dx < CHECKPOINT_HALF_W && Math.abs(feet - cp.platformTop) < CHECKPOINT_HALF_H;
+      if (!inside) {
+        continue;
+      }
+      if (!cp.lit || cp.index > activeCp) {
         activateCheckpoint(cp, false);
       }
+      if (cp.index >= touched) {
+        touched = cp.index;
+      }
     }
+    // A new arrival starts the wait. Standing on the lamp does not refresh it.
+    if (touched >= 0 && touched !== checkpointTouch) {
+      armCheckpointSafety(checkpoints[touched]);
+    }
+    checkpointTouch = touched;
   }
 
   function addHealthBar(scene) {
@@ -1940,7 +2191,8 @@
       lastSwingDamage: 0,
       knockSpeed: ROOKIE_HIT_KNOCKBACK,
       meterBack: null,
-      meterFill: null
+      meterFill: null,
+      safeHold: false
     });
     const made = rookies[rookies.length - 1];
     if (kind === "gear") {
@@ -3267,6 +3519,51 @@
     });
   }
 
+  function cleanScoreDate(value) {
+    if (typeof value !== "string") {
+      return "";
+    }
+    return /^\d{2}\/\d{2}\/\d{2}$/.test(value) ? value : "";
+  }
+
+  function scoreDateNow() {
+    const d = new Date();
+    const pad = function (n) {
+      return (n < 10 ? "0" : "") + n;
+    };
+    return pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + "/" + pad(d.getFullYear() % 100);
+  }
+
+  function readLatestMark() {
+    try {
+      const raw = window.localStorage.getItem(LEADERBOARD_LATEST_KEY);
+      if (!raw) {
+        return null;
+      }
+      const data = JSON.parse(raw);
+      if (!data || typeof data.id !== "number" || !isFinite(data.id)) {
+        return null;
+      }
+      return {
+        id: data.id,
+        line: typeof data.line === "string" ? data.line : ""
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeLatestMark(id, line) {
+    try {
+      window.localStorage.setItem(LEADERBOARD_LATEST_KEY, JSON.stringify({
+        id: id,
+        line: line || ""
+      }));
+    } catch (err) {
+      // Storage can be blocked. The score row is still on the board.
+    }
+  }
+
   function readLeaderboard() {
     try {
       const raw = window.localStorage.getItem(LEADERBOARD_KEY);
@@ -3284,12 +3581,16 @@
           continue;
         }
         const floor = row.floor === 2 ? 2 : 1;
+        const at = typeof row.at === "number" && isFinite(row.at) ? row.at : 0;
+        const id = typeof row.id === "number" && isFinite(row.id) ? row.id : at;
         clean.push({
           name: row.name,
           score: Math.round(row.score),
           timeMs: Math.max(0, Math.round(row.timeMs)),
-          at: typeof row.at === "number" ? row.at : 0,
-          floor: floor
+          at: at,
+          id: id,
+          floor: floor,
+          date: cleanScoreDate(row.date)
         });
       }
       return sortBoard(clean).slice(0, LEADERBOARD_LIMIT);
@@ -3320,15 +3621,39 @@
       return readLeaderboard();
     }
     const board = readLeaderboard();
+    let id = Date.now();
+    let taken = true;
+    while (taken) {
+      taken = false;
+      for (let i = 0; i < board.length; i += 1) {
+        if (board[i].id === id) {
+          taken = true;
+          id += 1;
+        }
+      }
+    }
     board.push({
       name: clean,
       score: Math.round(score),
       timeMs: Math.max(0, Math.round(timeMs)),
-      at: Date.now(),
-      floor: activeFloor === 2 ? 2 : 1
+      at: id,
+      id: id,
+      floor: activeFloor === 2 ? 2 : 1,
+      date: scoreDateNow()
     });
     const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
     writeLeaderboard(next);
+    let line = "";
+    let rank = -1;
+    for (let i = 0; i < next.length; i += 1) {
+      if (next[i].id === id) {
+        rank = i;
+      }
+    }
+    if (rank >= 0 && rank < 3) {
+      line = VERTIXE_TOP3_LINES[Math.floor(Math.random() * VERTIXE_TOP3_LINES.length)];
+    }
+    writeLatestMark(id, line);
     return next;
   }
 
@@ -4346,6 +4671,9 @@
     respawnX = START_X;
     respawnTop = GROUND_TOP;
     activeCp = 0;
+    checkpointSafeMs = 0;
+    safeCheckpoint = null;
+    checkpointTouch = -1;
     boss = null;
     blockster = null;
     lift = null;
@@ -4494,6 +4822,9 @@
     makeJuniorTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
+    }
+    if (checkpoints[0]) {
+      clearEnemiesFromCheckpoint(checkpoints[0]);
     }
     addKitten(scene);
     if (activeFloor === 2) {
@@ -5460,6 +5791,7 @@
     rookie.coolMs = 0;
     rookie.didHit = false;
     rookie.knockSpeed = ROOKIE_HIT_KNOCKBACK;
+    rookie.safeHold = false;
     const sprite = rookie.sprite;
     sprite.setPosition(rookie.spawnX, rookie.spawnY);
     sprite.setVisible(true);
@@ -5804,6 +6136,10 @@
       beginDefeat(rookie);
       return;
     }
+    if (holdRookieForSafety(rookie)) {
+      parkHeldRookie(rookie);
+      return;
+    }
     const grounded = rookieGrounded(sprite);
     if (rookie.turnLock > 0) {
       rookie.turnLock -= delta;
@@ -5885,7 +6221,7 @@
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
       const noFoot = !hasFooting(probeX, sprite.body.bottom);
       const wall = blockedAhead(sprite, rookie.dir);
-      const edge = noFoot || wall;
+      const edge = noFoot || wall || (checkpointSafeMs > 0 && checkpointAhead(sprite, rookie.dir));
       if (!edge) {
         if (ROOKIES_CHANGE_LEVELS && tryHopOverhead(rookie, sprite)) {
           // Hopping onto the platform directly above. One level only.
@@ -5916,7 +6252,7 @@
         rookie.hopLock = ROOKIE_HOP_LOCK_MS;
       }
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
-      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir);
+      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir) || checkpointAhead(sprite, rookie.dir);
       if (edge && rookie.turnLock <= 0) {
         rookie.dir *= -1;
         rookie.turnLock = 200;
@@ -6086,7 +6422,7 @@
       if (rookies[i].kind === "gear") {
         continue;
       }
-      if (rookies[i].hitPush > 0 || rookies[i].stun > 0) {
+      if (rookies[i].safeHold || rookies[i].hitPush > 0 || rookies[i].stun > 0) {
         continue;
       }
       const sprite = rookies[i].sprite;
@@ -6173,6 +6509,7 @@
     resetMotion();
     updateHealthBar();
     updateAmmoHud();
+    armCheckpointSafety(checkpointAtRespawn());
     if (boss && boss.started && !boss.beaten) {
       abortBossFight();
     }
@@ -6263,9 +6600,54 @@
     return [left, right];
   }
 
+  function addCheer(scene, left, top, count, line, pin) {
+    const quote = scene.add.text(0, 0, line, {
+      fontFamily: FONT,
+      fontSize: "15px",
+      color: "#1c2230",
+      align: "center",
+      wordWrap: { width: 600 }
+    });
+    const w = Math.max(280, Math.ceil(quote.width + 28));
+    const h = Math.ceil(quote.height + 16);
+    const below = top + 26 + (count - 1) * 24 + 28;
+    let y = below;
+    let tailUp = true;
+    if (below + h > 458) {
+      y = Math.max(86, top - h - 10);
+      tailUp = false;
+    }
+    const x = VIEW_WIDTH / 2;
+    const bubble = scene.add.graphics();
+    bubble.fillStyle(0xf7f8fb, 0.98);
+    bubble.fillRoundedRect(x - w / 2, y, w, h, 10);
+    bubble.lineStyle(3, 0x8be9ff, 1);
+    bubble.strokeRoundedRect(x - w / 2, y, w, h, 10);
+    bubble.fillStyle(0xf7f8fb, 0.98);
+    if (tailUp) {
+      bubble.fillTriangle(x - 8, y, x + 8, y, x, y - 8);
+    } else {
+      bubble.fillTriangle(x - 8, y + h, x + 8, y + h, x, y + h + 8);
+    }
+    bubble.setName("board-cheer");
+    quote.setOrigin(0.5, 0);
+    quote.setPosition(x, y + 8);
+    quote.setName("board-cheer-line");
+    pin(bubble);
+    pin(quote);
+    // The bubble is created after the words, so it would paint over them.
+    quote.setDepth(quote.depth + 1);
+  }
+
   function addBoardRows(scene, left, top, depth) {
     const nodes = [];
     const board = readLeaderboard();
+    const latest = readLatestMark();
+    const colFloor = 142;
+    const colScore = 236;
+    const colTime = 326;
+    const colDate = 418;
+    const rowW = 568;
     const header = {
       fontFamily: FONT,
       fontSize: "14px",
@@ -6274,7 +6656,7 @@
     };
     const style = {
       fontFamily: FONT,
-      fontSize: "18px",
+      fontSize: "16px",
       color: "#f4f6fb"
     };
     function pin(node) {
@@ -6287,18 +6669,39 @@
       pin(scene.add.text(left, top, "No scores yet.", style)).setName("board-empty");
       return nodes;
     }
-    pin(scene.add.text(left, top, "Name", header));
-    pin(scene.add.text(left + 160, top, "Floor", header));
-    pin(scene.add.text(left + 280, top, "Score", header));
-    pin(scene.add.text(left + 400, top, "Time", header));
+    pin(scene.add.text(left, top, "Name", header)).setName("board-header-name");
+    pin(scene.add.text(left + colFloor, top, "Floor", header)).setName("board-header-floor");
+    pin(scene.add.text(left + colScore, top, "Score", header)).setName("board-header-score");
+    pin(scene.add.text(left + colTime, top, "Time", header)).setName("board-header-time");
+    pin(scene.add.text(left + colDate, top, "Date", header)).setName("board-header-date");
+    let latestRank = -1;
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
       const y = top + 26 + i * 24;
       const floorLabel = row.floor === 2 ? "Floor 2" : "Floor 1";
+      const isLatest = !!(latest && row.id === latest.id);
+      if (isLatest) {
+        latestRank = i;
+        const box = scene.add.rectangle(left - 8 + rowW / 2, y + 8, rowW, 22);
+        box.setFillStyle(0xf0c14a, 0.14);
+        box.setStrokeStyle(3, 0xf0c14a, 1);
+        box.setName("board-latest");
+        pin(box);
+      }
       pin(scene.add.text(left, y, (i + 1) + ". " + row.name, style)).setName("board-name-" + i);
-      pin(scene.add.text(left + 160, y, floorLabel, style)).setName("board-floor-" + i);
-      pin(scene.add.text(left + 280, y, shown(row.score), style)).setName("board-score-" + i);
-      pin(scene.add.text(left + 400, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
+      pin(scene.add.text(left + colFloor, y, floorLabel, style)).setName("board-floor-" + i);
+      pin(scene.add.text(left + colScore, y, shown(row.score), style)).setName("board-score-" + i);
+      pin(scene.add.text(left + colTime, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
+      pin(scene.add.text(left + colDate, y, row.date || "-", style)).setName("board-date-" + i);
+      if (isLatest && scene.textures.exists("hen-sit")) {
+        const icon = scene.add.image(left + rowW - 28, y + 8, "hen-sit");
+        icon.setDisplaySize(20, 28);
+        icon.setName("board-latest-icon");
+        pin(icon);
+      }
+    }
+    if (latest && latest.line && latestRank >= 0 && latestRank < 3) {
+      addCheer(scene, left, top, board.length, latest.line, pin);
     }
     return nodes;
   }
@@ -6361,7 +6764,7 @@
     if (resultsBoardNodes.length) {
       return;
     }
-    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 0.94);
+    const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 1);
     dim.setScrollFactor(0);
     dim.setDepth(100);
     dim.setInteractive();
@@ -7390,6 +7793,7 @@
       tryFire(scene);
     }
     updateShots(delta);
+    updateCheckpoints();
 
     let i = 0;
     while (i < rookies.length) {
@@ -7408,7 +7812,7 @@
         if (rookie.wait > 0) {
           rookie.wait -= delta;
         }
-        if (rookie.wait <= 0 && !playerNearSpawn(rookie)) {
+        if (rookie.wait <= 0 && !playerNearSpawn(rookie) && !spawnBlockedBySafety(rookie)) {
           reviveRookie(rookie);
         }
       } else {
@@ -7425,7 +7829,6 @@
     updateSpikes(delta);
     tickSquash(delta);
     updateKitten(scene, delta);
-    updateCheckpoints();
     tryStartBoss(scene);
     updateBoss(scene, delta, time);
     updateBlockster(time, delta);
@@ -7465,6 +7868,9 @@
       showEnding(scene);
     }
     recoverPlayerWalls(delta, true);
+    if (checkpointSafeMs > 0) {
+      checkpointSafeMs = Math.max(0, checkpointSafeMs - delta);
+    }
     publishState(scene);
   }
 
@@ -9548,6 +9954,136 @@
           }
         }
         return { pause: "", report: routeReport() };
+      },
+      clearGrace: function () {
+        invincibleTimer = 0;
+        flashTimer = 0;
+        return invincibleTimer;
+      },
+      saveName: function (name) {
+        nameEntry = cleanName(name);
+        if (!nameEntry) {
+          return [];
+        }
+        naming = true;
+        nameSaved = false;
+        submitName();
+        return readLeaderboard();
+      },
+      openResultsBoard: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (scene) {
+          openResultsBoard(scene);
+        }
+        return true;
+      },
+      openTitleBoard: function () {
+        const scene = this.game.scene.getScene("Title");
+        if (scene) {
+          showTitleMode(scene, "board");
+        }
+        return true;
+      },
+      defeatNear: function (x) {
+        let best = null;
+        let bestD = 1e9;
+        for (let i = 0; i < rookies.length; i += 1) {
+          const rookie = rookies[i];
+          if (rookie.state !== "live") {
+            continue;
+          }
+          const d = Math.abs(rookie.spawnX - x);
+          if (d < bestD) {
+            bestD = d;
+            best = rookie;
+          }
+        }
+        if (!best) {
+          return null;
+        }
+        beginDefeat(best);
+        hideRookie(best);
+        return { spawnX: best.spawnX, kind: best.kind, wait: best.wait };
+      },
+      setWait: function (ms) {
+        const n = Math.max(0, Number(ms) || 0);
+        let count = 0;
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (rookies[i].state === "wait") {
+            rookies[i].wait = n;
+            count += 1;
+          }
+        }
+        return count;
+      },
+      safety: function () {
+        const view = player && player.scene ? player.scene.cameras.main.worldView : null;
+        const enemies = [];
+        for (let i = 0; i < rookies.length; i += 1) {
+          const rookie = rookies[i];
+          const sx = rookie.sprite ? rookie.sprite.x : rookie.spawnX;
+          const sy = rookie.sprite ? rookie.sprite.y : rookie.spawnY;
+          const onScreen = !!(view && sx >= view.x && sx <= view.right && sy >= view.y && sy <= view.bottom);
+          enemies.push({
+            x: Math.round(sx),
+            y: Math.round(sy),
+            spawnX: rookie.spawnX,
+            state: rookie.state,
+            kind: rookie.kind,
+            held: !!rookie.safeHold,
+            wait: Math.round(rookie.wait || 0),
+            visible: !!(rookie.sprite && rookie.sprite.visible),
+            onScreen: onScreen,
+            dist: player ? Math.round(Math.abs(player.x - sx)) : 0,
+            feet: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.bottom) : 0,
+            mode: rookie.mode || ""
+          });
+        }
+        const cps = [];
+        for (let c = 0; c < checkpoints.length; c += 1) {
+          cps.push({
+            index: checkpoints[c].index,
+            x: checkpoints[c].x,
+            top: checkpoints[c].platformTop
+          });
+        }
+        return {
+          safeMs: Math.round(checkpointSafeMs),
+          health: health,
+          maxHealth: MAX_HEALTH,
+          playerX: player ? Math.round(player.x) : 0,
+          respawnX: respawnX,
+          checkpoints: cps,
+          enemies: enemies,
+          spikes: spikeStrips.map(function (spike) {
+            return { x: spike.x, w: spike.w, center: spike.x + spike.w / 2 };
+          }),
+          standoff: CHECKPOINT_STANDOFF,
+          safeConstant: CHECKPOINT_SAFE_MS
+        };
+      },
+      boardNodes: function () {
+        const scenes = [this.game.scene.getScene("Play"), this.game.scene.getScene("Title")];
+        const out = [];
+        for (let s = 0; s < scenes.length; s += 1) {
+          const scene = scenes[s];
+          if (!scene || !scene.scene.isActive()) {
+            continue;
+          }
+          const kids = scene.children.list;
+          for (let i = 0; i < kids.length; i += 1) {
+            const node = kids[i];
+            if (!node.name || String(node.name).indexOf("board-") !== 0) {
+              continue;
+            }
+            out.push({
+              name: node.name,
+              text: node.text || "",
+              visible: node.visible !== false
+            });
+          }
+        }
+        return out;
       }
     };
   }
