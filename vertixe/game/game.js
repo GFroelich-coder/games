@@ -460,6 +460,11 @@
   const SPIKE_TICK_MS = 1500;
   const SPIKE_H = 22;
 
+  // A lift that pins VertiXe against the ground or a ceiling.
+  // The cooldown is only for another squash. Other hits still land.
+  const LIFT_SQUASH_DAMAGE = 15;
+  const LIFT_SQUASH_COOLDOWN_MS = 1500;
+
   // Gear Ratchet. Hold the punch key to charge, release to swing.
   // Damage and knockback scale from the minimum up to the full-charge numbers.
   const RATCHET_FULL_MS = 700;
@@ -525,6 +530,20 @@
     "Professor Cube is gonna be SO torqued off."
   ];
 
+  // Gear-lock switches. The order is shuffled once per Floor 2 run.
+  const SWITCH_DEFS = [
+    { id: "red", name: "RED", color: 0xe23d3d, css: "#e23d3d" },
+    { id: "blue", name: "BLUE", color: 0x3d7fe2, css: "#3d7fe2" },
+    { id: "green", name: "GREEN", color: 0x3cba6a, css: "#3cba6a" },
+    { id: "yellow", name: "YELLOW", color: 0xf0c14a, css: "#f0c14a" }
+  ];
+
+  const SWITCH_WRONG_LINES = [
+    "Wrong gear! Professor Cube is laughing at you... in binary.",
+    "Bzzt! That switch says: nice try, square.",
+    "Reset! Even the gears are confused."
+  ];
+
   const FACTORY_CAT_LINES = [
     "This conveyor belt is my new nap spot.",
     "I knocked a gear off the shelf. On purpose.",
@@ -567,8 +586,14 @@
   const F2_PHASE2_X = 4600;
   const F2_PHASE3_X = 10320;
   const F2_BOSS_CP_X = 15880;
-  const F2_BOSS_DOOR_X = 16120;
+  // The gear-lock room sits between the checkpoint and this door.
+  const F2_BOSS_DOOR_X = 17040;
   const F2_ARENA_SPAN = 1140;
+  // Four switches, left to right: red, blue, green, yellow. The gate is past them.
+  const F2_SWITCH_X0 = 16170;
+  const F2_SWITCH_GAP = 155;
+  const F2_GATE_X = 16820;
+  const CLUE_X = [1100, 3600, 8900, 16000];
 
   // ------------------------------------------------------------
   // Level size
@@ -822,6 +847,14 @@
   let spikeTouching = false;
   let spikeTickMs = 0;
   let movers = [];
+  let squashCooldown = 0;
+  let puzzleOrder = [];
+  let crateColors = [];
+  let puzzleProgress = 0;
+  let puzzleSolved = false;
+  let gearSwitches = [];
+  let clueCrates = [];
+  let puzzleGate = null;
   let hasRatchet = false;
   let ratchetCharging = false;
   let ratchetCharge = 0;
@@ -859,6 +892,7 @@
     const arenaRight = arenaLeft + F2_ARENA_SPAN;
     const liftX = arenaRight + 90;
     const world = liftX + 150;
+    const arenaGroundX = F2_BOSS_DOOR_X - 80;
     const ammo = { kind: "ammo", ammo: AMMO_CABINET_AMOUNT };
     f2Built = {
       phase2: F2_PHASE2_X,
@@ -888,7 +922,7 @@
         shelf(8720, 760, 180),
         step(9000, 936, 200),
 
-        ground(10076, 6100),
+        ground(10076, arenaGroundX - 10076 + 16),
         step(10800, 936, 200),
         step(11600, 930, 120),
         shelf(11820, 620, 200),
@@ -897,7 +931,7 @@
         step(13600, 928, 260),
         step(15000, 936, 200),
 
-        ground(16040, world - 16040, true)
+        ground(arenaGroundX, world - arenaGroundX, true)
       ],
       // Left to right. The 3rd is the gun. The 7th is the ratchet.
       // The gun used to sit inside the step at x=1600. It is on open ground now.
@@ -956,7 +990,8 @@
       spikes: [
         { x: 1280, w: 100 },
         { x: 2050, w: 110 },
-        { x: 3800, w: 120 },
+        // 3rd row from the start. Was 120 wide at x=3800. A third shorter, still centered.
+        { x: 3820, w: 80 },
         { x: 5200, w: 100 },
         { x: 7800, w: 130 },
         { x: 9100, w: 100 },
@@ -1343,6 +1378,7 @@
       addSign(scene, PHASE2_X - 20, 790, "ASSEMBLY LINE");
       addSign(scene, PHASE3_X - 20, 790, "SHIPPING");
       addSign(scene, BOSS_CP_X - 180, 790, "GEAR BAY");
+      addSign(scene, CLUE_X[3] - 20, 820, "GEAR LOCK");
       addSign(scene, 6760, 860, "GEAR RATCHET");
     } else {
       addSign(scene, 48, 790, "LOBBY LABORATORY");
@@ -2666,6 +2702,9 @@
 
   function tryStartBoss(scene) {
     if (!boss || boss.started || boss.beaten) {
+      return;
+    }
+    if (activeFloor === 2 && !puzzleSolved) {
       return;
     }
     if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
@@ -4116,6 +4155,15 @@
     } else if (name === "slam") {
       tone({ type: "square", from: 90, to: 40, dur: 0.14, vol: v * 0.7 });
       tone({ type: "sawtooth", from: 140, to: 50, dur: 0.1, vol: v * 0.35, delay: 0.02 });
+    } else if (name === "switch") {
+      tone({ type: "square", from: 520, to: 780, dur: 0.09, vol: v * 0.5 });
+    } else if (name === "buzz") {
+      tone({ type: "sawtooth", from: 150, to: 70, dur: 0.14, vol: v * 0.4 });
+    } else if (name === "solved") {
+      tone({ type: "square", from: 523, to: 523, dur: 0.09, vol: v * 0.45 });
+      tone({ type: "square", from: 659, to: 659, dur: 0.09, vol: v * 0.45, delay: 0.08 });
+      tone({ type: "square", from: 784, to: 784, dur: 0.1, vol: v * 0.5, delay: 0.16 });
+      tone({ type: "square", from: 1046, to: 1046, dur: 0.16, vol: v * 0.45, delay: 0.26 });
     }
   }
 
@@ -4246,6 +4294,14 @@
     spikeTouching = false;
     spikeTickMs = 0;
     movers = [];
+    squashCooldown = 0;
+    puzzleOrder = [];
+    crateColors = [];
+    puzzleProgress = 0;
+    puzzleSolved = false;
+    gearSwitches = [];
+    clueCrates = [];
+    puzzleGate = null;
     hasGun = false;
     hasRatchet = false;
     ratchetCharging = false;
@@ -4365,6 +4421,9 @@
     const scene = this;
     applyFloor(activeFloor);
     resetPlayState();
+    if (activeFloor === 2) {
+      beginGearPuzzle();
+    }
     syncSettingsFromStorage();
     checkLevelSpots();
     if (activeFloor === 2) {
@@ -4440,6 +4499,7 @@
     if (activeFloor === 2) {
       addSpikes(scene);
       addGearLifts(scene);
+      addGearPuzzle(scene);
     }
     scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
@@ -5176,6 +5236,9 @@
         openCabinet(cab);
       }
     }
+    if (punchSwitches()) {
+      punched = true;
+    }
     if (!punched) {
       playSound("punch");
     }
@@ -5214,6 +5277,9 @@
       if (punchOverlapsBox(cab.x, cab.y - CABINET_H / 2, CABINET_W / 2, CABINET_H / 2)) {
         openCabinet(cab);
       }
+    }
+    if (punchSwitches()) {
+      punched = true;
     }
     if (!punched) {
       playSound("punch");
@@ -5528,6 +5594,9 @@
         if (hit && damageBoss("shot")) {
           remove = true;
         }
+      }
+      if (!remove && shotHitsSwitch(x, y)) {
+        remove = true;
       }
       if (remove) {
         shot.sprite.destroy();
@@ -6081,6 +6150,7 @@
     health = MAX_HEALTH;
     spikeTouching = false;
     spikeTickMs = 0;
+    squashCooldown = 0;
     regenBank = 0;
     regenDelay = 0;
     if (hasGun && ammo <= 0) {
@@ -6655,7 +6725,13 @@
       const h = 18;
       const mid = (spec.low + spec.high) / 2;
       const amp = (spec.low - spec.high) / 2;
-      const startTop = spec.low;
+      const preview = {
+        mid: mid,
+        amp: amp,
+        period: spec.period,
+        phase: spec.phase || 0
+      };
+      const startTop = gearTopAt(preview, 0).top;
       // A rectangle's body matches its width and height. A scaled image
       // multiplied the deck into a slab thousands of pixels wide.
       // Origin on the top edge, so the sprite y is the surface he stands on
@@ -6666,12 +6742,18 @@
       block.body.setSize(spec.w, h, true);
       block.body.setAllowGravity(false);
       block.body.setImmovable(true);
+      block.body.pushable = false;
+      // Kinematic: physics must not integrate or write the sprite back.
+      // A moving body that overlaps the floor was dragged off its path.
+      block.body.moves = false;
       block.body.setVelocity(0, 0);
       block.body.checkCollision.down = false;
       block.body.checkCollision.left = false;
       block.body.checkCollision.right = false;
+      block.body.updateFromGameObject();
       block.setDepth(2);
       block.setName("gear-lift");
+      block.setData("lift", i);
       scene.physics.add.collider(player, block);
       const lip = scene.add.rectangle(spec.x, startTop + 3, spec.w, 5, 0xf0c14a);
       lip.setDepth(3);
@@ -6698,17 +6780,33 @@
   // How long a gear deck rests at the top of its travel, so a step-off is possible.
   const GEAR_DWELL_MS = 1100;
 
+  // Rise from the floor, rest at the shelf, then fall back.
+  // A full sine ends in the middle of the shaft. Parking the dwell on
+  // sin(-1) teleported the deck from that middle up to the shelf, and the
+  // shipping deck's shelf sits above the camera, so the platform vanished.
   function gearTopAt(mover, time) {
-    const travel = mover.period;
-    const cycle = travel + GEAR_DWELL_MS;
+    const rise = mover.period * 0.5;
+    const fall = mover.period * 0.5;
+    const cycle = rise + GEAR_DWELL_MS + fall;
     let t = (time + (mover.phase || 0) * cycle) % cycle;
     if (t < 0) {
       t += cycle;
     }
-    const theta = t < travel ? (t / travel) * Math.PI * 2 : Math.PI * 1.5;
+    const low = mover.mid + mover.amp;
+    const high = mover.mid - mover.amp;
+    let along;
+    if (t < rise) {
+      const u = t / rise;
+      along = (1 - Math.cos(u * Math.PI)) * 0.5;
+    } else if (t < rise + GEAR_DWELL_MS) {
+      along = 1;
+    } else {
+      const u = (t - rise - GEAR_DWELL_MS) / fall;
+      along = 1 - (1 - Math.cos(u * Math.PI)) * 0.5;
+    }
     return {
-      theta: theta,
-      top: mover.mid + Math.sin(theta) * mover.amp
+      theta: along * Math.PI,
+      top: low + (high - low) * along
     };
   }
 
@@ -6766,12 +6864,391 @@
       const mover = movers[i];
       const top = mover.nextTop;
       mover.block.setPosition(mover.x, top);
+      mover.block.setVisible(true);
+      mover.block.setActive(true);
+      if (mover.block.body) {
+        mover.block.body.enable = true;
+        mover.block.body.updateFromGameObject();
+      }
       mover.lip.setPosition(mover.x, top + 3);
+      mover.lip.setVisible(true);
       mover.gear.setPosition(mover.x - mover.w / 2 - 28, mover.mid);
+      mover.gear.setVisible(true);
       mover.gear.angle = (time / mover.period) * 360;
       mover.prevTop = mover.top;
       mover.top = top;
     }
+  }
+
+  function liftCrushes(mover) {
+    if (!player || !player.body) {
+      return null;
+    }
+    const left = mover.x - mover.w / 2 + 8;
+    const right = mover.x + mover.w / 2 - 8;
+    if (player.x < left || player.x > right) {
+      return null;
+    }
+    const feet = player.body.bottom;
+    const head = player.y - PLAYER_SIZE / 2;
+    const liftTop = mover.top;
+    const liftBottom = mover.top + mover.h;
+    const dropping = mover.top > mover.prevTop + 0.05;
+    const rising = mover.top < mover.prevTop - 0.05;
+    const standingOn = head < liftTop - 4 && feet <= liftTop + 10;
+    if (standingOn && rising) {
+      const solids = blockingSolids();
+      for (let i = 0; i < solids.length; i += 1) {
+        const solid = solids[i];
+        if (solid.oneWay || solid.gate) {
+          continue;
+        }
+        if (player.x < solid.x + 6 || player.x > solid.x + solid.w - 6) {
+          continue;
+        }
+        const underside = solid.y + solid.h;
+        const gap = underside - liftTop;
+        if (gap >= PLAYER_SIZE - 2 || gap < 8) {
+          continue;
+        }
+        if (head > underside - 8 && head < underside + 10) {
+          return "ceiling";
+        }
+      }
+    }
+    if (standingOn || !dropping) {
+      return null;
+    }
+    if (!staticSurfaceUnderFeet()) {
+      return null;
+    }
+    if (feet <= liftTop + 2 || head >= liftBottom - 1) {
+      return null;
+    }
+    if (liftBottom - head < 10) {
+      return null;
+    }
+    return "ground";
+  }
+
+  function ejectFromLift(mover) {
+    const margin = PLAYER_SIZE / 2 + 10;
+    const rightEdge = mover.x + mover.w / 2 + margin;
+    const leftEdge = mover.x - mover.w / 2 - margin;
+    const preferRight = player.x >= mover.x;
+    let dest = preferRight ? rightEdge : leftEdge;
+    const alt = preferRight ? leftEdge : rightEdge;
+    if (pointInBlocking(dest, player.y - 4)) {
+      dest = alt;
+    }
+    setPlayerX(dest);
+    const outward = dest >= mover.x ? 1 : -1;
+    player.body.allowGravity = true;
+    player.setVelocity(outward * 220, -260);
+    jumpsUsed = 1;
+    jumpIsRising = true;
+    coyoteTimer = 0;
+  }
+
+  function updateLiftCrush() {
+    if (!movers.length || !player || !player.body || ended) {
+      return;
+    }
+    if (route.active && route.god) {
+      return;
+    }
+    for (let i = 0; i < movers.length; i += 1) {
+      const mover = movers[i];
+      const pinned = liftCrushes(mover);
+      if (!pinned) {
+        continue;
+      }
+      if (squashCooldown <= 0) {
+        const before = health;
+        health = Math.max(0, health - LIFT_SQUASH_DAMAGE);
+        const dealt = before - health;
+        showDamage(player.scene, player.x, player.y - PLAYER_SIZE / 2, dealt, "player");
+        regenDelay = REGEN_DELAY_MS;
+        regenBank = 0;
+        updateHealthBar();
+        playSound("hurt");
+        squashCooldown = LIFT_SQUASH_COOLDOWN_MS;
+        flashTimer = Math.max(flashTimer, 280);
+        if (health <= 0) {
+          respawnPlayer();
+          return;
+        }
+      }
+      ejectFromLift(mover);
+      return;
+    }
+  }
+
+  function shuffleIds(list) {
+    const out = list.slice();
+    for (let i = out.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = out[i];
+      out[i] = out[j];
+      out[j] = tmp;
+    }
+    return out;
+  }
+
+  function switchDef(id) {
+    for (let i = 0; i < SWITCH_DEFS.length; i += 1) {
+      if (SWITCH_DEFS[i].id === id) {
+        return SWITCH_DEFS[i];
+      }
+    }
+    return SWITCH_DEFS[0];
+  }
+
+  function beginGearPuzzle() {
+    const ids = ["red", "blue", "green", "yellow"];
+    puzzleOrder = shuffleIds(ids);
+    crateColors = shuffleIds(ids);
+    puzzleProgress = 0;
+    puzzleSolved = false;
+  }
+
+  function addClueCrates(scene) {
+    clueCrates = [];
+    for (let i = 0; i < CLUE_X.length; i += 1) {
+      const def = switchDef(crateColors[i]);
+      const n = puzzleOrder.indexOf(def.id) + 1;
+      const x = CLUE_X[i];
+      const root = scene.add.container(x, GROUND_TOP);
+      root.setDepth(5);
+      root.setName("clue-crate");
+      const box = scene.add.rectangle(0, -24, 48, 44, 0x8a5a32);
+      box.setStrokeStyle(3, 0x4a2e18);
+      const stripe = scene.add.rectangle(0, -42, 48, 10, def.color);
+      const num = scene.add.text(0, -22, String(n), {
+        fontFamily: FONT,
+        fontSize: "22px",
+        fontStyle: "bold",
+        color: def.css,
+        stroke: "#1a120c",
+        strokeThickness: 4
+      });
+      num.setOrigin(0.5);
+      const word = scene.add.text(0, -6, def.name, {
+        fontFamily: FONT,
+        fontSize: "10px",
+        fontStyle: "bold",
+        color: "#fff8e8"
+      });
+      word.setOrigin(0.5);
+      root.add([box, stripe, num, word]);
+      root.setData("color", def.id);
+      root.setData("n", n);
+      root.setData("label", def.name + " " + n);
+      clueCrates.push(root);
+    }
+  }
+
+  function addPuzzleGate(scene) {
+    const w = 34;
+    const h = 240;
+    const x = F2_GATE_X;
+    const y = GROUND_TOP - h;
+    const visual = scene.add.rectangle(x + w / 2, y + h / 2, w, h, 0x1a120c);
+    visual.setStrokeStyle(4, 0xf0c14a, 0.95);
+    visual.setDepth(6);
+    visual.setName("puzzle-gate");
+    const bar = scene.add.rectangle(x + w / 2, y + 28, w - 8, 12, 0xe23d3d);
+    bar.setDepth(7);
+    const label = scene.add.text(x + w / 2, y + h / 2, "LOCK", {
+      fontFamily: FONT,
+      fontSize: "13px",
+      fontStyle: "bold",
+      color: "#f0c14a"
+    });
+    label.setOrigin(0.5);
+    label.setDepth(7);
+    const body = solidsGroup.create(x + w / 2, y + h / 2, textureFor(scene, 0x1a120c));
+    body.setDisplaySize(w, h);
+    body.refreshBody();
+    body.setVisible(false);
+    scene.physics.add.collider(player, body);
+    const record = { x: x, y: y, w: w, h: h, gate: true };
+    dynamicSolids.push(record);
+    puzzleGate = {
+      visual: visual,
+      bar: bar,
+      label: label,
+      body: body,
+      record: record,
+      open: false
+    };
+  }
+
+  function addGearSwitches(scene) {
+    makeGearTexture(scene);
+    gearSwitches = [];
+    for (let i = 0; i < SWITCH_DEFS.length; i += 1) {
+      const def = SWITCH_DEFS[i];
+      const x = F2_SWITCH_X0 + i * F2_SWITCH_GAP;
+      const gear = scene.add.image(x, GROUND_TOP - 28, "gear");
+      gear.setTint(def.color);
+      gear.setAlpha(0.45);
+      gear.setDepth(5);
+      gear.setName("gear-switch");
+      gear.setData("color", def.id);
+      const word = scene.add.text(x, GROUND_TOP - 58, def.name, {
+        fontFamily: FONT,
+        fontSize: "13px",
+        fontStyle: "bold",
+        color: def.css,
+        stroke: "#10141e",
+        strokeThickness: 3
+      });
+      word.setOrigin(0.5, 1);
+      word.setDepth(6);
+      const bulb = scene.add.circle(x, GROUND_TOP - 6, 6, def.color, 0.35);
+      bulb.setStrokeStyle(2, 0x1a120c);
+      bulb.setDepth(6);
+      gearSwitches.push({
+        id: def.id,
+        color: def.color,
+        css: def.css,
+        name: def.name,
+        x: x,
+        gear: gear,
+        word: word,
+        bulb: bulb,
+        lit: false
+      });
+    }
+  }
+
+  function addGearPuzzle(scene) {
+    addClueCrates(scene);
+    addGearSwitches(scene);
+    addPuzzleGate(scene);
+  }
+
+  function lightSwitch(sw) {
+    sw.lit = true;
+    sw.gear.setAlpha(1);
+    sw.gear.setScale(1.15);
+    sw.gear.setData("lit", true);
+    sw.bulb.setFillStyle(0xfff6d0, 1);
+  }
+
+  function dimSwitch(sw) {
+    sw.lit = false;
+    sw.gear.setAlpha(0.45);
+    sw.gear.setScale(1);
+    sw.gear.setData("lit", false);
+    sw.bulb.setFillStyle(sw.color, 0.35);
+  }
+
+  function openPuzzleGate(scene) {
+    if (!puzzleGate || puzzleGate.open) {
+      puzzleSolved = true;
+      return;
+    }
+    puzzleGate.open = true;
+    puzzleSolved = true;
+    if (puzzleGate.body) {
+      puzzleGate.body.destroy();
+      puzzleGate.body = null;
+    }
+    for (let i = dynamicSolids.length - 1; i >= 0; i -= 1) {
+      if (dynamicSolids[i].gate) {
+        dynamicSolids.splice(i, 1);
+      }
+    }
+    playSound("solved");
+    floatText(scene, F2_GATE_X + 16, GROUND_TOP - 180, "Lock open!", "#ffe08a", 20);
+    const bits = [puzzleGate.visual, puzzleGate.bar, puzzleGate.label];
+    scene.tweens.add({
+      targets: bits,
+      y: "-=280",
+      alpha: 0,
+      duration: 520,
+      onComplete: function () {
+        for (let i = 0; i < bits.length; i += 1) {
+          if (bits[i]) {
+            bits[i].setVisible(false);
+          }
+        }
+      }
+    });
+    for (let i = 0; i < 8; i += 1) {
+      const spark = scene.add.circle(F2_GATE_X + 16, GROUND_TOP - 48 - i * 6, 4, i % 2 ? 0xf0c14a : 0x8be9ff, 0.95);
+      spark.setDepth(12);
+      scene.tweens.add({
+        targets: spark,
+        y: spark.y - 90,
+        x: spark.x + (i - 3.5) * 14,
+        alpha: 0,
+        duration: 560,
+        onComplete: function () {
+          spark.destroy();
+        }
+      });
+    }
+  }
+
+  function resolveSwitch(sw) {
+    if (!sw || sw.lit || puzzleSolved) {
+      return;
+    }
+    const expect = puzzleOrder[puzzleProgress];
+    if (sw.id === expect) {
+      lightSwitch(sw);
+      puzzleProgress += 1;
+      playSound("switch");
+      if (puzzleProgress >= puzzleOrder.length) {
+        openPuzzleGate(sw.gear.scene);
+      }
+      return;
+    }
+    for (let i = 0; i < gearSwitches.length; i += 1) {
+      dimSwitch(gearSwitches[i]);
+    }
+    puzzleProgress = 0;
+    playSound("buzz");
+    const line = SWITCH_WRONG_LINES[Math.floor(Math.random() * SWITCH_WRONG_LINES.length)];
+    showSpeech(sw.gear.scene, sw.x, GROUND_TOP - 78, line, "above");
+  }
+
+  function punchSwitches() {
+    if (activeFloor !== 2 || puzzleSolved || !gearSwitches.length) {
+      return false;
+    }
+    for (let i = 0; i < gearSwitches.length; i += 1) {
+      const sw = gearSwitches[i];
+      if (punchOverlapsBox(sw.x, GROUND_TOP - 28, 26, 28)) {
+        resolveSwitch(sw);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function shotHitsSwitch(x, y) {
+    if (activeFloor !== 2 || puzzleSolved || !gearSwitches.length) {
+      return false;
+    }
+    for (let i = 0; i < gearSwitches.length; i += 1) {
+      const sw = gearSwitches[i];
+      if (Math.abs(x - sw.x) < 32 && Math.abs(y - (GROUND_TOP - 28)) < 32) {
+        resolveSwitch(sw);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function tickSquash(delta) {
+    if (squashCooldown > 0) {
+      squashCooldown = Math.max(0, squashCooldown - delta);
+    }
+    updateLiftCrush();
   }
 
   function layoutChargeMeter() {
@@ -6946,6 +7423,7 @@
     }
     updatePickups(time);
     updateSpikes(delta);
+    tickSquash(delta);
     updateKitten(scene, delta);
     updateCheckpoints();
     tryStartBoss(scene);
@@ -8347,6 +8825,33 @@
       return;
     }
     if (goal.kind === "boss") {
+      if (activeFloor === 2 && !puzzleSolved) {
+        const expect = puzzleOrder[puzzleProgress] || puzzleOrder[0];
+        let sw = null;
+        for (let s = 0; s < gearSwitches.length; s += 1) {
+          if (gearSwitches[s].id === expect) {
+            sw = gearSwitches[s];
+          }
+        }
+        if (!sw) {
+          failRoute("missing gear switch");
+          return;
+        }
+        steer(sw.x);
+        const close = Math.abs(player.x - sw.x) < 36 &&
+          (feetPlanted() || Math.abs(player.body.velocity.y) < 40);
+        if (close) {
+          route.holdLeft = false;
+          route.holdRight = false;
+          facing = player.x <= sw.x ? 1 : -1;
+          if (punchTimer <= 0 && punchCooldown <= 0) {
+            route.punchTap = true;
+          }
+          return;
+        }
+        considerJump(route.holdLeft ? -1 : 1);
+        return;
+      }
       if (!route.bossDown) {
         steer(ARENA_LEFT + 80);
         considerJump(route.holdLeft ? -1 : 1);
@@ -8462,7 +8967,10 @@
       vy: player && player.body ? Math.round(player.body.velocity.y) : 0,
       goal: route.goal,
       shotLift: route.shotLift,
-      trace: route.trace.slice()
+      trace: route.trace.slice(),
+      puzzleOrder: puzzleOrder.slice(),
+      puzzleProgress: puzzleProgress,
+      puzzleSolved: puzzleSolved
     };
   }
 
@@ -8804,6 +9312,151 @@
       continueFloor2: function () {
         const scene = this.game.scene.getScene("Play");
         continueToFloor2(scene);
+      },
+      puzzle: function () {
+        const crates = [];
+        for (let i = 0; i < clueCrates.length; i += 1) {
+          crates.push({
+            x: Math.round(clueCrates[i].x),
+            color: clueCrates[i].getData("color"),
+            n: clueCrates[i].getData("n"),
+            label: clueCrates[i].getData("label")
+          });
+        }
+        const switches = [];
+        for (let i = 0; i < gearSwitches.length; i += 1) {
+          switches.push({
+            id: gearSwitches[i].id,
+            x: gearSwitches[i].x,
+            lit: gearSwitches[i].lit
+          });
+        }
+        const line = speech && speech.getData ? speech.getData("line") : "";
+        return {
+          order: puzzleOrder.slice(),
+          colors: crateColors.slice(),
+          progress: puzzleProgress,
+          solved: puzzleSolved,
+          gate: !!(puzzleGate && puzzleGate.open),
+          line: line,
+          crates: crates,
+          switches: switches
+        };
+      },
+      layout: function () {
+        const spikes = spikeStrips.map(function (spike) {
+          return { x: spike.x, w: spike.w };
+        });
+        return {
+          spikes: spikes,
+          door: BOSS_DOOR_X,
+          gate: F2_GATE_X,
+          cabinets: CABINETS.length,
+          kittens: f2Built ? f2Built.kittens.length : 0
+        };
+      },
+      lifts: function () {
+        const view = player && player.scene ? player.scene.cameras.main.worldView : null;
+        return movers.map(function (mover, index) {
+          const body = mover.block.body;
+          const onScreen = !view || (
+            mover.x + mover.w / 2 > view.x &&
+            mover.x - mover.w / 2 < view.right &&
+            mover.top + mover.h > view.y &&
+            mover.top < view.bottom
+          );
+          return {
+            index: index,
+            x: Math.round(mover.x * 10) / 10,
+            top: Math.round(mover.top * 10) / 10,
+            prevTop: Math.round(mover.prevTop * 10) / 10,
+            sprite: Math.round(mover.block.y * 10) / 10,
+            bodyTop: body ? Math.round(body.top * 10) / 10 : null,
+            visible: mover.block.visible && mover.lip.visible && mover.gear.visible,
+            active: mover.block.active,
+            enabled: body ? body.enable : false,
+            onScreen: onScreen
+          };
+        });
+      },
+      strikeSwitch: function (id) {
+        let sw = null;
+        for (let i = 0; i < gearSwitches.length; i += 1) {
+          if (gearSwitches[i].id === id) {
+            sw = gearSwitches[i];
+          }
+        }
+        if (sw) {
+          resolveSwitch(sw);
+        }
+        return this.puzzle();
+      },
+      lookAt: function (x) {
+        const scene = player && player.scene;
+        if (!scene) {
+          return false;
+        }
+        const cam = scene.cameras.main;
+        cam.stopFollow();
+        cam.scrollX = Math.max(0, x - VIEW_WIDTH / 2);
+        const maxY = Math.max(0, WORLD_HEIGHT - VIEW_HEIGHT);
+        cam.scrollY = maxY;
+        return { scrollX: cam.scrollX, scrollY: cam.scrollY };
+      },
+      tick: function (frames) {
+        const dt = 1000 / 60;
+        const n = Math.max(1, frames || 1);
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          route._time += dt;
+          this.game.step(route._time, dt);
+        }
+        return route._time;
+      },
+      respawnNow: function () {
+        respawnPlayer();
+        return { x: player.x, health: health, order: puzzleOrder.slice(), progress: puzzleProgress, solved: puzzleSolved };
+      },
+      forceCrush: function () {
+        const mover = movers[0];
+        if (!mover) {
+          return null;
+        }
+        mover.prevTop = 988;
+        mover.top = 996;
+        mover.block.setPosition(mover.x, mover.top);
+        if (mover.block.body) {
+          mover.block.body.updateFromGameObject();
+        }
+        const x = mover.x;
+        const y = GROUND_TOP - PLAYER_SIZE / 2 - 1;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+          player.body.velocity.set(0, 0);
+        }
+        health = F2_MAX_HEALTH;
+        squashCooldown = 0;
+        invincibleTimer = 0;
+        updateHealthBar();
+        updateLiftCrush();
+        const first = { health: health, x: Math.round(player.x), cooldown: squashCooldown };
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+          player.body.velocity.set(0, 0);
+        }
+        updateLiftCrush();
+        return {
+          first: first,
+          second: { health: health, x: Math.round(player.x), cooldown: squashCooldown },
+          liftX: mover.x,
+          half: mover.w / 2
+        };
       },
       textNamed: function (name) {
         const scene = this.game.scene.getScene("Play") || this.game.scene.getScene("Title");
