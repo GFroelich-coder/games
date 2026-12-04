@@ -307,7 +307,7 @@
   const VERTIXE_TOP3_LINES = [
     "Top 3! Professor Cube just rage-quit his own lab.",
     "Podium square! My corners have never been sharper.",
-    "Even Hen-Fish is impressed... and she's never impressed.",
+    "Even Hen-Fish is impressed... and he's never impressed.",
     "Leaderboard? More like LEADER-SQUARED.",
     "Somebody call my brothers. Actually, I'll just rescue them myself."
   ];
