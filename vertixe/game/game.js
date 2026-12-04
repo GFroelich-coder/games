@@ -1,10 +1,10 @@
-// VertiXe, floor 1 of the lobby laboratory.
-// He can run, jump, punch, and — once he finds it — fire the Black Cube Gun.
+// VertiXe. Floor 1 is the lobby laboratory. Floor 2 is the factory.
+// He can run, jump, and punch. A file cabinet can hand him the Black Cube Gun.
+// On Floor 2, another cabinet hands him the Gear Ratchet, which replaces the fist.
 // Gray Rookie Squares patrol and chase on their own platform.
-// ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level.
-// File cabinets open when he punches them.
-// A kitten is hiding somewhere. The Rookie Captain waits in a room at the end.
-// Open index.html to play. A title screen comes up before Floor 1.
+// ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level. It stays off.
+// A kitten is hiding somewhere. A mini-boss waits in a room at the end of each floor.
+// Open index.html to play. A title screen comes up first.
 // Change one number at a time, then reload.
 
 (function () {
@@ -106,8 +106,9 @@
   // The timer can finish first. The Rookie then waits until he walks away.
   const ROOKIE_RESPAWN_CLEARANCE = 150;
 
-  // Hit points. The bar at the top of the screen shows this.
-  const MAX_HEALTH = 100;
+  // Hit points on Floor 1. The bar at the top of the screen shows this.
+  // Floor 2 starts higher. applyFloor sets MAX_HEALTH before the level builds.
+  let MAX_HEALTH = 100;
 
   // Lost when a Rookie Square touches VertiXe.
   const ROOKIE_DAMAGE = 20;
@@ -440,6 +441,135 @@
   const CHECKPOINT_HALF_H = 160;
 
   // ------------------------------------------------------------
+  // Floor 2, the factory
+  //
+  // A little longer than the lobby. Spikes, gear lifts, two new enemies,
+  // the Gear Ratchet, and the Gear Boss. Weapons reset at the door.
+  // ------------------------------------------------------------
+
+  // Hit points at the start of Floor 2. Blockster's rescue raised the bar.
+  const F2_MAX_HEALTH = 150;
+
+  // Highest floor this device has reached. Floor 1 is always open.
+  const UNLOCK_KEY = "vertixe-unlocked-floor";
+
+  // Ground spikes. The first overlap hurts immediately. While he stays on
+  // them, another tick lands each SPIKE_TICK_MS.
+  const SPIKE_DAMAGE = 30;
+  const SPIKE_TICK_MS = 1500;
+  const SPIKE_H = 22;
+
+  // Gear Ratchet. Hold the punch key to charge, release to swing.
+  // Damage and knockback scale from the minimum up to the full-charge numbers.
+  const RATCHET_FULL_MS = 700;
+  const RATCHET_MIN_DAMAGE = 8;
+  const RATCHET_FULL_DAMAGE = 25;
+  const RATCHET_MIN_KNOCKBACK = 220;
+  const RATCHET_FULL_KNOCKBACK = 760;
+  const RATCHET_COOLDOWN_MS = 300;
+  const RATCHET_BONUS_RANGE = 24;
+  const RATCHET_BONUS_REACH = 18;
+
+  // A healing cabinet on Floor 2 restores a whole percent in this range.
+  const F2_HEAL_MIN_PCT = 25;
+  const F2_HEAL_MAX_PCT = 60;
+
+  // Gear Rookie. Same walk as a Rookie. The hit scales with its charge.
+  const GEAR_ROOKIE_SCORE = 35;
+  const GEAR_ROOKIE_MIN_DAMAGE = 16;
+  const GEAR_ROOKIE_MAX_DAMAGE = 36;
+  const GEAR_ROOKIE_CHARGE_MS = 1000;
+  const GEAR_ROOKIE_MIN_MS = 280;
+  const GEAR_ROOKIE_AGGRO = 130;
+  const GEAR_ROOKIE_HIT_RANGE = 56;
+  const GEAR_ROOKIE_COOL_MS = 640;
+  const GEAR_ROOKIE_SWING_MS = 200;
+
+  // Junior. A Rookie that is 10% faster, and a touch does this much damage.
+  const JUNIOR_SCORE = 40;
+  const JUNIOR_DAMAGE = 25;
+  const JUNIOR_SPEED_MULT = 1.1;
+
+  // Gear Boss. Part of Professor Cube's machine. Slams, then sticks every 3rd landing.
+  const GEAR_BOSS_MAX_HP = 800;
+  const GEAR_BOSS_SCORE = 1250;
+  const GEAR_BOSS_W = 136;
+  const GEAR_BOSS_H = 100;
+  const GEAR_BOSS_WINDUP_MS = 720;
+  const GEAR_BOSS_RISE_MS = 340;
+  const GEAR_BOSS_SLAM_MS = 260;
+  const GEAR_BOSS_RECOVER_MS = 420;
+  const GEAR_BOSS_STUCK_MS = 2800;
+  const GEAR_BOSS_JUMP_PX = 150;
+  const GEAR_BOSS_LAND_W = 168;
+  const GEAR_BOSS_SLAM_DAMAGE = 32;
+  const GEAR_BOSS_STUCK_PUNCH = 40;
+  const GEAR_BOSS_STUCK_SHOT = 60;
+  const GEAR_BOSS_FREE_PUNCH = 4;
+  const GEAR_BOSS_FREE_SHOT = 6;
+  const GEAR_BOSS_STUCK_HITS = 5;
+
+  // How long Edge's rescue line stays up. It is a longer joke than Blockster's.
+  const EDGE_TALK_MS = 2200;
+  const EDGE_SIZE = 40;
+
+  const EDGE_LINE = "Thanks, bro! I was going square-crazy in there... wait, I'm already square.";
+  const EDGE_RESCUED_TEXT = "Edge rescued!";
+
+  const GEAR_BOSS_LINES = [
+    "My gears... are grinding to a halt!",
+    "Looks like I've been... out-geared.",
+    "Cog-ratulations. You stripped my last nerve.",
+    "Should've oiled my knees this morning.",
+    "Professor Cube is gonna be SO torqued off."
+  ];
+
+  const FACTORY_CAT_LINES = [
+    "This conveyor belt is my new nap spot.",
+    "I knocked a gear off the shelf. On purpose.",
+    "Is that a box? I must sit in it.",
+    "Smells like oil. Needs more tuna.",
+    "Meow-chanical engineer, reporting for duty."
+  ];
+
+  // Funky robot groove. Rests on the melody, bass on the bounce.
+  const F2_LEVEL_BPM = 104;
+  const F2_LEVEL_MELODY = [
+    0, 74, 0, 77, 74, 0, 81, 77,
+    0, 79, 0, 76, 72, 0, 74, 0,
+    0, 77, 81, 0, 84, 81, 0, 77,
+    74, 0, 72, 74, 0, 77, 74, 0
+  ];
+  const F2_LEVEL_BASS = [
+    38, 0, 38, 50, 38, 0, 45, 38,
+    36, 0, 36, 48, 36, 0, 43, 36,
+    41, 0, 41, 53, 41, 0, 45, 41,
+    38, 0, 43, 38, 36, 0, 38, 43
+  ];
+
+  // Faster, heavier, still a tune. Hats stay on, same as the Floor 1 boss loop.
+  const F2_BOSS_BPM = 176;
+  const F2_BOSS_MELODY = [
+    70, 0, 74, 77, 82, 77, 74, 70,
+    68, 70, 74, 0, 77, 74, 70, 65,
+    70, 74, 77, 82, 84, 82, 77, 74,
+    70, 0, 65, 68, 70, 74, 70, 65
+  ];
+  const F2_BOSS_BASS = [
+    34, 34, 46, 34, 34, 0, 41, 34,
+    32, 32, 44, 32, 32, 0, 39, 32,
+    34, 34, 46, 34, 41, 41, 34, 0,
+    29, 29, 41, 34, 32, 0, 34, 34
+  ];
+
+  // Floor 2 is a little longer than the lobby, with the same four checkpoints.
+  const F2_PHASE2_X = 4600;
+  const F2_PHASE3_X = 10320;
+  const F2_BOSS_CP_X = 15880;
+  const F2_BOSS_DOOR_X = 16120;
+  const F2_ARENA_SPAN = 1140;
+
+  // ------------------------------------------------------------
   // Level size
   //
   // The old lobby was 4480 pixels wide. This floor is about three times that,
@@ -453,15 +583,16 @@
   const GROUND_TOP = 1020;
 
   // Where each phase's checkpoint sits, and where the boss door is.
-  const PHASE2_X = 4700;
-  const PHASE3_X = 9000;
-  const BOSS_CP_X = 13300;
-  const BOSS_DOOR_X = 13440;
+  // applyFloor writes these again so a Floor 2 visit cannot leak into Floor 1.
+  let PHASE2_X = 4700;
+  let PHASE3_X = 9000;
+  let BOSS_CP_X = 13300;
+  let BOSS_DOOR_X = 13440;
   const BOSS_DOOR_W = 26;
-  const ARENA_LEFT = BOSS_DOOR_X + BOSS_DOOR_W + 30;
-  const ARENA_RIGHT = ARENA_LEFT + 1020;
-  const LIFT_X = ARENA_RIGHT + 90;
-  const WORLD_WIDTH = LIFT_X + 150;
+  let ARENA_LEFT = BOSS_DOOR_X + BOSS_DOOR_W + 30;
+  let ARENA_RIGHT = ARENA_LEFT + 1020;
+  let LIFT_X = ARENA_RIGHT + 90;
+  let WORLD_WIDTH = LIFT_X + 150;
 
   const PLAYER_SIZE = 36;
   const FIST_RADIUS = 6;
@@ -481,6 +612,7 @@
   const HINT_BAR_HEIGHT = 58;
 
   const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Pause: P or Esc     Mute: M     Music: N     Touch controls (T)";
+  const FACTORY_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Ratchet: hold F, release to swing\nFire: hold E     Punch opens cabinets     Pause: P or Esc     Mute: M     Music: N";
   const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nPause: P or Esc     Mute: M     Music: N     Touch controls (T)     Keys work too";
 
   // Level music, eighth notes. 0 is a rest. Midi numbers, C major, upbeat.
@@ -549,7 +681,7 @@
   // x and y are the top-left corner. Full steps reach the ground.
   // Thin shelves can be jumped through from below. arena floors are for the
   // boss room only: Rookies do not patrol them, so they stay out of that room.
-  const SOLIDS = [
+  let SOLIDS = [
     // Phase 1, the lobby, through the phase-2 gate. Same steps as the old lab.
     ground(0, 5080),
     step(300, 936, 220),
@@ -605,7 +737,7 @@
 
   // Where each Rookie starts. It walks the platform under its feet.
   // Anything that starts in the boss room would not come back. None do.
-  const ROOKIE_SPOTS = [
+  let ROOKIE_SPOTS = [
     { x: 400, platformTop: 936 },
     { x: 1130, platformTop: 868 },
     { x: 1890, platformTop: 844 },
@@ -633,7 +765,7 @@
   // kind is "heal", "gun", or "ammo".
   // The gun cabinet is still early, on the second step.
   // Total ammo has no maximum. Each ammo pickup is capped by CH1_MAX_AMMO_PICKUP.
-  const CABINETS = [
+  let CABINETS = [
     { x: 180, platformTop: GROUND_TOP, kind: "heal" },
     { x: 640, platformTop: 848, kind: "gun" },
     { x: 1280, platformTop: GROUND_TOP, kind: "ammo", ammo: AMMO_CABINET_AMOUNT },
@@ -658,14 +790,222 @@
   ];
 
   // The kitten sits up and back from the phase-3 climb. Easy to walk past.
-  const KITTEN_SPOT = { x: 10300, platformTop: 576 };
+  let KITTEN_SPOT = { x: 10300, platformTop: 576 };
 
-  const CHECKPOINT_SPOTS = [
+  let CHECKPOINT_SPOTS = [
     { x: 160, platformTop: GROUND_TOP },
     { x: PHASE2_X, platformTop: GROUND_TOP },
     { x: PHASE3_X, platformTop: GROUND_TOP },
     { x: BOSS_CP_X, platformTop: GROUND_TOP }
   ];
+
+  // Captured once, while the lets still hold the lobby. applyFloor(1) puts them back.
+  const F1_SOLIDS = SOLIDS;
+  const F1_ROOKIES = ROOKIE_SPOTS;
+  const F1_CABINETS = CABINETS;
+  const F1_CHECKPOINTS = CHECKPOINT_SPOTS;
+  const F1_KITTEN = KITTEN_SPOT;
+  const F1_LAYOUT = {
+    phase2: PHASE2_X,
+    phase3: PHASE3_X,
+    bossCp: BOSS_CP_X,
+    door: BOSS_DOOR_X,
+    arenaSpan: ARENA_RIGHT - ARENA_LEFT,
+    world: WORLD_WIDTH,
+    maxHealth: MAX_HEALTH
+  };
+
+  let activeFloor = 1;
+  let f2Built = null;
+  let spikeStrips = [];
+  let spikeTouching = false;
+  let spikeTickMs = 0;
+  let movers = [];
+  let hasRatchet = false;
+  let ratchetCharging = false;
+  let ratchetCharge = 0;
+  let swingRatio = 0;
+  let heldRatchet = null;
+  let chargeMeter = null;
+  let activePunchRange = PUNCH_RANGE;
+
+  function readUnlocked() {
+    try {
+      const n = parseInt(window.localStorage.getItem(UNLOCK_KEY), 10);
+      if (n >= 2) {
+        return 2;
+      }
+    } catch (err) {
+      return 1;
+    }
+    return 1;
+  }
+
+  function writeUnlocked(n) {
+    try {
+      const next = Math.max(readUnlocked(), n);
+      window.localStorage.setItem(UNLOCK_KEY, String(next));
+    } catch (err) {
+      // A private window can refuse storage. This visit still remembers the unlock.
+    }
+  }
+
+  function buildFloor2() {
+    if (f2Built) {
+      return f2Built;
+    }
+    const arenaLeft = F2_BOSS_DOOR_X + BOSS_DOOR_W + 30;
+    const arenaRight = arenaLeft + F2_ARENA_SPAN;
+    const liftX = arenaRight + 90;
+    const world = liftX + 150;
+    const ammo = { kind: "ammo", ammo: AMMO_CABINET_AMOUNT };
+    f2Built = {
+      phase2: F2_PHASE2_X,
+      phase3: F2_PHASE3_X,
+      bossCp: F2_BOSS_CP_X,
+      door: F2_BOSS_DOOR_X,
+      arenaLeft: arenaLeft,
+      arenaRight: arenaRight,
+      liftX: liftX,
+      world: world,
+      solids: [
+        ground(0, 4900),
+        step(480, 936, 220),
+        step(660, 852, 240),
+        step(1600, 940, 180),
+        step(2500, 936, 200),
+        shelf(3000, 760, 200),
+        shelf(4240, 780, 170),
+
+        ground(4988, 5000),
+        step(5400, 936, 200),
+        step(6200, 930, 180),
+        shelf(6360, 640, 280),
+        step(7600, 936, 220),
+        step(8200, 852, 240),
+        shelf(8720, 760, 180),
+        step(9000, 936, 200),
+
+        ground(10076, 6100),
+        step(10800, 936, 200),
+        step(11600, 930, 180),
+        shelf(11820, 620, 180),
+        step(12800, 936, 220),
+        step(13600, 852, 260),
+        step(15000, 936, 200),
+
+        ground(16040, world - 16040, true)
+      ],
+      // Left to right. The 3rd is the gun. The 7th is the ratchet.
+      // The other twelve split evenly: heal, ammo, heal, ammo...
+      cabinets: [
+        { x: 360, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 980, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 1700, platformTop: GROUND_TOP, kind: "gun" },
+        { x: 2400, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 3120, platformTop: 760, kind: "ammo", ammo: ammo.ammo },
+        { x: 5600, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 7000, platformTop: GROUND_TOP, kind: "ratchet" },
+        { x: 8600, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 9400, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 11000, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 11900, platformTop: 620, kind: "heal" },
+        { x: 13000, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 14200, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 15200, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo }
+      ],
+      rookies: [
+        { x: 800, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 760, platformTop: 852, kind: "junior" },
+        { x: 1500, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 2300, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 2800, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 3300, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 4200, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 6100, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 6800, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 7500, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 8320, platformTop: 852, kind: "gear" },
+        { x: 9700, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 10720, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 11400, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 12640, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 13500, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 14000, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 14920, platformTop: GROUND_TOP, kind: "junior" }
+      ],
+      checkpoints: [
+        { x: 200, platformTop: GROUND_TOP },
+        { x: F2_PHASE2_X, platformTop: GROUND_TOP },
+        { x: F2_PHASE3_X, platformTop: GROUND_TOP },
+        { x: F2_BOSS_CP_X, platformTop: GROUND_TOP }
+      ],
+      // Five shelves a running path can miss. One is chosen each run.
+      kittens: [
+        { x: 3060, platformTop: 760 },
+        { x: 4380, platformTop: 780 },
+        { x: 6440, platformTop: 640 },
+        { x: 6580, platformTop: 640 },
+        { x: 11850, platformTop: 620 }
+      ],
+      spikes: [
+        { x: 1280, w: 100 },
+        { x: 2050, w: 110 },
+        { x: 3800, w: 120 },
+        { x: 5200, w: 100 },
+        { x: 7800, w: 130 },
+        { x: 9100, w: 100 },
+        { x: 10520, w: 110 },
+        { x: 12360, w: 120 },
+        { x: 14640, w: 100 }
+      ],
+      // Each gear turns with the platform it drives. High tops meet a shelf.
+      lifts: [
+        { x: 2960, w: 160, low: 1000, high: 760, period: 3200, phase: 0 },
+        { x: 4260, w: 160, low: 1000, high: 780, period: 3000, phase: 0.7 },
+        { x: 6320, w: 170, low: 1000, high: 640, period: 3600, phase: 1.4 },
+        { x: 11780, w: 160, low: 1000, high: 620, period: 3400, phase: 2.1 }
+      ]
+    };
+    return f2Built;
+  }
+
+  function applyFloor(id) {
+    activeFloor = id === 2 ? 2 : 1;
+    if (activeFloor === 2) {
+      const built = buildFloor2();
+      PHASE2_X = built.phase2;
+      PHASE3_X = built.phase3;
+      BOSS_CP_X = built.bossCp;
+      BOSS_DOOR_X = built.door;
+      ARENA_LEFT = built.arenaLeft;
+      ARENA_RIGHT = built.arenaRight;
+      LIFT_X = built.liftX;
+      WORLD_WIDTH = built.world;
+      SOLIDS = built.solids;
+      ROOKIE_SPOTS = built.rookies;
+      CABINETS = built.cabinets;
+      CHECKPOINT_SPOTS = built.checkpoints;
+      const pick = Math.floor(Math.random() * built.kittens.length);
+      KITTEN_SPOT = built.kittens[pick];
+      MAX_HEALTH = F2_MAX_HEALTH;
+      return;
+    }
+    PHASE2_X = F1_LAYOUT.phase2;
+    PHASE3_X = F1_LAYOUT.phase3;
+    BOSS_CP_X = F1_LAYOUT.bossCp;
+    BOSS_DOOR_X = F1_LAYOUT.door;
+    ARENA_LEFT = F1_LAYOUT.door + BOSS_DOOR_W + 30;
+    ARENA_RIGHT = ARENA_LEFT + F1_LAYOUT.arenaSpan;
+    LIFT_X = ARENA_RIGHT + 90;
+    WORLD_WIDTH = F1_LAYOUT.world;
+    SOLIDS = F1_SOLIDS;
+    ROOKIE_SPOTS = F1_ROOKIES;
+    CABINETS = F1_CABINETS;
+    CHECKPOINT_SPOTS = F1_CHECKPOINTS;
+    KITTEN_SPOT = F1_KITTEN;
+    MAX_HEALTH = F1_LAYOUT.maxHealth;
+  }
 
   let player;
   let leftFist;
@@ -843,6 +1183,36 @@
     wall.fillRect(WORLD_WIDTH - 8, 0, 8, WORLD_HEIGHT);
   }
 
+  function drawFactory(scene) {
+    const wall = scene.add.graphics();
+    wall.setDepth(0);
+    wall.fillStyle(0x16191c, 1);
+    wall.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    wall.fillStyle(0x23282e, 1);
+    for (let x = 0; x < WORLD_WIDTH; x += 180) {
+      wall.fillRect(x, 80, 28, GROUND_TOP - 80);
+      wall.fillStyle(0xc47a2a, 0.85);
+      wall.fillRect(x + 8, 80, 8, GROUND_TOP - 80);
+      wall.fillStyle(0x23282e, 1);
+    }
+    wall.fillStyle(0xf0c14a, 0.9);
+    wall.fillRect(0, GROUND_TOP - 36, WORLD_WIDTH, 10);
+    wall.fillStyle(0x1a1e22, 1);
+    for (let x = 0; x < WORLD_WIDTH; x += 28) {
+      wall.fillRect(x, GROUND_TOP - 34, 14, 6);
+    }
+    for (let x = 120; x < WORLD_WIDTH; x += 420) {
+      wall.fillStyle(0x3a4148, 0.55);
+      wall.fillCircle(x, 280, 54);
+      wall.fillStyle(0xf0c14a, 0.35);
+      wall.fillCircle(x, 280, 18);
+      wall.fillRect(x - 6, 210, 12, 140);
+    }
+    wall.fillStyle(0x101418, 1);
+    wall.fillRect(0, 0, 8, WORLD_HEIGHT);
+    wall.fillRect(WORLD_WIDTH - 8, 0, 8, WORLD_HEIGHT);
+  }
+
   function addSolid(scene, group, solid) {
     const block = group.create(
       solid.x + solid.w / 2,
@@ -890,6 +1260,11 @@
     for (let i = 0; i < CHECKPOINT_SPOTS.length; i += 1) {
       spots.push(["checkpoint", CHECKPOINT_SPOTS[i].x, CHECKPOINT_SPOTS[i].platformTop]);
     }
+    if (activeFloor === 2 && f2Built) {
+      for (let i = 0; i < f2Built.kittens.length; i += 1) {
+        spots.push(["kitten-spot", f2Built.kittens[i].x, f2Built.kittens[i].platformTop]);
+      }
+    }
     for (let i = 0; i < spots.length; i += 1) {
       if (!platformUnder(spots[i][1], spots[i][2])) {
         console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
@@ -908,21 +1283,36 @@
   }
 
   function addSigns(scene) {
-    addSign(scene, 48, 790, "LOBBY LABORATORY");
-    const note = scene.add.text(48, 822, "Punch a file cabinet", {
-      fontFamily: FONT,
-      fontSize: "16px",
-      color: "#c9cfdb"
-    });
-    note.setDepth(4);
-    addSign(scene, PHASE2_X - 20, 790, "GLASS ATRIUM");
-    addSign(scene, PHASE3_X - 20, 790, "UPPER STACKS");
-    addSign(scene, BOSS_CP_X - 160, 790, "TESTING BAY");
+    if (activeFloor === 2) {
+      addSign(scene, 48, 790, "FACTORY FLOOR");
+      const note = scene.add.text(48, 822, "Punch a cabinet. Hold F to charge the ratchet.", {
+        fontFamily: FONT,
+        fontSize: "16px",
+        color: "#c9cfdb"
+      });
+      note.setDepth(4);
+      addSign(scene, PHASE2_X - 20, 790, "ASSEMBLY LINE");
+      addSign(scene, PHASE3_X - 20, 790, "SHIPPING");
+      addSign(scene, BOSS_CP_X - 180, 790, "GEAR BAY");
+      addSign(scene, 6760, 860, "GEAR RATCHET");
+    } else {
+      addSign(scene, 48, 790, "LOBBY LABORATORY");
+      const note = scene.add.text(48, 822, "Punch a file cabinet", {
+        fontFamily: FONT,
+        fontSize: "16px",
+        color: "#c9cfdb"
+      });
+      note.setDepth(4);
+      addSign(scene, PHASE2_X - 20, 790, "GLASS ATRIUM");
+      addSign(scene, PHASE3_X - 20, 790, "UPPER STACKS");
+      addSign(scene, BOSS_CP_X - 160, 790, "TESTING BAY");
+    }
 
     const bar = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT - HINT_BAR_HEIGHT / 2, VIEW_WIDTH, HINT_BAR_HEIGHT, 0x090b10, 0.78);
     bar.setScrollFactor(0);
     bar.setDepth(20);
-    hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, KEYBOARD_HINT, {
+    const hintCopy = activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
+    hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, hintCopy, {
       fontFamily: FONT,
       fontSize: "15px",
       color: "#f4f6fb",
@@ -1159,6 +1549,79 @@
     g.destroy();
   }
 
+  function makeGearRookieTexture(scene) {
+    if (scene.textures.exists("gear-rookie")) {
+      return;
+    }
+    const s = ROOKIE_SIZE;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x6a7380, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0x3e4650, 1);
+    g.fillRect(3, 3, s - 6, s - 6);
+    g.fillStyle(0xf0c14a, 1);
+    g.fillCircle(s / 2, s / 2 + 2, 8);
+    g.fillStyle(0x2a2418, 1);
+    g.fillCircle(s / 2, s / 2 + 2, 3);
+    g.fillStyle(0xf0c14a, 1);
+    g.fillRect(s / 2 - 2, 6, 4, 6);
+    g.fillRect(s / 2 - 2, s - 12, 4, 6);
+    g.generateTexture("gear-rookie", s, s);
+    g.destroy();
+  }
+
+  function makeJuniorTexture(scene) {
+    if (scene.textures.exists("junior")) {
+      return;
+    }
+    const s = ROOKIE_SIZE;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x3d7ea3, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0x16384a, 1);
+    g.fillRect(3, 3, s - 6, s - 6);
+    g.fillStyle(0xb7ecff, 1);
+    g.fillRect(6, 8, s - 12, 4);
+    g.fillTriangle(8, s - 8, s / 2, s - 16, s - 8, s - 8);
+    g.generateTexture("junior", s, s);
+    g.destroy();
+  }
+
+  function makeRatchetTexture(scene) {
+    if (scene.textures.exists("ratchet")) {
+      return;
+    }
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0xd7dde6, 1);
+    g.fillRoundedRect(2, 10, 28, 8, 2);
+    g.fillStyle(0xf0c14a, 1);
+    g.fillCircle(8, 14, 7);
+    g.fillStyle(0x1c2230, 1);
+    g.fillCircle(8, 14, 3);
+    g.fillStyle(0xf0c14a, 1);
+    g.fillRect(24, 8, 8, 12);
+    g.generateTexture("ratchet", 34, 28);
+    g.destroy();
+  }
+
+  function makeEdgeTexture(scene) {
+    if (scene.textures.exists("edge")) {
+      return;
+    }
+    const s = EDGE_SIZE;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x8a6a12, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0xf5d90a, 1);
+    g.fillRect(4, 4, s - 8, s - 8);
+    g.fillStyle(0xfff3a0, 1);
+    g.fillRect(4, 4, s - 8, 6);
+    g.fillStyle(0x6a5010, 1);
+    g.fillRect(6, s - 12, s - 12, 4);
+    g.generateTexture("edge", s, s);
+    g.destroy();
+  }
+
   function makeBlocksterTexture(scene) {
     if (scene.textures.exists("blockster")) {
       return;
@@ -1312,15 +1775,35 @@
     };
   }
 
+  function enemyPointsFor(kind) {
+    if (kind === "gear") {
+      return GEAR_ROOKIE_SCORE;
+    }
+    if (kind === "junior") {
+      return JUNIOR_SCORE;
+    }
+    return ROOKIE_SCORE;
+  }
+
+  function rookieMoveSpeed(rookie) {
+    const scale = rookie.kind === "junior" ? JUNIOR_SPEED_MULT : 1;
+    const mode = rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED;
+    return BASE_RUN_SPEED * mode * scale;
+  }
+
   function spawnRookie(scene, solids, spot) {
+    const kind = spot.kind || "rookie";
+    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : "rookie";
     const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
-    const sprite = scene.physics.add.sprite(spot.x, spawnY, "rookie");
+    const sprite = scene.physics.add.sprite(spot.x, spawnY, texture);
     sprite.setCollideWorldBounds(true);
     sprite.setBounce(0);
     sprite.setDrag(0, 0);
     sprite.setMaxVelocity(4000, MAX_FALL_SPEED);
     sprite.setDepth(6);
     sprite.setName("rookie");
+    sprite.setData("kind", kind);
+    sprite.setData("points", enemyPointsFor(kind));
     scene.physics.add.collider(sprite, solids);
     const shadowEllipse = scene.add.ellipse(spot.x, spot.platformTop, 24, 8, 0x000000, 0.35);
     shadowEllipse.setDepth(4);
@@ -1360,11 +1843,86 @@
       wait: 0,
       spawnX: spot.x,
       spawnY: spawnY,
-      canRespawn: canRespawn
+      canRespawn: canRespawn,
+      kind: kind,
+      points: enemyPointsFor(kind),
+      attack: "",
+      chargeMs: 0,
+      chargeRatio: 0,
+      swingMs: 0,
+      coolMs: 0,
+      didHit: false,
+      lastSwingDamage: 0,
+      knockSpeed: ROOKIE_HIT_KNOCKBACK,
+      meterBack: null,
+      meterFill: null
     });
+    const made = rookies[rookies.length - 1];
+    if (kind === "gear") {
+      const back = scene.add.rectangle(spot.x, spawnY, 28, 6, 0x1c2230);
+      const fill = scene.add.rectangle(spot.x - 12, spawnY, 24, 4, 0xff6a3d);
+      fill.setOrigin(0, 0.5);
+      back.setDepth(12);
+      fill.setDepth(13);
+      back.setVisible(false);
+      fill.setVisible(false);
+      made.meterBack = back;
+      made.meterFill = fill;
+    }
+  }
+
+  function addEdgeCage(scene) {
+    makeEdgeTexture(scene);
+    const x = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    const feet = CAGE_FEET_Y;
+    const ledge = scene.add.rectangle(x, feet - 8, 168, 16, 0x46526c);
+    ledge.setDepth(2);
+    const lip = scene.add.rectangle(x, feet - 16, 168, 6, 0xf5d90a);
+    lip.setDepth(2);
+    const back = scene.add.rectangle(x, feet - 46, 78, 70, 0x10141c, 0.92);
+    back.setDepth(3);
+    const sprite = scene.add.image(x, feet, "edge");
+    sprite.setOrigin(0.5, 1);
+    sprite.setDepth(4);
+    sprite.setName("edge");
+    const left = scene.add.circle(x - 24, feet - 20, 7, 0xfff3a0);
+    const right = scene.add.circle(x + 24, feet - 20, 7, 0xfff3a0);
+    left.setStrokeStyle(2, 0x6a5010);
+    right.setStrokeStyle(2, 0x6a5010);
+    left.setDepth(4);
+    right.setDepth(4);
+    const bars = [];
+    const topBar = scene.add.rectangle(x, feet - 78, 84, 8, 0xf5d90a);
+    topBar.setDepth(5);
+    bars.push(topBar);
+    for (let i = 0; i < 4; i += 1) {
+      const bx = x - 30 + i * 20;
+      const bar = scene.add.rectangle(bx, feet - 44, 6, 64, 0xf5d90a);
+      bar.setDepth(5);
+      bars.push(bar);
+    }
+    blockster = {
+      x: x,
+      baseY: feet,
+      freeX: x + 46,
+      sprite: sprite,
+      left: left,
+      right: right,
+      bars: bars,
+      ledge: ledge,
+      state: "caged",
+      cheerMs: 0,
+      timer: 0,
+      talked: false,
+      who: "edge"
+    };
   }
 
   function addBlocksterCage(scene) {
+    if (activeFloor === 2) {
+      addEdgeCage(scene);
+      return;
+    }
     makeBlocksterTexture(scene);
     const x = (ARENA_LEFT + ARENA_RIGHT) / 2;
     const feet = CAGE_FEET_Y;
@@ -1453,7 +2011,7 @@
 
   function finishCageBreak(scene) {
     blockster.state = "talk";
-    blockster.timer = BLOCKSTER_TALK_MS;
+    blockster.timer = blockster.who === "edge" ? EDGE_TALK_MS : BLOCKSTER_TALK_MS;
     blockster.talked = true;
     blockster.sprite.setDepth(8);
     blockster.left.setDepth(9);
@@ -1463,7 +2021,8 @@
       x: blockster.freeX,
       duration: 260
     });
-    showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, BLOCKSTER_LINE, "mid");
+    const line = blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
+    showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, line, "mid");
     playSound("rescue");
   }
 
@@ -1490,7 +2049,9 @@
       blockster.timer -= delta;
       if (blockster.timer <= 0) {
         clearSpeech();
-        floatText(scene, x, blockster.baseY - 70, BLOCKSTER_RESCUED_TEXT, "#ffd0c9", 18);
+        const banner = blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
+        const bannerColor = blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
+        floatText(scene, x, blockster.baseY - 70, banner, bannerColor, 18);
         blockster.state = "banner";
         blockster.timer = LIFT_AFTER_RESCUE_MS;
       }
@@ -1567,7 +2128,95 @@
       player.body.bottom < GROUND_TOP + 12;
   }
 
+  function addGearBoss(scene) {
+    makeProfessorTexture(scene);
+    const homeX = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    const baseY = GROUND_TOP - GEAR_BOSS_H / 2;
+    const root = scene.add.container(homeX, baseY);
+    root.setDepth(10);
+    root.setName("boss");
+    const tread = scene.add.rectangle(0, GEAR_BOSS_H / 2 - 10, GEAR_BOSS_W + 16, 18, 0x1c2230);
+    const body = scene.add.rectangle(0, 0, GEAR_BOSS_W, GEAR_BOSS_H - 20, 0x5c656f);
+    body.setStrokeStyle(4, 0x2c3340);
+    const stripe = scene.add.rectangle(0, 8, GEAR_BOSS_W - 24, 8, 0xf0c14a);
+    const gearL = scene.add.image(-GEAR_BOSS_W / 2 + 8, -6, "gear");
+    const gearR = scene.add.image(GEAR_BOSS_W / 2 - 8, -6, "gear");
+    gearL.setScale(0.7);
+    gearR.setScale(0.7);
+    const dome = scene.add.circle(0, -GEAR_BOSS_H / 2 + 10, 26, 0x102028, 0.95);
+    dome.setStrokeStyle(3, 0xf0c14a, 0.95);
+    const professor = scene.add.image(0, -GEAR_BOSS_H / 2 + 6, "professor");
+    root.add([tread, body, stripe, gearL, gearR, dome, professor]);
+    stuckLabel = scene.add.text(homeX, baseY - GEAR_BOSS_H, "STUCK!", {
+      fontFamily: FONT,
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#ffe08a",
+      stroke: "#10141e",
+      strokeThickness: 4
+    });
+    stuckLabel.setOrigin(0.5, 1);
+    stuckLabel.setDepth(12);
+    stuckLabel.setVisible(false);
+    const shadowEllipse = scene.add.ellipse(homeX, GROUND_TOP, 100, 16, 0x000000, 0.35);
+    shadowEllipse.setDepth(4);
+    const marker = scene.add.rectangle(homeX, GROUND_TOP - 8, GEAR_BOSS_LAND_W, 18, 0xd64545, 0.85);
+    marker.setStrokeStyle(3, 0xffe08a, 0.95);
+    marker.setDepth(5);
+    marker.setVisible(false);
+    marker.setName("landing-indicator");
+    marker.setData("active", false);
+    boss = {
+      kind: "gear",
+      root: root,
+      body: body,
+      professor: professor,
+      gearL: gearL,
+      gearR: gearR,
+      sparks: [],
+      shadow: shadowEllipse,
+      marker: marker,
+      x: homeX,
+      y: baseY,
+      homeX: homeX,
+      baseY: baseY,
+      riseY: baseY - GEAR_BOSS_JUMP_PX,
+      targetX: homeX,
+      w: GEAR_BOSS_W,
+      h: GEAR_BOSS_H,
+      dir: -1,
+      state: "asleep",
+      hp: GEAR_BOSS_MAX_HP,
+      maxHp: GEAR_BOSS_MAX_HP,
+      stuckMs: GEAR_BOSS_STUCK_MS,
+      timer: 0,
+      started: false,
+      beaten: false,
+      shakeX: 0,
+      wobble: 0,
+      flash: 0,
+      stuckHits: 0,
+      hitPlayer: false,
+      cheered: false,
+      professorFree: false,
+      ammoTimer: 0,
+      landings: 0
+    };
+    const plateL = scene.add.rectangle(ARENA_LEFT - 8, GROUND_TOP - 70, 18, 150, 0x2c3548);
+    const plateR = scene.add.rectangle(ARENA_RIGHT + 8, GROUND_TOP - 70, 18, 150, 0x3a2a2a);
+    plateL.setDepth(2);
+    plateR.setDepth(2);
+    plateL.setStrokeStyle(2, 0xf0c14a, 0.45);
+    plateR.setStrokeStyle(2, 0xffb086, 0.45);
+    addArenaWall(scene);
+  }
+
   function addBoss(scene) {
+    if (activeFloor === 2) {
+      makeGearTexture(scene);
+      addGearBoss(scene);
+      return;
+    }
     makeProfessorTexture(scene);
     const homeX = (ARENA_LEFT + ARENA_RIGHT) / 2;
     const y = GROUND_TOP - BOSS_H / 2;
@@ -1617,6 +2266,9 @@
       x: homeX,
       y: y,
       homeX: homeX,
+      w: BOSS_W,
+      h: BOSS_H,
+      maxHp: BOSS_MAX_HP,
       dir: -1,
       state: "asleep",
       hp: BOSS_MAX_HP,
@@ -1727,7 +2379,7 @@
   }
 
   function addBossBar(scene) {
-    const label = scene.add.text(BOSS_BAR_X, 14, "ROOKIE CAPTAIN", {
+    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
       fontFamily: FONT,
       fontSize: "13px",
       fontStyle: "bold",
@@ -1743,7 +2395,7 @@
     fill.setOrigin(0, 0.5);
     fill.setScrollFactor(0);
     fill.setDepth(27);
-    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(BOSS_MAX_HP), {
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -1770,7 +2422,7 @@
     if (!bossBar || !boss) {
       return;
     }
-    const ratio = Phaser.Math.Clamp(boss.hp / BOSS_MAX_HP, 0, 1);
+    const ratio = Phaser.Math.Clamp(boss.hp / (boss.maxHp || BOSS_MAX_HP), 0, 1);
     bossBar.fill.setScale(Math.max(ratio, 0.001), 1);
     bossBar.text.setText(shown(Math.max(0, boss.hp)));
   }
@@ -1830,6 +2482,9 @@
   }
 
   function damageBoss(kind) {
+    if (boss && boss.kind === "gear") {
+      return damageGearBoss(kind);
+    }
     if (!bossVulnerable()) {
       return false;
     }
@@ -1869,13 +2524,16 @@
     }
     hideBossBar();
     setMusicTrack("level");
-    bossPoints += BOSS_SCORE;
+    const award = boss.kind === "gear" ? GEAR_BOSS_SCORE : BOSS_SCORE;
+    const lines = boss.kind === "gear" ? GEAR_BOSS_LINES : BOSS_DEFEAT_LINES;
+    bossPoints += award;
     bossDefeated = true;
     updateScoreHud();
-    floatText(scene, boss.x, boss.y - BOSS_H, "+" + shown(BOSS_SCORE), ENEMY_DAMAGE_COLOR, 20);
+    floatText(scene, boss.x, boss.y - (boss.h || BOSS_H), "+" + shown(award), ENEMY_DAMAGE_COLOR, 20);
     playSound("bossDown");
-    const line = BOSS_DEFEAT_LINES[Math.floor(Math.random() * BOSS_DEFEAT_LINES.length)];
-    showSpeech(scene, boss.x, boss.y - BOSS_H / 2 - 16, line, "above");
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    boss.lastLine = line;
+    showSpeech(scene, boss.x, boss.y - (boss.h || BOSS_H) / 2 - 16, line, "above");
   }
 
   function popProfessor(scene) {
@@ -1951,7 +2609,7 @@
 
   function enterBossStuck() {
     boss.state = "stuck";
-    boss.timer = BOSS_STUCK_MS;
+    boss.timer = boss.stuckMs || BOSS_STUCK_MS;
     boss.stuckHits = 0;
     boss.shakeX = 0;
     playSound("stuck");
@@ -1968,7 +2626,7 @@
         activateCheckpoint(checkpoints[3], false);
       }
       setMusicTrack("boss");
-      boss.hp = BOSS_MAX_HP;
+      boss.hp = boss.maxHp || BOSS_MAX_HP;
       showBossBar();
       boss.state = "intro";
       boss.timer = BOSS_INTRO_MS;
@@ -1984,7 +2642,12 @@
     boss.started = false;
     boss.beaten = false;
     boss.state = "asleep";
-    boss.hp = BOSS_MAX_HP;
+    boss.hp = boss.maxHp || BOSS_MAX_HP;
+    boss.landings = 0;
+    if (boss.marker) {
+      boss.marker.setVisible(false);
+      boss.marker.setData("active", false);
+    }
     boss.x = boss.homeX;
     boss.dir = -1;
     boss.shakeX = 0;
@@ -2004,8 +2667,221 @@
     setMusicTrack("level");
   }
 
+  function damageGearBoss(kind) {
+    if (!boss || !boss.started || boss.beaten) {
+      return false;
+    }
+    const open = boss.state === "windup" || boss.state === "rise" || boss.state === "slam" ||
+      boss.state === "stuck" || boss.state === "recover" || boss.state === "intro";
+    if (!open) {
+      return false;
+    }
+    let amount;
+    if (boss.state === "stuck" && boss.stuckHits < GEAR_BOSS_STUCK_HITS) {
+      boss.stuckHits += 1;
+      amount = kind === "shot" ? GEAR_BOSS_STUCK_SHOT : GEAR_BOSS_STUCK_PUNCH;
+    } else if (kind === "shot") {
+      amount = GEAR_BOSS_FREE_SHOT;
+    } else {
+      amount = GEAR_BOSS_FREE_PUNCH;
+    }
+    const before = boss.hp;
+    const dealt = Math.min(before, amount);
+    boss.hp = Math.max(0, before - dealt);
+    showDamage(boss.root.scene, boss.x, boss.y - GEAR_BOSS_H / 2 - 8, dealt, "enemy");
+    boss.flash = BOSS_FLASH_MS;
+    updateBossBar();
+    if (boss.hp <= 0) {
+      beginBossDefeat(boss.root.scene);
+    }
+    return true;
+  }
+
+  function showGearMarker(on) {
+    if (!boss || !boss.marker) {
+      return;
+    }
+    boss.marker.setVisible(on);
+    boss.marker.setData("active", !!on);
+    if (on) {
+      boss.marker.setPosition(boss.targetX, GROUND_TOP - 8);
+    }
+  }
+
+  function pickGearLanding() {
+    const half = GEAR_BOSS_LAND_W / 2 + 8;
+    const minX = ARENA_LEFT + half;
+    const maxX = ARENA_RIGHT - half;
+    let x = player && player.x ? player.x : boss.homeX;
+    if (x < minX) {
+      x = minX;
+    }
+    if (x > maxX) {
+      x = maxX;
+    }
+    boss.targetX = x;
+  }
+
+  function beginGearWindup() {
+    pickGearLanding();
+    boss.state = "windup";
+    boss.timer = GEAR_BOSS_WINDUP_MS;
+    boss.hitPlayer = false;
+    boss.y = boss.baseY;
+    showGearMarker(true);
+    playSound("telegraph");
+  }
+
+  function landGearBoss() {
+    boss.x = boss.targetX;
+    boss.y = boss.baseY;
+    showGearMarker(false);
+    boss.landings += 1;
+    playSound("slam");
+    const half = GEAR_BOSS_LAND_W / 2;
+    const inZone = player && player.body &&
+      Math.abs(player.x - boss.targetX) < half + PLAYER_SIZE / 2 - 8 &&
+      player.body.bottom > GROUND_TOP - 36;
+    if (inZone) {
+      if (hurt(boss.x, GEAR_BOSS_SLAM_DAMAGE)) {
+        return;
+      }
+    }
+    if (boss.landings % 3 === 0) {
+      enterBossStuck();
+      return;
+    }
+    boss.state = "recover";
+    boss.timer = GEAR_BOSS_RECOVER_MS;
+  }
+
+  function layoutGearBoss(time) {
+    boss.root.x = boss.x + boss.shakeX;
+    boss.root.y = boss.y;
+    boss.root.angle = boss.wobble;
+    if (boss.gearL) {
+      boss.gearL.angle = (time / 8) % 360;
+      boss.gearR.angle = -boss.gearL.angle;
+    }
+    boss.shadow.setPosition(boss.x, GROUND_TOP);
+    boss.shadow.setAlpha(boss.state === "rise" || boss.state === "slam" ? 0.2 : 0.35);
+    if (stuckLabel) {
+      stuckLabel.setPosition(boss.x, boss.y - GEAR_BOSS_H / 2 - 18);
+      stuckLabel.setVisible(boss.state === "stuck");
+    }
+    if (boss.marker && boss.marker.visible) {
+      const pulse = 0.55 + Math.abs(Math.sin(time / 90)) * 0.4;
+      boss.marker.setAlpha(pulse);
+      boss.marker.setPosition(boss.targetX, GROUND_TOP - 8);
+    }
+    if (boss.flash > 0) {
+      boss.body.setFillStyle(0xf4f6fb);
+    } else if (boss.state === "stuck") {
+      boss.body.setFillStyle(0xffb086);
+    } else {
+      boss.body.setFillStyle(0x5c656f);
+    }
+    boss.root.setData("state", boss.state);
+    boss.root.setData("hp", Math.max(0, Math.round(boss.hp)));
+    boss.root.setData("landings", boss.landings);
+  }
+
+  function updateGearBoss(scene, delta, time) {
+    if (boss.flash > 0) {
+      boss.flash = Math.max(0, boss.flash - delta);
+    }
+    if (boss.state === "asleep" || boss.state === "wait") {
+      boss.shakeX = 0;
+      boss.wobble = 0;
+      showGearMarker(false);
+      layoutGearBoss(time);
+      return;
+    }
+    if (boss.state === "intro") {
+      boss.timer -= delta;
+      if (boss.timer <= 0) {
+        beginGearWindup();
+      }
+    } else if (boss.state === "windup") {
+      boss.timer -= delta;
+      boss.shakeX = Math.sin(time / 20) * 6;
+      boss.y = boss.baseY;
+      if (boss.timer <= 0) {
+        boss.state = "rise";
+        boss.timer = GEAR_BOSS_RISE_MS;
+        boss.shakeX = 0;
+      }
+    } else if (boss.state === "rise") {
+      boss.timer -= delta;
+      const t = 1 - Math.max(0, boss.timer) / GEAR_BOSS_RISE_MS;
+      boss.y = boss.baseY + (boss.riseY - boss.baseY) * Math.min(1, t);
+      boss.x += (boss.targetX - boss.x) * Math.min(1, delta / 140);
+      if (boss.timer <= 0) {
+        boss.state = "slam";
+        boss.timer = GEAR_BOSS_SLAM_MS;
+      }
+    } else if (boss.state === "slam") {
+      boss.timer -= delta;
+      const t = 1 - Math.max(0, boss.timer) / GEAR_BOSS_SLAM_MS;
+      boss.y = boss.riseY + (boss.baseY - boss.riseY) * Math.min(1, t);
+      boss.x += (boss.targetX - boss.x) * Math.min(1, delta / 70);
+      if (boss.timer <= 0) {
+        landGearBoss();
+      }
+    } else if (boss.state === "stuck") {
+      boss.timer -= delta;
+      boss.wobble = Math.sin(time / 28) * 5;
+      boss.y = boss.baseY;
+      if (boss.timer <= 0) {
+        boss.state = "recover";
+        boss.timer = GEAR_BOSS_RECOVER_MS;
+        boss.wobble = 0;
+      }
+    } else if (boss.state === "recover") {
+      boss.timer -= delta;
+      boss.y = boss.baseY;
+      if (boss.timer <= 0) {
+        beginGearWindup();
+      }
+    } else if (boss.state === "down") {
+      boss.timer -= delta;
+      boss.wobble = Math.sin(time / 80) * 1.5;
+      if (boss.timer <= 0) {
+        beginCubeTaunt(scene);
+      }
+    } else if (boss.state === "taunt") {
+      boss.timer -= delta;
+      if (speech && boss.professorFree) {
+        speech.x = boss.professor.x;
+        speech.y = boss.professor.y - 8;
+      }
+      if (boss.timer <= 0) {
+        beginCubeEscape();
+      }
+    } else if (boss.state === "escape") {
+      boss.timer += delta;
+      if (boss.professorFree) {
+        boss.professor.y -= CUBE_ESCAPE_SPEED * delta / 1000;
+      }
+      if (boss.timer >= CUBE_ESCAPE_MS) {
+        boss.state = "rescue";
+        breakCage(scene);
+      }
+    } else if (boss.state === "rescue" || boss.state === "banner") {
+      updateRescue(scene, delta);
+    }
+    if (boss.started && !boss.beaten) {
+      updateBossAmmo(scene, delta);
+    }
+    layoutGearBoss(time);
+  }
+
   function updateBoss(scene, delta, time) {
     if (!boss) {
+      return;
+    }
+    if (boss.kind === "gear") {
+      updateGearBoss(scene, delta, time);
       return;
     }
     if (boss.flash > 0) {
@@ -2319,11 +3195,13 @@
         if (!validBoardRow(row)) {
           continue;
         }
+        const floor = row.floor === 2 ? 2 : 1;
         clean.push({
           name: row.name,
           score: Math.round(row.score),
           timeMs: Math.max(0, Math.round(row.timeMs)),
-          at: typeof row.at === "number" ? row.at : 0
+          at: typeof row.at === "number" ? row.at : 0,
+          floor: floor
         });
       }
       return sortBoard(clean).slice(0, LEADERBOARD_LIMIT);
@@ -2358,7 +3236,8 @@
       name: clean,
       score: Math.round(score),
       timeMs: Math.max(0, Math.round(timeMs)),
-      at: Date.now()
+      at: Date.now(),
+      floor: activeFloor === 2 ? 2 : 1
     });
     const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
     writeLeaderboard(next);
@@ -2996,9 +3875,12 @@
       guard += 1;
       const i = cursor.step % pattern.melody.length;
       const when = cursor.time;
-      playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", 0.2);
+      playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", pattern.melodyPeak || 0.2);
       if (pattern.bass[i]) {
-        playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, "triangle", 0.24);
+        playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, pattern.bassType || "triangle", pattern.bassPeak || 0.24);
+        if (pattern.bounce) {
+          playMusicNote(pattern.bass[i] + 12, when, eighth * 0.42, dest, "square", 0.07);
+        }
       }
       if (hats && i % 2 === 1) {
         playHat(when, dest);
@@ -3012,8 +3894,14 @@
     if (!audioCtx || !musicGraph || gamePaused) {
       return;
     }
-    schedulePattern({ bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS }, levelCursor, levelGain, false);
-    schedulePattern({ bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS }, bossCursor, bossGain, true);
+    const levelPat = activeFloor === 2
+      ? { bpm: F2_LEVEL_BPM, melody: F2_LEVEL_MELODY, bass: F2_LEVEL_BASS, bassPeak: 0.34, bounce: true, hats: true }
+      : { bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS };
+    const bossPat = activeFloor === 2
+      ? { bpm: F2_BOSS_BPM, melody: F2_BOSS_MELODY, bass: F2_BOSS_BASS, bassPeak: 0.38, hats: true }
+      : { bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS, hats: true };
+    schedulePattern(levelPat, levelCursor, levelGain, !!levelPat.hats);
+    schedulePattern(bossPat, bossCursor, bossGain, bossPat.hats !== false);
   }
 
   function stopMusicLoop() {
@@ -3173,6 +4061,9 @@
       tone({ type: "sine", from: 784, to: 784, dur: 0.14, vol: v * 0.4, delay: 0.16 });
     } else if (name === "lift") {
       tone({ type: "sine", from: 392, to: 523, dur: 0.16, vol: v * 0.45 });
+    } else if (name === "slam") {
+      tone({ type: "square", from: 90, to: 40, dur: 0.14, vol: v * 0.7 });
+      tone({ type: "sawtooth", from: 140, to: 50, dur: 0.1, vol: v * 0.35, delay: 0.02 });
     }
   }
 
@@ -3242,6 +4133,7 @@
     root.add(g);
     root.add(label);
     root.setDepth(32);
+    root.setData("line", text);
     speech = root;
   }
 
@@ -3251,6 +4143,8 @@
     rightFist = null;
     shadow = null;
     heldGun = null;
+    heldRatchet = null;
+    chargeMeter = null;
     cursors = null;
     keyA = null;
     keyD = null;
@@ -3294,7 +4188,16 @@
     pickups = [];
     checkpoints = [];
     dynamicSolids = [];
+    spikeStrips = [];
+    spikeTouching = false;
+    spikeTickMs = 0;
+    movers = [];
     hasGun = false;
+    hasRatchet = false;
+    ratchetCharging = false;
+    ratchetCharge = 0;
+    swingRatio = 0;
+    activePunchRange = PUNCH_RANGE;
     ammo = 0;
     fireCooldown = 0;
     gunIcon = null;
@@ -3406,10 +4309,15 @@
 
   function create() {
     const scene = this;
+    applyFloor(activeFloor);
     resetPlayState();
     syncSettingsFromStorage();
     checkLevelSpots();
-    drawLab(scene);
+    if (activeFloor === 2) {
+      drawFactory(scene);
+    } else {
+      drawLab(scene);
+    }
     scene.physics.world.setBounds(0, -400, WORLD_WIDTH, WORLD_HEIGHT + 900);
     scene.cameras.main.setBounds(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
     const solids = scene.physics.add.staticGroup();
@@ -3453,12 +4361,32 @@
     heldGun.setScale(GUN_HELD_SCALE);
     heldGun.setDepth(9);
     heldGun.setVisible(false);
+    makeRatchetTexture(scene);
+    heldRatchet = scene.add.image(0, 0, "ratchet");
+    heldRatchet.setDepth(10);
+    heldRatchet.setVisible(false);
+    const meterBack = scene.add.rectangle(0, 0, 48, 8, 0x141820, 0.94);
+    meterBack.setStrokeStyle(2, 0xf0c14a, 0.9);
+    meterBack.setDepth(14);
+    meterBack.setVisible(false);
+    meterBack.setName("charge-meter");
+    const meterFill = scene.add.rectangle(0, 0, 44, 4, 0xf0c14a, 1);
+    meterFill.setOrigin(0, 0.5);
+    meterFill.setDepth(15);
+    meterFill.setVisible(false);
+    chargeMeter = { back: meterBack, fill: meterFill };
 
     makeRookieTexture(scene);
+    makeGearRookieTexture(scene);
+    makeJuniorTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
     }
     addKitten(scene);
+    if (activeFloor === 2) {
+      addSpikes(scene);
+      addGearLifts(scene);
+    }
     addBlocksterCage(scene);
     addBoss(scene);
     addLift(scene);
@@ -4054,12 +4982,41 @@
     const nearEdge = dx - halfW;
     const farEdge = dx + halfW;
     const near = PLAYER_SIZE / 2 - 6;
-    const overlapsX = farEdge > near && nearEdge < PUNCH_RANGE;
+    const overlapsX = farEdge > near && nearEdge < activePunchRange;
     const overlapsY = Math.abs(cy - player.y) < PUNCH_HIT_HALF_HEIGHT + halfH;
     return overlapsX && overlapsY;
   }
 
+  function rollFactoryHeal() {
+    const pct = Phaser.Math.Between(F2_HEAL_MIN_PCT, F2_HEAL_MAX_PCT);
+    return Math.max(1, Math.round(MAX_HEALTH * pct / 100));
+  }
+
+  function ratchetDamageFor(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    if (t >= 1) {
+      return RATCHET_FULL_DAMAGE;
+    }
+    return Math.round(RATCHET_MIN_DAMAGE + (RATCHET_FULL_DAMAGE - RATCHET_MIN_DAMAGE) * t);
+  }
+
+  function ratchetKnockFor(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    return RATCHET_MIN_KNOCKBACK + (RATCHET_FULL_KNOCKBACK - RATCHET_MIN_KNOCKBACK) * t;
+  }
+
+  function grantRatchet() {
+    hasRatchet = true;
+    if (chargeMeter) {
+      chargeMeter.back.setVisible(true);
+      chargeMeter.fill.setVisible(true);
+    }
+    playSound("pickup");
+  }
+
   function startPunch() {
+    activePunchRange = PUNCH_RANGE;
+    swingRatio = 0;
     punchTimer = PUNCH_MS;
     punchCooldown = PUNCH_COOLDOWN_MS;
     punchFacing = facing;
@@ -4074,7 +5031,7 @@
         punched = true;
       }
     }
-    if (boss && punchOverlapsBox(boss.x, boss.y, BOSS_W / 2, BOSS_H / 2)) {
+    if (boss && punchOverlapsBox(boss.x, boss.y, (boss.w || BOSS_W) / 2, (boss.h || BOSS_H) / 2)) {
       if (damageBoss("punch")) {
         punched = true;
       }
@@ -4090,6 +5047,65 @@
     }
     if (!punched) {
       playSound("punch");
+    }
+  }
+
+  function startRatchetSwing(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    swingRatio = t;
+    activePunchRange = PUNCH_RANGE + RATCHET_BONUS_RANGE * t;
+    punchTimer = PUNCH_MS + 40;
+    punchCooldown = RATCHET_COOLDOWN_MS;
+    punchFacing = facing;
+    const damage = ratchetDamageFor(t);
+    const knock = ratchetKnockFor(t);
+    let punched = false;
+    for (let i = 0; i < rookies.length; i += 1) {
+      const rookie = rookies[i];
+      if (rookie.state !== "live") {
+        continue;
+      }
+      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, ROOKIE_SIZE / 2, ROOKIE_SIZE / 2)) {
+        hitRookie(rookie, "punch", damage, knock);
+        punched = true;
+      }
+    }
+    if (boss && punchOverlapsBox(boss.x, boss.y, (boss.w || BOSS_W) / 2, (boss.h || BOSS_H) / 2)) {
+      if (damageBoss("punch")) {
+        punched = true;
+      }
+    }
+    for (let c = 0; c < cabinets.length; c += 1) {
+      const cab = cabinets[c];
+      if (cab.getData("opened")) {
+        continue;
+      }
+      if (punchOverlapsBox(cab.x, cab.y - CABINET_H / 2, CABINET_W / 2, CABINET_H / 2)) {
+        openCabinet(cab);
+      }
+    }
+    if (!punched) {
+      playSound("punch");
+    }
+  }
+
+  function updateRatchet(punchDown, delta) {
+    if (punchTimer > 0) {
+      return;
+    }
+    if (punchDown && punchCooldown <= 0) {
+      if (!ratchetCharging) {
+        ratchetCharging = true;
+        ratchetCharge = 0;
+      }
+      ratchetCharge = Math.min(RATCHET_FULL_MS, ratchetCharge + delta);
+      return;
+    }
+    if (ratchetCharging) {
+      const ratio = RATCHET_FULL_MS <= 0 ? 1 : ratchetCharge / RATCHET_FULL_MS;
+      ratchetCharging = false;
+      ratchetCharge = 0;
+      startRatchetSwing(ratio);
     }
   }
 
@@ -4120,7 +5136,7 @@
     const x = cab.x;
     const y = cab.y - CABINET_H - 10;
     if (kind === "heal") {
-      const roll = Phaser.Math.Between(HEAL_CABINET_MIN, HEAL_CABINET_MAX);
+      const roll = activeFloor === 2 ? rollFactoryHeal() : Phaser.Math.Between(HEAL_CABINET_MIN, HEAL_CABINET_MAX);
       const gained = heal(roll);
       floatText(scene, x, y, gained > 0 ? "+" + shown(gained) + " HP" : "HP full", "#b6f3c8");
     } else if (kind === "gun") {
@@ -4130,6 +5146,9 @@
       if (gained > 0) {
         floatText(scene, x, y - 22, "+" + shown(gained) + " ammo", "#f4f6fb");
       }
+    } else if (kind === "ratchet") {
+      grantRatchet();
+      floatText(scene, x, y, "Gear Ratchet", "#f0c14a");
     } else {
       const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
@@ -4138,8 +5157,8 @@
     }
   }
 
-  function hitRookie(rookie, kind) {
-    const amount = kind === "shot" ? SHOT_DAMAGE : PUNCH_DAMAGE;
+  function hitRookie(rookie, kind, amountOverride, knockOverride) {
+    const amount = amountOverride == null ? (kind === "shot" ? SHOT_DAMAGE : PUNCH_DAMAGE) : amountOverride;
     const before = rookie.hp;
     const dealt = Math.min(before, amount);
     rookie.hp = Math.max(0, before - dealt);
@@ -4154,9 +5173,13 @@
       playSound("punch");
     }
     const away = rookie.sprite.x >= player.x ? 1 : -1;
+    const kb = knockOverride == null ? ROOKIE_HIT_KNOCKBACK : knockOverride;
+    rookie.knockSpeed = kb;
     rookie.hitPush = ROOKIE_HIT_PUSH_MS;
     rookie.pushDir = away;
-    rookie.sprite.setVelocityX(away * ROOKIE_HIT_KNOCKBACK);
+    rookie.attack = "";
+    rookie.chargeMs = 0;
+    rookie.sprite.setVelocityX(away * kb);
   }
 
   function beginDefeat(rookie) {
@@ -4166,14 +5189,15 @@
     rookie.defeated = true;
     rookie.state = "down";
     rookie.defeatTime = 0;
-    rookiePoints += ROOKIE_SCORE;
+    const gained = rookie.points || ROOKIE_SCORE;
+    rookiePoints += gained;
     rookiesDefeated += 1;
     updateScoreHud();
     floatText(
       rookie.sprite.scene,
       rookie.sprite.x,
       rookie.sprite.y - ROOKIE_SIZE,
-      "+" + shown(ROOKIE_SCORE),
+      "+" + shown(gained),
       ENEMY_DAMAGE_COLOR,
       16
     );
@@ -4204,6 +5228,10 @@
     rookie.left.setVisible(false);
     rookie.right.setVisible(false);
     rookie.shadow.setVisible(false);
+    if (rookie.meterBack) {
+      rookie.meterBack.setVisible(false);
+      rookie.meterFill.setVisible(false);
+    }
     if (rookie.sprite.body) {
       rookie.sprite.body.enable = false;
     }
@@ -4228,6 +5256,13 @@
     rookie.mode = "patrol";
     rookie.dir = 1;
     rookie.defeatTime = 0;
+    rookie.attack = "";
+    rookie.chargeMs = 0;
+    rookie.chargeRatio = 0;
+    rookie.swingMs = 0;
+    rookie.coolMs = 0;
+    rookie.didHit = false;
+    rookie.knockSpeed = ROOKIE_HIT_KNOCKBACK;
     const sprite = rookie.sprite;
     sprite.setPosition(rookie.spawnX, rookie.spawnY);
     sprite.setVisible(true);
@@ -4357,8 +5392,8 @@
       }
       if (!remove && boss) {
         const half = CUBE_SIZE / 2;
-        const hit = Math.abs(x - boss.x) < BOSS_W / 2 + half &&
-          Math.abs(y - boss.y) < BOSS_H / 2 + half;
+        const hit = Math.abs(x - boss.x) < (boss.w || BOSS_W) / 2 + half &&
+          Math.abs(y - boss.y) < (boss.h || BOSS_H) / 2 + half;
         if (hit && damageBoss("shot")) {
           remove = true;
         }
@@ -4418,7 +5453,9 @@
     kitten.state = "talk";
     kitten.timer = KITTEN_TALK_MS;
     kitten.sprite.y = kitten.baseY;
-    const line = KITTEN_LINES[Math.floor(Math.random() * KITTEN_LINES.length)];
+    const lines = activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    kitten.line = line;
     showKittenBubble(scene, line);
     secretScore += KITTEN_BONUS;
     updateScoreHud();
@@ -4541,6 +5578,12 @@
     rookie.left.destroy();
     rookie.right.destroy();
     rookie.shadow.destroy();
+    if (rookie.meterBack) {
+      rookie.meterBack.destroy();
+      rookie.meterFill.destroy();
+      rookie.meterBack = null;
+      rookie.meterFill = null;
+    }
   }
 
   function paintRookieFlash(rookie) {
@@ -4585,20 +5628,24 @@
     if (rookie.hopLock > 0) {
       rookie.hopLock = Math.max(0, rookie.hopLock - delta);
     }
-    const speed = BASE_RUN_SPEED * (rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED);
+    const speed = rookieMoveSpeed(rookie);
     if (rookie.mode === "chase" && rookie.hitPush <= 0 && rookie.stun <= 0 && rookie.air !== "jump") {
       const dx = player.x - sprite.x;
       if (Math.abs(dx) > 4) {
         rookie.dir = dx > 0 ? 1 : -1;
       }
     }
-    if (rookie.hitPush > 0) {
+    if (rookie.kind === "gear" && holdGearAttack(rookie, delta, grounded)) {
+      sprite.setVelocityX(0);
+      rookie.stuckMs = 0;
+    } else if (rookie.hitPush > 0) {
       rookie.hitPush -= delta;
       rookie.air = null;
       rookie.leftGround = false;
       const dir = rookie.pushDir;
       const dt = Math.max(delta, 16) / 1000;
-      const move = ROOKIE_HIT_KNOCKBACK * dt;
+      const shove = rookie.knockSpeed || ROOKIE_HIT_KNOCKBACK;
+      const move = shove * dt;
       const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + Math.max(LEDGE_LOOK, move));
       const worldX = sprite.x + dir * move;
       const offWorld = worldX < ROOKIE_SIZE || worldX > WORLD_WIDTH - ROOKIE_SIZE;
@@ -4610,7 +5657,7 @@
         rookie.hitPush = 0;
         rookie.stun = ROOKIE_HIT_STUN_MS;
       } else {
-        sprite.setVelocityX(dir * ROOKIE_HIT_KNOCKBACK);
+        sprite.setVelocityX(dir * shove);
       }
       rookie.stuckMs = 0;
     } else if (rookie.stun > 0) {
@@ -4687,13 +5734,135 @@
       rookie.runTime = 0;
     }
     const lean = rookie.dir * 2;
+    rookie.left.setScale(1);
+    rookie.right.setScale(1);
     rookie.left.setPosition(sprite.x - ROOKIE_FIST_OFFSET + lean, sprite.y + bob);
     rookie.right.setPosition(sprite.x + ROOKIE_FIST_OFFSET + lean, sprite.y - bob);
     rookie.shadow.setPosition(sprite.x, sprite.y + ROOKIE_SIZE / 2 + 3);
     rookie.shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
     rookie.shadow.setAlpha(grounded ? 0.4 : 0.16);
     paintRookieFlash(rookie);
+    paintGearTelegraph(rookie);
     syncRookieData(rookie);
+  }
+
+  function gearSwingDamage(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    return Math.round(GEAR_ROOKIE_MIN_DAMAGE + (GEAR_ROOKIE_MAX_DAMAGE - GEAR_ROOKIE_MIN_DAMAGE) * t);
+  }
+
+  function gearHitsPlayer(rookie) {
+    if (!player) {
+      return false;
+    }
+    const dx = (player.x - rookie.sprite.x) * rookie.dir;
+    const dy = Math.abs(player.y - rookie.sprite.y);
+    return dx > -12 && dx < GEAR_ROOKIE_HIT_RANGE && dy < (PLAYER_SIZE + ROOKIE_SIZE) / 2;
+  }
+
+  function beginGearSwing(rookie) {
+    rookie.attack = "swing";
+    rookie.swingMs = GEAR_ROOKIE_SWING_MS;
+    rookie.didHit = true;
+    const dmg = gearSwingDamage(rookie.chargeRatio);
+    rookie.lastSwingDamage = dmg;
+    if (gearHitsPlayer(rookie)) {
+      hurt(rookie.sprite.x, dmg);
+    }
+    playSound("punch");
+  }
+
+  // True while a Gear Rookie should stand still and telegraph or swing.
+  function holdGearAttack(rookie, delta, grounded) {
+    const sprite = rookie.sprite;
+    if (rookie.hitPush > 0 || rookie.stun > 0) {
+      if (rookie.attack === "charge") {
+        rookie.attack = "";
+        rookie.chargeMs = 0;
+        rookie.chargeRatio = 0;
+      }
+      return false;
+    }
+    if (rookie.attack === "swing") {
+      rookie.swingMs -= delta;
+      const lead = rookie.dir < 0 ? rookie.left : rookie.right;
+      lead.setScale(1.35);
+      if (rookie.swingMs <= 0) {
+        rookie.attack = "cool";
+        rookie.coolMs = GEAR_ROOKIE_COOL_MS;
+      }
+      return true;
+    }
+    if (rookie.attack === "cool") {
+      rookie.coolMs -= delta;
+      if (rookie.coolMs <= 0) {
+        rookie.attack = "";
+      }
+      return false;
+    }
+    if (!grounded || !player || !player.body || !sprite.body) {
+      rookie.attack = "";
+      return false;
+    }
+    const dx = player.x - sprite.x;
+    const dist = Math.abs(dx);
+    const same = Math.abs(player.body.bottom - sprite.body.bottom) < 48;
+    if (rookie.attack === "charge") {
+      rookie.dir = dx >= 0 ? 1 : -1;
+      rookie.chargeMs += delta;
+      rookie.chargeRatio = Math.min(1, rookie.chargeMs / GEAR_ROOKIE_CHARGE_MS);
+      const facingHit = dx * rookie.dir > -8;
+      const inHit = dist < GEAR_ROOKIE_HIT_RANGE && same && facingHit;
+      const full = rookie.chargeMs >= GEAR_ROOKIE_CHARGE_MS;
+      const ready = rookie.chargeMs >= GEAR_ROOKIE_MIN_MS;
+      if (!same || dist > GEAR_ROOKIE_AGGRO * 1.45) {
+        rookie.attack = "";
+        rookie.chargeMs = 0;
+        rookie.chargeRatio = 0;
+        return false;
+      }
+      if (full || (inHit && ready)) {
+        beginGearSwing(rookie);
+      }
+      return true;
+    }
+    if (same && dist < GEAR_ROOKIE_AGGRO && rookie.mode === "chase") {
+      rookie.attack = "charge";
+      rookie.chargeMs = 0;
+      rookie.chargeRatio = 0;
+      rookie.didHit = false;
+      rookie.dir = dx >= 0 ? 1 : -1;
+      return true;
+    }
+    return false;
+  }
+
+  function paintGearTelegraph(rookie) {
+    if (!rookie.meterBack || rookie.state !== "live") {
+      return;
+    }
+    const charging = rookie.attack === "charge";
+    rookie.meterBack.setVisible(charging);
+    rookie.meterFill.setVisible(charging);
+    if (!charging) {
+      return;
+    }
+    const ratio = rookie.chargeRatio || 0;
+    const y = rookie.sprite.y - ROOKIE_SIZE / 2 - 12;
+    rookie.meterBack.setPosition(rookie.sprite.x, y);
+    rookie.meterFill.setPosition(rookie.sprite.x - 12, y);
+    rookie.meterFill.setScale(Math.max(0.001, ratio), 1);
+    const warm = Phaser.Display.Color.GetColor(
+      255,
+      Math.round(210 - 160 * ratio),
+      Math.round(90 - 70 * ratio)
+    );
+    const lead = rookie.dir < 0 ? rookie.left : rookie.right;
+    lead.setFillStyle(warm, 1);
+    lead.setScale(1 + ratio * 1.15);
+    if (ratio > 0.2) {
+      rookie.sprite.setTint(warm);
+    }
   }
 
   function syncRookieData(rookie) {
@@ -4713,19 +5882,24 @@
       if (rookies[i].state !== "live") {
         continue;
       }
+      // A Gear Rookie's hit is the charged swing, not a bump.
+      if (rookies[i].kind === "gear") {
+        continue;
+      }
       if (rookies[i].hitPush > 0 || rookies[i].stun > 0) {
         continue;
       }
       const sprite = rookies[i].sprite;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        return sprite.x;
+        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : ROOKIE_DAMAGE;
+        return { x: sprite.x, damage: damage };
       }
     }
     return null;
   }
 
-  function hurt(fromX, amount) {
-    if (invincibleTimer > 0 || ended || health <= 0) {
+  function hurt(fromX, amount, force) {
+    if ((!force && invincibleTimer > 0) || ended || health <= 0) {
       return false;
     }
     const before = health;
@@ -4768,6 +5942,8 @@
 
   function respawnPlayer() {
     health = MAX_HEALTH;
+    spikeTouching = false;
+    spikeTickMs = 0;
     regenBank = 0;
     regenDelay = 0;
     if (hasGun && ammo <= 0) {
@@ -4853,6 +6029,7 @@
     text.setOrigin(0.5);
     text.setScrollFactor(0);
     text.setDepth(depth + 1);
+    text.setName(name + "-label");
     return [button, text];
   }
 
@@ -4904,14 +6081,17 @@
       return nodes;
     }
     pin(scene.add.text(left, top, "Name", header));
-    pin(scene.add.text(left + 240, top, "Score", header));
-    pin(scene.add.text(left + 380, top, "Time", header));
+    pin(scene.add.text(left + 160, top, "Floor", header));
+    pin(scene.add.text(left + 280, top, "Score", header));
+    pin(scene.add.text(left + 400, top, "Time", header));
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
       const y = top + 26 + i * 24;
+      const floorLabel = row.floor === 2 ? "Floor 2" : "Floor 1";
       pin(scene.add.text(left, y, (i + 1) + ". " + row.name, style)).setName("board-name-" + i);
-      pin(scene.add.text(left + 240, y, shown(row.score), style)).setName("board-score-" + i);
-      pin(scene.add.text(left + 380, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
+      pin(scene.add.text(left + 160, y, floorLabel, style)).setName("board-floor-" + i);
+      pin(scene.add.text(left + 280, y, shown(row.score), style)).setName("board-score-" + i);
+      pin(scene.add.text(left + 400, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
     }
     return nodes;
   }
@@ -5036,6 +6216,9 @@
       return;
     }
     ended = true;
+    if (activeFloor === 1) {
+      writeUnlocked(2);
+    }
     finalScore = pointsEarned() + timeBonusPoints();
     finalElapsedMs = runElapsedMs;
     updateScoreHud();
@@ -5057,7 +6240,7 @@
     dim.setDepth(80);
     dim.setInteractive();
     dim.setName("results-dim");
-    const title = scene.add.text(VIEW_WIDTH / 2, 32, "Floor 1 Complete!", {
+    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
       fontFamily: FONT,
       fontSize: "34px",
       fontStyle: "bold",
@@ -5069,19 +6252,26 @@
     title.setScrollFactor(0);
     title.setDepth(86);
     title.setName("results-title");
-    const rescued = scene.add.text(VIEW_WIDTH / 2, 72, BLOCKSTER_RESCUED_TEXT, {
-      fontFamily: FONT,
-      fontSize: "22px",
-      fontStyle: "bold",
-      color: "#ffd0c9"
-    });
+    const rescued = scene.add.text(
+      VIEW_WIDTH / 2,
+      72,
+      activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
+      {
+        fontFamily: FONT,
+        fontSize: "22px",
+        fontStyle: "bold",
+        color: activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
+      }
+    );
     rescued.setOrigin(0.5);
     rescued.setScrollFactor(0);
     rescued.setDepth(86);
 
     const clock = formatCountdown();
-    addResultLine(scene, 108, "Rookies", shown(rookiePoints), "results-rookies", false);
-    addResultLine(scene, 136, "Rookie Captain", shown(bossPoints), "results-boss", false);
+    const enemyLabel = activeFloor === 2 ? "Enemies" : "Rookies";
+    const bossLabel = activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
+    addResultLine(scene, 108, enemyLabel, shown(rookiePoints), "results-rookies", false);
+    addResultLine(scene, 136, bossLabel, shown(bossPoints), "results-boss", false);
     addResultLine(scene, 164, "Secret", shown(secretScore), "results-secret", false);
     addResultLine(scene, 192, "Time bonus (" + clock + ")", shown(timeBonusPoints()), "results-time", false);
     addResultLine(scene, 228, "Total", shown(finalScore), "results-total", true);
@@ -5126,15 +6316,37 @@
     }
 
     const buttonY = naming ? 508 : 400;
-    addResultsButton(scene, 250, buttonY, 180, "Play again", "play-again", 90, function () {
-      restartPlay(scene);
-    });
-    addResultsButton(scene, 480, buttonY, 200, "Leaderboard", "results-board-open", 90, function () {
-      openResultsBoard(scene);
-    });
-    addResultsButton(scene, 710, buttonY, 160, "Title", "results-title-button", 90, function () {
-      leaveToTitle(scene);
-    });
+    if (activeFloor === 1) {
+      addResultsButton(scene, 140, buttonY, 220, "Continue to Floor 2", "continue-floor-2", 90, function () {
+        continueToFloor2(scene);
+      });
+      addResultsButton(scene, 390, buttonY, 150, "Play again", "play-again", 90, function () {
+        restartPlay(scene);
+      });
+      addResultsButton(scene, 590, buttonY, 170, "Leaderboard", "results-board-open", 90, function () {
+        openResultsBoard(scene);
+      });
+      addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
+        leaveToTitle(scene);
+      });
+    } else {
+      addResultsButton(scene, 250, buttonY, 180, "Play again", "play-again", 90, function () {
+        restartPlay(scene);
+      });
+      addResultsButton(scene, 480, buttonY, 200, "Leaderboard", "results-board-open", 90, function () {
+        openResultsBoard(scene);
+      });
+      addResultsButton(scene, 710, buttonY, 160, "Title", "results-title-button", 90, function () {
+        leaveToTitle(scene);
+      });
+    }
+  }
+
+  function continueToFloor2(scene) {
+    writeUnlocked(2);
+    activeFloor = 2;
+    stopMusicLoop();
+    scene.scene.start("Play");
   }
 
   function publishState(scene) {
@@ -5144,6 +6356,9 @@
     scene.registry.set("ammo", Math.round(ammo));
     scene.registry.set("health", Math.round(health));
     scene.registry.set("hasGun", !!hasGun);
+    scene.registry.set("hasRatchet", !!hasRatchet);
+    scene.registry.set("floor", activeFloor);
+    scene.registry.set("maxHealth", MAX_HEALTH);
     scene.registry.set("cp", activeCp);
     scene.registry.set("score", Math.round(displayedScore()));
     scene.registry.set("secret", Math.round(secretScore));
@@ -5205,6 +6420,189 @@
     } else if (tap === "enter") {
       activatePauseSelection(scene);
     }
+  }
+
+  function spikeUnderPlayer() {
+    if (!player || !player.body || !spikeStrips.length) {
+      return null;
+    }
+    const feet = player.body.bottom;
+    if (feet < GROUND_TOP - SPIKE_H - 6) {
+      return null;
+    }
+    const left = player.x - PLAYER_SIZE / 2 + 4;
+    const right = player.x + PLAYER_SIZE / 2 - 4;
+    for (let i = 0; i < spikeStrips.length; i += 1) {
+      const spike = spikeStrips[i];
+      const onX = right > spike.x && left < spike.x + spike.w;
+      const onY = feet >= GROUND_TOP - SPIKE_H - 2 && feet <= GROUND_TOP + 10;
+      if (onX && onY) {
+        return spike;
+      }
+    }
+    return null;
+  }
+
+  function updateSpikes(delta) {
+    if (!player || !player.body || ended) {
+      return;
+    }
+    const spike = spikeUnderPlayer();
+    if (!spike) {
+      spikeTouching = false;
+      spikeTickMs = 0;
+      return;
+    }
+    if (!spikeTouching) {
+      spikeTouching = true;
+      spikeTickMs = SPIKE_TICK_MS;
+      hurt(player.x + (facing || 1) * 8, SPIKE_DAMAGE, true);
+      return;
+    }
+    spikeTickMs -= delta;
+    if (spikeTickMs <= 0) {
+      spikeTickMs += SPIKE_TICK_MS;
+      if (spikeTickMs <= 0) {
+        spikeTickMs = SPIKE_TICK_MS;
+      }
+      hurt(player.x + (facing || 1) * 8, SPIKE_DAMAGE, true);
+    }
+  }
+
+  function makeGearTexture(scene) {
+    if (scene.textures.exists("gear")) {
+      return;
+    }
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0xf0c14a, 1);
+    g.fillCircle(24, 24, 14);
+    for (let i = 0; i < 8; i += 1) {
+      const a = (Math.PI * 2 * i) / 8;
+      const cx = 24 + Math.cos(a) * 16;
+      const cy = 24 + Math.sin(a) * 16;
+      g.fillRect(cx - 4, cy - 4, 8, 8);
+    }
+    g.fillStyle(0x2a2418, 1);
+    g.fillCircle(24, 24, 5);
+    g.generateTexture("gear", 48, 48);
+    g.destroy();
+  }
+
+  function addSpikes(scene) {
+    if (!f2Built) {
+      return;
+    }
+    spikeStrips = [];
+    const g = scene.add.graphics();
+    g.setDepth(3);
+    g.setName("spikes");
+    for (let i = 0; i < f2Built.spikes.length; i += 1) {
+      const spike = f2Built.spikes[i];
+      spikeStrips.push({ x: spike.x, w: spike.w });
+      g.fillStyle(0xb7c0cc, 1);
+      for (let x = spike.x; x < spike.x + spike.w - 4; x += 14) {
+        g.fillTriangle(x, GROUND_TOP, x + 7, GROUND_TOP - SPIKE_H, x + 14, GROUND_TOP);
+      }
+      g.fillStyle(0xd64545, 1);
+      g.fillRect(spike.x, GROUND_TOP - 4, spike.w, 4);
+    }
+  }
+
+  function addGearLifts(scene) {
+    if (!f2Built) {
+      return;
+    }
+    makeGearTexture(scene);
+    const plateKey = textureFor(scene, 0x4e5a48);
+    for (let i = 0; i < f2Built.lifts.length; i += 1) {
+      const spec = f2Built.lifts[i];
+      const h = 18;
+      const mid = (spec.low + spec.high) / 2;
+      const amp = (spec.low - spec.high) / 2;
+      const block = scene.physics.add.image(spec.x, mid, plateKey);
+      block.setDisplaySize(spec.w, h);
+      block.body.setAllowGravity(false);
+      block.body.setImmovable(true);
+      block.body.setSize(spec.w, h, true);
+      block.setDepth(2);
+      block.setName("gear-lift");
+      scene.physics.add.collider(player, block);
+      const lip = scene.add.rectangle(spec.x, mid - h / 2 + 3, spec.w, 5, 0xf0c14a);
+      lip.setDepth(3);
+      const gear = scene.add.image(spec.x - spec.w / 2 - 28, mid, "gear");
+      gear.setDepth(3);
+      gear.setName("drive-gear");
+      movers.push({
+        block: block,
+        lip: lip,
+        gear: gear,
+        x: spec.x,
+        w: spec.w,
+        h: h,
+        mid: mid,
+        amp: amp,
+        period: spec.period,
+        phase: spec.phase || 0,
+        prevX: spec.x,
+        prevTop: mid - h / 2
+      });
+    }
+  }
+
+  function updateMovers(scene, time, delta) {
+    if (!movers.length || !player || !player.body) {
+      return;
+    }
+    for (let i = 0; i < movers.length; i += 1) {
+      const mover = movers[i];
+      const theta = ((time + mover.phase * mover.period) / mover.period) * Math.PI * 2;
+      const top = mover.mid + Math.sin(theta) * mover.amp;
+      const prevTop = mover.prevTop;
+      const prevX = mover.prevX;
+      const y = top + mover.h / 2;
+      mover.block.setPosition(mover.x, y);
+      if (mover.block.body) {
+        mover.block.body.reset(mover.x, y);
+      }
+      mover.lip.setPosition(mover.x, top + 3);
+      mover.gear.setPosition(mover.x - mover.w / 2 - 28, mover.mid);
+      mover.gear.angle = (theta * 180) / Math.PI;
+      const dx = mover.x - prevX;
+      const dy = top - prevTop;
+      const feet = player.body.bottom;
+      const left = prevX - mover.w / 2;
+      const right = prevX + mover.w / 2;
+      const onIt = (player.body.touching.down || player.body.blocked.down) &&
+        player.x > left - 6 && player.x < right + 6 &&
+        feet >= prevTop - 8 && feet <= prevTop + 16;
+      if (onIt && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) {
+        player.x += dx;
+        player.y += dy;
+        player.body.position.x += dx;
+        player.body.position.y += dy;
+      }
+      mover.prevX = mover.x;
+      mover.prevTop = top;
+    }
+  }
+
+  function layoutChargeMeter() {
+    if (!chargeMeter) {
+      return;
+    }
+    const show = !!hasRatchet && !ended;
+    chargeMeter.back.setVisible(show);
+    chargeMeter.fill.setVisible(show);
+    if (!show || !player) {
+      return;
+    }
+    const ratio = ratchetCharging ? Math.max(0, Math.min(1, ratchetCharge / RATCHET_FULL_MS)) : 0;
+    const x = player.x;
+    const y = player.y - PLAYER_SIZE / 2 - 18;
+    chargeMeter.back.setPosition(x, y);
+    chargeMeter.fill.setPosition(x - 22, y);
+    chargeMeter.fill.setScale(Math.max(ratio, 0.001), 1);
+    chargeMeter.fill.setFillStyle(ratio >= 0.999 ? 0xffe08a : 0xf0c14a, 1);
   }
 
   function update(time, delta) {
@@ -5272,6 +6670,7 @@
       jumpIsRising = true;
       playSound("jump");
     }
+    const punchDown = keyF.isDown || keyShift.isDown || heldPointers.punch !== null;
     const punchPressed =
       Phaser.Input.Keyboard.JustDown(keyF) ||
       Phaser.Input.Keyboard.JustDown(keyShift) ||
@@ -5283,7 +6682,9 @@
     if (punchCooldown > 0) {
       punchCooldown = Math.max(0, punchCooldown - delta);
     }
-    if (punchPressed && punchCooldown <= 0) {
+    if (hasRatchet) {
+      updateRatchet(punchDown, delta);
+    } else if (punchPressed && punchCooldown <= 0) {
       startPunch();
     }
     if (fireCooldown > 0) {
@@ -5320,11 +6721,13 @@
       i += 1;
     }
 
-    const hitX = squaresTouch();
-    if (hitX !== null) {
-      hurt(hitX, ROOKIE_DAMAGE);
+    const hit = squaresTouch();
+    if (hit) {
+      hurt(hit.x, hit.damage);
     }
     updatePickups(time);
+    updateSpikes(delta);
+    updateMovers(scene, time, delta);
     updateKitten(scene, delta);
     updateCheckpoints();
     tryStartBoss(scene);
@@ -5352,6 +6755,7 @@
       flashTimer = Math.max(0, flashTimer - delta);
     }
     placeFists(delta, onGround());
+    layoutChargeMeter();
     const blink = flashTimer > 0 && Math.floor(time / FLASH_MS) % 2 === 0;
     const alpha = blink ? 0.28 : 1;
     player.setAlpha(alpha);
@@ -5388,16 +6792,17 @@
     leftFist.setFillStyle(0xd5e2f2, 1);
     rightFist.setFillStyle(0xd5e2f2, 1);
     if (extend > 0) {
+      const reach = (PUNCH_REACH + (hasRatchet ? RATCHET_BONUS_REACH * swingRatio : 0)) * extend;
       if (punchFacing < 0) {
-        leftX -= PUNCH_REACH * extend;
+        leftX -= reach;
         leftFist.setScale(1 + 0.35 * extend);
-        leftFist.setFillStyle(0xffffff, 1);
+        leftFist.setFillStyle(hasRatchet ? 0xf0c14a : 0xffffff, 1);
         leftFist.setDepth(9);
         rightFist.setDepth(7);
       } else {
-        rightX += PUNCH_REACH * extend;
+        rightX += reach;
         rightFist.setScale(1 + 0.35 * extend);
-        rightFist.setFillStyle(0xffffff, 1);
+        rightFist.setFillStyle(hasRatchet ? 0xf0c14a : 0xffffff, 1);
         rightFist.setDepth(9);
         leftFist.setDepth(7);
       }
@@ -5408,7 +6813,7 @@
     leftFist.setPosition(leftX, y + bob);
     rightFist.setPosition(rightX, y - bob);
     const punching = punchTimer > 0;
-    if (hasGun && !punching) {
+    if (hasGun && !punching && !ratchetCharging) {
       const frontLeft = facing < 0;
       leftFist.setVisible(!frontLeft);
       rightFist.setVisible(frontLeft);
@@ -5426,6 +6831,18 @@
         heldGun.setVisible(false);
       }
     }
+    if (heldRatchet) {
+      const showRatchet = hasRatchet && (ratchetCharging || punching);
+      heldRatchet.setVisible(showRatchet);
+      if (showRatchet) {
+        const dir = punching ? punchFacing : facing;
+        const grow = ratchetCharging ? ratchetCharge / RATCHET_FULL_MS : swingRatio;
+        heldRatchet.setScale(1 + grow * 0.85);
+        heldRatchet.setFlipX(dir < 0);
+        heldRatchet.setPosition(dir < 0 ? leftX : rightX, y);
+        heldRatchet.setDepth(10);
+      }
+    }
     shadow.setPosition(player.x, player.y + PLAYER_SIZE / 2 + 3);
     shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
     shadow.setAlpha(grounded ? 0.4 : 0.16);
@@ -5435,6 +6852,7 @@
     "Move: Arrow keys, or A and D",
     "Jump: Up, W, or Space. Hold to hop again on landing.",
     "Punch: Shift or F. A punch also opens file cabinets.",
+    "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
     "Fire the Black Cube Gun: hold E",
     "Pause: P or Esc",
     "Mute sound effects: M",
@@ -5565,6 +6983,12 @@
     for (let i = 0; i < choices.length; i += 1) {
       const choice = choices[i];
       const selected = i === titleUi.index;
+      if (choice.kind === "locked") {
+        choice.button.setFillStyle(0x141820, 1);
+        choice.button.setStrokeStyle(selected ? 4 : 2, 0x5a6578, 1);
+        choice.text.setColor("#8b93a3");
+        continue;
+      }
       choice.button.setFillStyle(selected ? 0x8be9ff : 0x141820, 1);
       choice.button.setStrokeStyle(selected ? 4 : 2, selected ? 0xf4f6fb : 0x8be9ff, 1);
       choice.text.setColor(selected ? "#102028" : "#f4f6fb");
@@ -5613,6 +7037,20 @@
     });
   }
 
+  function refreshLevelButtons() {
+    if (!titleUi || !titleUi.levelChoices || titleUi.levelChoices.length < 2) {
+      return;
+    }
+    const open = readUnlocked() >= 2;
+    const floor2 = titleUi.levelChoices[1];
+    floor2.kind = open ? "floor" : "locked";
+    floor2.floorId = 2;
+    floor2.text.setText(open ? "Floor 2: Factory" : "Floor 2: Factory (Locked)");
+    if (titleUi.levelNodes && titleUi.levelNodes[1] && titleUi.levelNodes[1].setText) {
+      titleUi.levelNodes[1].setText(open ? "Choose a floor." : "Beat Floor 1 to unlock the Factory.");
+    }
+  }
+
   function refreshSettingsText() {
     const rows = titleUi.settingChoices;
     rows[0].text.setText("Music: " + (musicOn ? "On" : "Off"));
@@ -5637,6 +7075,7 @@
     setMenuGroup(titleUi.wordmark, menu);
     setMenuGroup(titleUi.menuNodes, menu);
     setMenuGroup(titleUi.howNodes, mode === "how");
+    setMenuGroup(titleUi.levelNodes, mode === "levels");
     setMenuGroup(titleUi.settingsNodes, mode === "settings");
     setMenuGroup(titleUi.creditsNodes, mode === "credits");
     setMenuGroup(titleUi.boardChrome, mode === "board");
@@ -5649,6 +7088,10 @@
     if (mode === "menu") {
       titleUi.choices = titleUi.menuChoices;
       titleUi.listName = "menu";
+    } else if (mode === "levels") {
+      refreshLevelButtons();
+      titleUi.choices = titleUi.levelChoices;
+      titleUi.listName = "levels";
     } else if (mode === "settings") {
       refreshSettingsText();
       titleUi.choices = titleUi.settingChoices;
@@ -5672,8 +7115,21 @@
       return;
     }
     if (choice.kind === "start") {
+      activeFloor = 1;
       unlockAudio();
       scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "floor") {
+      if (choice.floorId > readUnlocked()) {
+        return;
+      }
+      activeFloor = choice.floorId;
+      unlockAudio();
+      scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "locked") {
       return;
     }
     if (choice.kind === "mode") {
@@ -5760,6 +7216,8 @@
       menuChoices: [],
       howNodes: [],
       howChoices: [],
+      levelNodes: [],
+      levelChoices: [],
       settingsNodes: [],
       settingChoices: [],
       creditsNodes: [],
@@ -5795,6 +7253,7 @@
 
     const menuSpecs = [
       { id: "menu-start", label: "Start", kind: "start" },
+      { id: "menu-levels", label: "Level Select", kind: "mode", mode: "levels" },
       { id: "menu-how", label: "How to Play", kind: "mode", mode: "how" },
       { id: "menu-settings", label: "Settings", kind: "mode", mode: "settings" },
       { id: "menu-board", label: "Leaderboard", kind: "mode", mode: "board" },
@@ -5802,7 +7261,7 @@
     ];
     for (let i = 0; i < menuSpecs.length; i += 1) {
       const spec = menuSpecs[i];
-      const y = 210 + i * 54;
+      const y = 176 + i * 50;
       const choice = makeChoiceButton(scene, VIEW_WIDTH / 2, y, 320, 46, spec.label, spec.id);
       choice.kind = spec.kind;
       choice.mode = spec.mode;
@@ -5827,6 +7286,28 @@
     wireChoice(scene, howBack, 0, "how");
     titleUi.howChoices = [howBack];
     titleUi.howNodes = [howHeading, howBody, howBack.button, howBack.text];
+
+    const levelHeading = panelHeading(scene, "Level Select", "levels-heading");
+    const levelNote = panelBody(scene, 118, "Beat a floor to unlock the next one.", "levels-note");
+    const floor1 = makeChoiceButton(scene, VIEW_WIDTH / 2, 220, 460, 56, "Floor 1: Lobby Laboratory", "level-floor-1");
+    floor1.kind = "floor";
+    floor1.floorId = 1;
+    wireChoice(scene, floor1, 0, "levels");
+    const floor2 = makeChoiceButton(scene, VIEW_WIDTH / 2, 300, 460, 56, "Floor 2: Factory (Locked)", "level-floor-2");
+    floor2.kind = "locked";
+    floor2.floorId = 2;
+    wireChoice(scene, floor2, 1, "levels");
+    const levelBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 420, 200, 48, "Back", "back-levels");
+    levelBack.kind = "back";
+    wireChoice(scene, levelBack, 2, "levels");
+    titleUi.levelChoices = [floor1, floor2, levelBack];
+    titleUi.levelNodes = [
+      levelHeading, levelNote,
+      floor1.button, floor1.text,
+      floor2.button, floor2.text,
+      levelBack.button, levelBack.text
+    ];
+    refreshLevelButtons();
 
     const settingsHeading = panelHeading(scene, "Settings", "settings-heading");
     const settingSpecs = [
@@ -6048,8 +7529,287 @@
           touchOn: touchOn,
           hud: scoreText ? scoreText.text : "",
           timer: timerText ? timerText.text : "",
-          finalScore: finalScore
+          finalScore: finalScore,
+          floor: activeFloor,
+          maxHealth: MAX_HEALTH,
+          health: health,
+          hasGun: hasGun,
+          hasRatchet: hasRatchet,
+          ammo: ammo,
+          unlocked: readUnlocked(),
+          worldWidth: WORLD_WIDTH,
+          checkpoints: checkpoints.length,
+          kittenLine: kitten && kitten.line ? kitten.line : "",
+          bossLine: boss && boss.lastLine ? boss.lastLine : "",
+          bossState: boss ? boss.state : "",
+          bossLandings: boss && boss.landings ? boss.landings : 0,
+          marker: !!(boss && boss.marker && boss.marker.visible),
+          edge: blockster ? blockster.state : "",
+          liftOpen: !!(lift && lift.open)
         };
+      },
+      startFloor: function (id) {
+        activeFloor = id === 2 ? 2 : 1;
+        const running = this.game.scene.getScene("Play");
+        if (running && running.scene.isActive()) {
+          stopMusicLoop();
+        }
+        this.game.scene.start("Play");
+      },
+      goTitle: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (scene && scene.scene.isActive()) {
+          leaveToTitle(scene);
+          return;
+        }
+        this.game.scene.start("Title");
+      },
+      openLevels: function () {
+        const scene = this.game.scene.getScene("Title");
+        if (scene) {
+          showTitleMode(scene, "levels");
+        }
+      },
+      levelLabel: function () {
+        if (!titleUi || !titleUi.levelChoices || !titleUi.levelChoices[1]) {
+          return "";
+        }
+        return titleUi.levelChoices[1].text.text;
+      },
+      cabinets: function () {
+        return cabinets.map(function (cab) {
+          return { kind: cab.getData("kind"), x: Math.round(cab.x), opened: !!cab.getData("opened") };
+        });
+      },
+      openCabinetAt: function (index) {
+        const cab = cabinets[index];
+        if (!cab) {
+          return null;
+        }
+        const before = health;
+        openCabinet(cab);
+        return {
+          kind: cab.getData("kind"),
+          hasGun: hasGun,
+          hasRatchet: hasRatchet,
+          ammo: ammo,
+          health: health,
+          gained: health - before
+        };
+      },
+      setHealth: function (n) {
+        health = Math.max(0, Math.min(MAX_HEALTH, Math.round(n)));
+        updateHealthBar();
+        return health;
+      },
+      rollHeal: function () {
+        return rollFactoryHeal();
+      },
+      giveRatchet: function () {
+        grantRatchet();
+        return hasRatchet;
+      },
+      swingRatchet: function (ratio) {
+        let target = null;
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (rookies[i].state === "live" && rookies[i].hp >= ROOKIE_MAX_HP) {
+            target = rookies[i];
+            break;
+          }
+        }
+        if (!target) {
+          for (let i = 0; i < rookies.length; i += 1) {
+            if (rookies[i].state === "live") {
+              target = rookies[i];
+              break;
+            }
+          }
+        }
+        if (!target) {
+          return null;
+        }
+        const before = target.hp;
+        facing = 1;
+        const x = target.sprite.x - 30;
+        const y = target.sprite.y;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+        }
+        invincibleTimer = 0;
+        startRatchetSwing(ratio);
+        return {
+          before: before,
+          after: target.hp,
+          dealt: before - target.hp,
+          knock: target.knockSpeed
+        };
+      },
+      spikeProbe: function (delta, on) {
+        const scene = this.game.scene.getScene("Play");
+        if (!scene || !spikeStrips.length) {
+          return null;
+        }
+        if (on) {
+          const spike = spikeStrips[0];
+          const x = spike.x + Math.min(20, spike.w / 2);
+          const y = GROUND_TOP - PLAYER_SIZE / 2 - 1;
+          player.setPosition(x, y);
+          if (player.body) {
+            player.body.reset(x, y);
+          }
+        } else {
+          player.setPosition(200, GROUND_TOP - 400);
+          if (player.body) {
+            player.body.reset(200, GROUND_TOP - 400);
+          }
+        }
+        invincibleTimer = 0;
+        const before = health;
+        updateSpikes(delta);
+        return { before: before, health: health, dealt: before - health, touching: spikeTouching, tick: spikeTickMs };
+      },
+      juniorHit: function () {
+        let junior = null;
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (rookies[i].kind === "junior" && rookies[i].state === "live") {
+            junior = rookies[i];
+            break;
+          }
+        }
+        if (!junior) {
+          return null;
+        }
+        const x = junior.sprite.x;
+        const y = junior.sprite.y;
+        player.setPosition(x, y);
+        invincibleTimer = 0;
+        junior.hitPush = 0;
+        junior.stun = 0;
+        const hit = squaresTouch();
+        const before = health;
+        if (hit) {
+          hurt(hit.x, hit.damage);
+        }
+        return { damage: hit ? hit.damage : 0, dealt: before - health, health: health };
+      },
+      speedRatio: function () {
+        let junior = null;
+        let gear = null;
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (!junior && rookies[i].kind === "junior") {
+            junior = rookies[i];
+          }
+          if (!gear && rookies[i].kind === "gear") {
+            gear = rookies[i];
+          }
+        }
+        if (!junior || !gear) {
+          return null;
+        }
+        junior.mode = "patrol";
+        gear.mode = "patrol";
+        return {
+          junior: rookieMoveSpeed(junior),
+          gear: rookieMoveSpeed(gear),
+          ratio: rookieMoveSpeed(junior) / rookieMoveSpeed(gear),
+          levels: ROOKIES_CHANGE_LEVELS
+        };
+      },
+      defeatKind: function (kind) {
+        for (let i = 0; i < rookies.length; i += 1) {
+          if (rookies[i].state === "live" && rookies[i].kind === kind) {
+            const pts = rookies[i].points;
+            beginDefeat(rookies[i]);
+            return pts;
+          }
+        }
+        return 0;
+      },
+      bossProbe: function () {
+        if (!boss) {
+          return null;
+        }
+        return {
+          state: boss.state,
+          hp: boss.hp,
+          maxHp: boss.maxHp || BOSS_MAX_HP,
+          landings: boss.landings || 0,
+          marker: !!(boss.marker && boss.marker.visible),
+          y: Math.round(boss.y),
+          line: boss.lastLine || "",
+          kind: boss.kind || "captain"
+        };
+      },
+      beginBoss: function () {
+        const scene = this.game.scene.getScene("Play");
+        const x = ARENA_LEFT + 120;
+        const y = GROUND_TOP - PLAYER_SIZE / 2 - 8;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+        }
+        tryStartBoss(scene);
+        return this.bossProbe();
+      },
+      stepBoss: function (ms) {
+        const scene = this.game.scene.getScene("Play");
+        updateBoss(scene, ms, scene.time.now || 0);
+        return this.bossProbe();
+      },
+      rescueProbe: function () {
+        return {
+          edge: blockster ? blockster.state : "",
+          who: blockster ? blockster.who || "blockster" : "",
+          line: speech && speech.getData ? speech.getData("line") : "",
+          liftOpen: !!(lift && lift.open),
+          cageName: blockster && blockster.sprite ? blockster.sprite.name : ""
+        };
+      },
+      stepRescue: function (ms) {
+        const scene = this.game.scene.getScene("Play");
+        updateBoss(scene, ms, scene.time.now || 0);
+        return this.rescueProbe();
+      },
+      place: function (x, feet) {
+        const y = (feet == null ? GROUND_TOP : feet) - PLAYER_SIZE / 2 - 2;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+        }
+        return { x: player.x, bottom: player.body ? player.body.bottom : 0 };
+      },
+      standInLift: function () {
+        if (!lift) {
+          return false;
+        }
+        const x = LIFT_X + 29;
+        const y = GROUND_TOP - PLAYER_SIZE / 2 - 4;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+          player.body.enable = true;
+        }
+        return playerInLift();
+      },
+      completeIfInLift: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (playerInLift()) {
+          showEnding(scene);
+        }
+        return ended;
+      },
+      continueFloor2: function () {
+        const scene = this.game.scene.getScene("Play");
+        continueToFloor2(scene);
+      },
+      textNamed: function (name) {
+        const scene = this.game.scene.getScene("Play") || this.game.scene.getScene("Title");
+        if (!scene) {
+          return "";
+        }
+        const node = scene.children.getByName(name);
+        return node && node.text ? node.text : "";
       }
     };
   }
