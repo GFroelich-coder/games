@@ -47,10 +47,11 @@
   const MAX_FALL_SPEED = 780;
 
   // After his feet leave a ledge, a jump still counts for this many milliseconds.
-  const COYOTE_TIME_MS = 90;
+  // Short on purpose: a second press in the air must not become another jump.
+  const COYOTE_TIME_MS = 80;
 
-  // If jump is pressed a little early, remember it for this many milliseconds.
-  // Holding jump keeps hopping: he jumps again each time he lands.
+  // If jump is pressed a little early, remember that press for this many milliseconds.
+  // The press is used once. Holding the button does not jump again.
   const JUMP_BUFFER_MS = 110;
 
   // Draw the invisible collision boxes. Handy while moving platforms around.
@@ -874,45 +875,48 @@
         step(660, 852, 240),
         step(1600, 940, 180),
         step(2500, 936, 200),
-        shelf(3000, 760, 200),
-        shelf(4240, 780, 170),
+        shelf(3000, 760, 240),
+        shelf(4240, 780, 200),
 
         ground(4988, 5000),
         step(5400, 936, 200),
         step(6200, 930, 180),
-        shelf(6360, 640, 280),
+        shelf(6360, 640, 300),
         step(7600, 936, 220),
-        step(8200, 852, 240),
+        // Was 168 tall, above a single jump. 92 is under the measured hop.
+        step(8200, 928, 240),
         shelf(8720, 760, 180),
         step(9000, 936, 200),
 
         ground(10076, 6100),
         step(10800, 936, 200),
-        step(11600, 930, 180),
-        shelf(11820, 620, 180),
+        step(11600, 930, 120),
+        shelf(11820, 620, 200),
         step(12800, 936, 220),
-        step(13600, 852, 260),
+        // Was 168 tall and blocked the shipping run. One jump clears 92.
+        step(13600, 928, 260),
         step(15000, 936, 200),
 
         ground(16040, world - 16040, true)
       ],
       // Left to right. The 3rd is the gun. The 7th is the ratchet.
+      // The gun used to sit inside the step at x=1600. It is on open ground now.
       // The other twelve split evenly: heal, ammo, heal, ammo...
       cabinets: [
         { x: 360, platformTop: GROUND_TOP, kind: "heal" },
         { x: 980, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
-        { x: 1700, platformTop: GROUND_TOP, kind: "gun" },
+        { x: 1960, platformTop: GROUND_TOP, kind: "gun" },
         { x: 2400, platformTop: GROUND_TOP, kind: "heal" },
         { x: 3120, platformTop: 760, kind: "ammo", ammo: ammo.ammo },
-        { x: 5600, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 5800, platformTop: GROUND_TOP, kind: "heal" },
         { x: 7000, platformTop: GROUND_TOP, kind: "ratchet" },
         { x: 8600, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
         { x: 9400, platformTop: GROUND_TOP, kind: "heal" },
-        { x: 11000, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
-        { x: 11900, platformTop: 620, kind: "heal" },
-        { x: 13000, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 11240, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
+        { x: 11870, platformTop: 620, kind: "heal" },
+        { x: 13220, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
         { x: 14200, platformTop: GROUND_TOP, kind: "heal" },
-        { x: 15200, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo }
+        { x: 15480, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo }
       ],
       rookies: [
         { x: 800, platformTop: GROUND_TOP, kind: "gear" },
@@ -925,12 +929,12 @@
         { x: 6100, platformTop: GROUND_TOP, kind: "junior" },
         { x: 6800, platformTop: GROUND_TOP, kind: "junior" },
         { x: 7500, platformTop: GROUND_TOP, kind: "gear" },
-        { x: 8320, platformTop: 852, kind: "gear" },
+        { x: 8320, platformTop: 928, kind: "gear" },
         { x: 9700, platformTop: GROUND_TOP, kind: "gear" },
         { x: 10720, platformTop: GROUND_TOP, kind: "junior" },
         { x: 11400, platformTop: GROUND_TOP, kind: "gear" },
         { x: 12640, platformTop: GROUND_TOP, kind: "junior" },
-        { x: 13500, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 13120, platformTop: GROUND_TOP, kind: "gear" },
         { x: 14000, platformTop: GROUND_TOP, kind: "junior" },
         { x: 14920, platformTop: GROUND_TOP, kind: "junior" }
       ],
@@ -941,12 +945,13 @@
         { x: F2_BOSS_CP_X, platformTop: GROUND_TOP }
       ],
       // Five shelves a running path can miss. One is chosen each run.
+      // Each sits past the gear lift, so he has to ride up and step off.
       kittens: [
-        { x: 3060, platformTop: 760 },
-        { x: 4380, platformTop: 780 },
-        { x: 6440, platformTop: 640 },
-        { x: 6580, platformTop: 640 },
-        { x: 11850, platformTop: 620 }
+        { x: 3160, platformTop: 760 },
+        { x: 4360, platformTop: 780 },
+        { x: 6520, platformTop: 640 },
+        { x: 6600, platformTop: 640 },
+        { x: 11890, platformTop: 620 }
       ],
       spikes: [
         { x: 1280, w: 100 },
@@ -959,12 +964,15 @@
         { x: 12360, w: 120 },
         { x: 14640, w: 100 }
       ],
-      // Each gear turns with the platform it drives. High tops meet a shelf.
+      // Each gear turns with the platform it drives.
+      // low meets the floor so he can walk on. high meets the shelf.
+      // The deck overlaps the shelf by about 70 pixels, then he steps off.
       lifts: [
-        { x: 2960, w: 160, low: 1000, high: 760, period: 3200, phase: 0 },
-        { x: 4260, w: 160, low: 1000, high: 780, period: 3000, phase: 0.7 },
-        { x: 6320, w: 170, low: 1000, high: 640, period: 3600, phase: 1.4 },
-        { x: 11780, w: 160, low: 1000, high: 620, period: 3400, phase: 2.1 }
+        // Center sits clear of the shelf. The right end overlaps it by about 56px.
+        { x: 2936, w: 240, low: GROUND_TOP, high: 760, period: 3200, phase: 0 },
+        { x: 4176, w: 240, low: GROUND_TOP, high: 780, period: 3000, phase: 0.7 },
+        { x: 6296, w: 240, low: GROUND_TOP, high: 640, period: 3600, phase: 1.4 },
+        { x: 11840, w: 180, low: GROUND_TOP, high: 620, period: 3400, phase: 2.1 }
       ]
     };
     return f2Built;
@@ -1036,6 +1044,47 @@
   let coyoteTimer = COYOTE_TIME_MS;
   let jumpBufferTimer = 0;
   let jumpIsRising = false;
+  // 0 on the ground. 1 after a jump, until his feet are planted again.
+  let jumpsUsed = 0;
+  let jumpRequested = false;
+
+  // Scripted playthrough. Stays idle unless a test calls startRoute.
+  const route = {
+    active: false,
+    god: false,
+    holdLeft: false,
+    holdRight: false,
+    jumpTap: false,
+    jumpHeld: false,
+    punchTap: false,
+    phase: "",
+    done: false,
+    fail: "",
+    goals: [],
+    goal: 0,
+    timer: 0,
+    tapped: 0,
+    impulses: 0,
+    watching: false,
+    second: false,
+    prevVy: 0,
+    peak: 0,
+    wasAir: false,
+    airImpulses: 0,
+    airSecond: false,
+    airPeak: 0,
+    holdImpulses: 0,
+    bossDown: false,
+    waitMs: 0,
+    stillMs: 0,
+    lastX: 0,
+    rideRise: 0,
+    rideGap: 0,
+    rideBase: null,
+    shotLift: false,
+    kittenHits: [],
+    trace: []
+  };
   let runTime = 0;
   let facing = 1;
   let punchFacing = 1;
@@ -3399,6 +3448,9 @@
       if (kind === "punch") {
         punchRequested = true;
       }
+      if (kind === "jump") {
+        jumpRequested = true;
+      }
     });
     touchButtons.push({ circle: circle, icon: icon, kind: kind, x: x, y: y, shown: false });
   }
@@ -4168,6 +4220,8 @@
     coyoteTimer = COYOTE_TIME_MS;
     jumpBufferTimer = 0;
     jumpIsRising = false;
+    jumpsUsed = 0;
+    jumpRequested = false;
     runTime = 0;
     facing = 1;
     punchFacing = 1;
@@ -4387,6 +4441,7 @@
       addSpikes(scene);
       addGearLifts(scene);
     }
+    scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
     addBoss(scene);
     addLift(scene);
@@ -4427,8 +4482,84 @@
   }
 
   function onGround() {
-    const feet = player.body.blocked.down || player.body.touching.down;
-    return feet && !jumpIsRising;
+    return feetPlanted();
+  }
+
+  // A moving deck he is actually standing on. Rising through it does not count.
+  function moverUnderFeet() {
+    if (!player || !player.body || !movers.length) {
+      return null;
+    }
+    if (player.body.velocity.y < -30) {
+      return null;
+    }
+    const feet = player.body.bottom;
+    for (let i = 0; i < movers.length; i += 1) {
+      const mover = movers[i];
+      const top = mover.top;
+      const left = mover.x - mover.w / 2;
+      const right = mover.x + mover.w / 2;
+      if (player.x < left + 10 || player.x > right - 4) {
+        continue;
+      }
+      if (feet < top - 24 || feet > top + 36) {
+        continue;
+      }
+      if (player.y > top - 2) {
+        continue;
+      }
+      return mover;
+    }
+    return null;
+  }
+
+  // True when his feet rest on a real top edge, not the side of a wall.
+  function staticSurfaceUnderFeet() {
+    if (!player || !player.body) {
+      return false;
+    }
+    const body = player.body;
+    const feet = body.bottom;
+    const left = body.left + 8;
+    const right = body.right - 8;
+    if (right <= left) {
+      return false;
+    }
+    const lists = [SOLIDS, dynamicSolids];
+    for (let n = 0; n < lists.length; n += 1) {
+      const list = lists[n];
+      for (let i = 0; i < list.length; i += 1) {
+        const solid = list[i];
+        if (feet < solid.y - 8 || feet > solid.y + 12) {
+          continue;
+        }
+        if (player.y > solid.y - 2) {
+          continue;
+        }
+        if (right > solid.x && left < solid.x + solid.w) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function feetPlanted() {
+    if (!player || !player.body) {
+      return false;
+    }
+    if (player.body.velocity.y < -30) {
+      return false;
+    }
+    const mover = moverUnderFeet();
+    const physicsDown = player.body.blocked.down || player.body.touching.down;
+    if (!physicsDown && !mover) {
+      return false;
+    }
+    if (mover) {
+      return true;
+    }
+    return staticSurfaceUnderFeet();
   }
 
   function hasFooting(x, feet) {
@@ -5899,6 +6030,9 @@
   }
 
   function hurt(fromX, amount, force) {
+    if (route.active && route.god) {
+      return false;
+    }
     if ((!force && invincibleTimer > 0) || ended || health <= 0) {
       return false;
     }
@@ -5926,6 +6060,7 @@
     player.setVelocity(away * shove, lift);
     knockbackTimer = KNOCKBACK_MS;
     coyoteTimer = 0;
+    jumpsUsed = 1;
     jumpIsRising = true;
     return false;
   }
@@ -5934,6 +6069,8 @@
     knockbackTimer = 0;
     jumpIsRising = false;
     jumpBufferTimer = 0;
+    jumpsUsed = 0;
+    jumpRequested = false;
     coyoteTimer = COYOTE_TIME_MS;
     punchTimer = 0;
     punchCooldown = 0;
@@ -6513,21 +6650,30 @@
       return;
     }
     makeGearTexture(scene);
-    const plateKey = textureFor(scene, 0x4e5a48);
     for (let i = 0; i < f2Built.lifts.length; i += 1) {
       const spec = f2Built.lifts[i];
       const h = 18;
       const mid = (spec.low + spec.high) / 2;
       const amp = (spec.low - spec.high) / 2;
-      const block = scene.physics.add.image(spec.x, mid, plateKey);
-      block.setDisplaySize(spec.w, h);
+      const startTop = spec.low;
+      // A rectangle's body matches its width and height. A scaled image
+      // multiplied the deck into a slab thousands of pixels wide.
+      // Origin on the top edge, so the sprite y is the surface he stands on
+      // and the body lines up with that surface.
+      const block = scene.add.rectangle(spec.x, startTop, spec.w, h, 0x4e5a48);
+      block.setOrigin(0.5, 0);
+      scene.physics.add.existing(block);
+      block.body.setSize(spec.w, h, true);
       block.body.setAllowGravity(false);
       block.body.setImmovable(true);
-      block.body.setSize(spec.w, h, true);
+      block.body.setVelocity(0, 0);
+      block.body.checkCollision.down = false;
+      block.body.checkCollision.left = false;
+      block.body.checkCollision.right = false;
       block.setDepth(2);
       block.setName("gear-lift");
       scene.physics.add.collider(player, block);
-      const lip = scene.add.rectangle(spec.x, mid - h / 2 + 3, spec.w, 5, 0xf0c14a);
+      const lip = scene.add.rectangle(spec.x, startTop + 3, spec.w, 5, 0xf0c14a);
       lip.setDepth(3);
       const gear = scene.add.image(spec.x - spec.w / 2 - 28, mid, "gear");
       gear.setDepth(3);
@@ -6543,46 +6689,88 @@
         amp: amp,
         period: spec.period,
         phase: spec.phase || 0,
-        prevX: spec.x,
-        prevTop: mid - h / 2
+        top: startTop,
+        prevTop: startTop
       });
     }
   }
 
-  function updateMovers(scene, time, delta) {
-    if (!movers.length || !player || !player.body) {
+  // How long a gear deck rests at the top of its travel, so a step-off is possible.
+  const GEAR_DWELL_MS = 1100;
+
+  function gearTopAt(mover, time) {
+    const travel = mover.period;
+    const cycle = travel + GEAR_DWELL_MS;
+    let t = (time + (mover.phase || 0) * cycle) % cycle;
+    if (t < 0) {
+      t += cycle;
+    }
+    const theta = t < travel ? (t / travel) * Math.PI * 2 : Math.PI * 1.5;
+    return {
+      theta: theta,
+      top: mover.mid + Math.sin(theta) * mover.amp
+    };
+  }
+
+  function playerCanRide(mover) {
+    if (!player || !player.body) {
+      return false;
+    }
+    if (player.body.velocity.y < -30) {
+      return false;
+    }
+    const feet = player.body.bottom;
+    const left = mover.x - mover.w / 2;
+    const right = mover.x + mover.w / 2;
+    if (player.x < left + 10 || player.x > right - 4) {
+      return false;
+    }
+    if (feet < mover.top - 24 || feet > mover.top + 36) {
+      return false;
+    }
+    if (player.y > mover.top - 2) {
+      return false;
+    }
+    return true;
+  }
+
+  // Runs before physics. The deck is one-way from above. While he stands
+  // on it, he moves by the same amount the deck moves, so he rides up and
+  // down without bouncing or falling through.
+  function moveGearPlatforms(time) {
+    if (!movers.length || gamePaused || ended || !player || !player.body) {
       return;
+    }
+    let riding = null;
+    let nextRidingTop = 0;
+    for (let i = 0; i < movers.length; i += 1) {
+      const mover = movers[i];
+      const posed = gearTopAt(mover, time);
+      mover.nextTop = posed.top;
+      mover.nextTheta = posed.theta;
+      if (!riding && playerCanRide(mover)) {
+        riding = mover;
+        nextRidingTop = posed.top;
+      }
+    }
+    if (riding) {
+      // Glue his feet to the deck. Adding only the delta left a gap when a
+      // collision nudged him, and the next frame kept that gap.
+      player.y += nextRidingTop - (player.y + PLAYER_SIZE / 2);
+      player.body.allowGravity = false;
+      player.body.velocity.y = 0;
+    } else {
+      player.body.allowGravity = true;
     }
     for (let i = 0; i < movers.length; i += 1) {
       const mover = movers[i];
-      const theta = ((time + mover.phase * mover.period) / mover.period) * Math.PI * 2;
-      const top = mover.mid + Math.sin(theta) * mover.amp;
-      const prevTop = mover.prevTop;
-      const prevX = mover.prevX;
-      const y = top + mover.h / 2;
-      mover.block.setPosition(mover.x, y);
-      if (mover.block.body) {
-        mover.block.body.reset(mover.x, y);
-      }
+      const top = mover.nextTop;
+      mover.block.setPosition(mover.x, top);
       mover.lip.setPosition(mover.x, top + 3);
       mover.gear.setPosition(mover.x - mover.w / 2 - 28, mover.mid);
-      mover.gear.angle = (theta * 180) / Math.PI;
-      const dx = mover.x - prevX;
-      const dy = top - prevTop;
-      const feet = player.body.bottom;
-      const left = prevX - mover.w / 2;
-      const right = prevX + mover.w / 2;
-      const onIt = (player.body.touching.down || player.body.blocked.down) &&
-        player.x > left - 6 && player.x < right + 6 &&
-        feet >= prevTop - 8 && feet <= prevTop + 16;
-      if (onIt && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) {
-        player.x += dx;
-        player.y += dy;
-        player.body.position.x += dx;
-        player.body.position.y += dy;
-      }
-      mover.prevX = mover.x;
-      mover.prevTop = top;
+      mover.gear.angle = (time / mover.period) * 360;
+      mover.prevTop = mover.top;
+      mover.top = top;
     }
   }
 
@@ -6631,9 +6819,13 @@
     updateTimerHud();
     recoverPlayerWalls(delta, false);
 
+    if (route.active) {
+      driveRoute(scene, delta);
+    }
+    const scripted = route.active;
     const runSpeed = BASE_RUN_SPEED * VERTIXE_SPEED;
-    const left = cursors.left.isDown || keyA.isDown || touchLeftHeld;
-    const right = cursors.right.isDown || keyD.isDown || touchRightHeld;
+    const left = scripted ? route.holdLeft : (cursors.left.isDown || keyA.isDown || touchLeftHeld);
+    const right = scripted ? route.holdRight : (cursors.right.isDown || keyD.isDown || touchRightHeld);
     if (left && !right) {
       facing = -1;
     } else if (right && !left) {
@@ -6651,31 +6843,54 @@
     if (player.body.velocity.y >= 0) {
       jumpIsRising = false;
     }
-    const grounded = onGround();
-    if (grounded) {
+    if (feetPlanted()) {
       coyoteTimer = COYOTE_TIME_MS;
+      jumpsUsed = 0;
+      jumpIsRising = false;
     } else {
       coyoteTimer = Math.max(0, coyoteTimer - delta);
     }
-    const jumpHeld = cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld;
-    if (jumpHeld) {
+    const jumpPressed = scripted
+      ? route.jumpTap
+      : (Phaser.Input.Keyboard.JustDown(cursors.up) ||
+        Phaser.Input.Keyboard.JustDown(keyW) ||
+        Phaser.Input.Keyboard.JustDown(keySpace) ||
+        jumpRequested);
+    jumpRequested = false;
+    if (scripted) {
+      route.jumpTap = false;
+    }
+    // A press is remembered briefly. Holding the button does not refresh it,
+    // so a flicker of "ground" in the air cannot spend a second jump.
+    if (jumpPressed) {
       jumpBufferTimer = JUMP_BUFFER_MS;
     } else {
       jumpBufferTimer = Math.max(0, jumpBufferTimer - delta);
     }
-    if (jumpBufferTimer > 0 && coyoteTimer > 0) {
+    if (jumpBufferTimer > 0 && jumpsUsed === 0 && coyoteTimer > 0) {
+      if (route.active && (route.phase === "air" || route.phase === "hold")) {
+        route.jumpEvents = (route.jumpEvents || 0) + 1;
+      }
       player.setVelocityY(JUMP_VELOCITY);
+      if (player.body) {
+        player.body.allowGravity = true;
+      }
       jumpBufferTimer = 0;
       coyoteTimer = 0;
+      jumpsUsed = 1;
       jumpIsRising = true;
       playSound("jump");
     }
-    const punchDown = keyF.isDown || keyShift.isDown || heldPointers.punch !== null;
-    const punchPressed =
-      Phaser.Input.Keyboard.JustDown(keyF) ||
-      Phaser.Input.Keyboard.JustDown(keyShift) ||
-      punchRequested;
+    const punchDown = scripted ? false : (keyF.isDown || keyShift.isDown || heldPointers.punch !== null);
+    const punchPressed = scripted
+      ? route.punchTap
+      : (Phaser.Input.Keyboard.JustDown(keyF) ||
+        Phaser.Input.Keyboard.JustDown(keyShift) ||
+        punchRequested);
     punchRequested = false;
+    if (scripted) {
+      route.punchTap = false;
+    }
     if (punchTimer > 0) {
       punchTimer = Math.max(0, punchTimer - delta);
     }
@@ -6683,7 +6898,11 @@
       punchCooldown = Math.max(0, punchCooldown - delta);
     }
     if (hasRatchet) {
-      updateRatchet(punchDown, delta);
+      if (scripted && punchPressed && punchCooldown <= 0 && punchTimer <= 0) {
+        startRatchetSwing(0);
+      } else {
+        updateRatchet(punchDown, delta);
+      }
     } else if (punchPressed && punchCooldown <= 0) {
       startPunch();
     }
@@ -6727,7 +6946,6 @@
     }
     updatePickups(time);
     updateSpikes(delta);
-    updateMovers(scene, time, delta);
     updateKitten(scene, delta);
     updateCheckpoints();
     tryStartBoss(scene);
@@ -6850,7 +7068,7 @@
 
   const HOW_TO_PLAY_TEXT = [
     "Move: Arrow keys, or A and D",
-    "Jump: Up, W, or Space. Hold to hop again on landing.",
+    "Jump: Up, W, or Space. One jump until he lands.",
     "Punch: Shift or F. A punch also opens file cabinets.",
     "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
     "Fire the Black Cube Gun: hold E",
@@ -7464,6 +7682,790 @@
   }
 
   // Headless checks open the game with ?test=1. Players do not see this.
+  function jumpProfile() {
+    const dt = 1 / 60;
+    const speed = BASE_RUN_SPEED * VERTIXE_SPEED;
+    let vy = JUMP_VELOCITY;
+    let y = 0;
+    let x = 0;
+    let bodyG = 0;
+    let peak = 0;
+    let t = 0;
+    const samples = [];
+    for (let i = 0; i < 180; i += 1) {
+      vy += (GRAVITY + bodyG) * dt;
+      if (vy > MAX_FALL_SPEED) {
+        vy = MAX_FALL_SPEED;
+      }
+      if (vy < -4000) {
+        vy = -4000;
+      }
+      y += vy * dt;
+      x += speed * dt;
+      t += dt;
+      const h = -y;
+      if (h > peak) {
+        peak = h;
+      }
+      samples.push(h);
+      bodyG = vy > 0 ? FALL_GRAVITY - GRAVITY : 0;
+      if (i > 3 && y >= 0) {
+        break;
+      }
+    }
+    return {
+      height: peak,
+      airMs: t * 1000,
+      runDistance: x,
+      samples: samples,
+      dt: dt,
+      maxRise: peak - 6,
+      maxGap: x - 18
+    };
+  }
+
+  function timeToClear(profile, height) {
+    if (height > profile.maxRise) {
+      return null;
+    }
+    for (let i = 0; i < profile.samples.length; i += 1) {
+      if (profile.samples[i] >= height) {
+        return (i + 1) * profile.dt;
+      }
+    }
+    return null;
+  }
+
+  function subtractIntervals(intervals, cut0, cut1) {
+    const next = [];
+    for (let i = 0; i < intervals.length; i += 1) {
+      const a = intervals[i][0];
+      const b = intervals[i][1];
+      if (cut1 <= a || cut0 >= b) {
+        next.push([a, b]);
+        continue;
+      }
+      if (cut0 > a) {
+        next.push([a, Math.min(cut0, b)]);
+      }
+      if (cut1 < b) {
+        next.push([Math.max(cut1, a), b]);
+      }
+    }
+    return next;
+  }
+
+  function walkableSegments() {
+    const segs = [];
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      let intervals = [[solid.x, solid.x + solid.w]];
+      for (let j = 0; j < SOLIDS.length; j += 1) {
+        if (i === j) {
+          continue;
+        }
+        const other = SOLIDS[j];
+        if (!(other.y < solid.y - 1 && other.y + other.h >= solid.y - 0.5)) {
+          continue;
+        }
+        intervals = subtractIntervals(intervals, other.x, other.x + other.w);
+      }
+      for (let k = 0; k < intervals.length; k += 1) {
+        const a = intervals[k][0];
+        const b = intervals[k][1];
+        if (b - a >= 30) {
+          segs.push({ x0: a, x1: b, top: solid.y });
+        }
+      }
+    }
+    return segs;
+  }
+
+  function segmentsTouch(a, b, profile) {
+    const rise = a.top - b.top;
+    if (rise > profile.maxRise) {
+      return false;
+    }
+    const gapRight = b.x0 - a.x1;
+    const gapLeft = a.x0 - b.x1;
+    if (gapRight <= 8 && gapLeft <= 8) {
+      if (rise > 8 && a.x1 - a.x0 < 36) {
+        return false;
+      }
+      return true;
+    }
+    const gap = gapRight > 0 ? gapRight : gapLeft;
+    return gap <= profile.maxGap && rise <= profile.maxRise;
+  }
+
+  function reachSegments(profile) {
+    const segs = walkableSegments();
+    const reach = [];
+    for (let i = 0; i < segs.length; i += 1) {
+      reach.push(false);
+    }
+    const queue = [];
+    for (let i = 0; i < segs.length; i += 1) {
+      const seg = segs[i];
+      if (Math.abs(seg.top - GROUND_TOP) <= 4 && seg.x0 <= START_X && seg.x1 >= START_X) {
+        reach[i] = true;
+        queue.push(i);
+      }
+    }
+    let guard = 0;
+    while (queue.length && guard < 4000) {
+      guard += 1;
+      const i = queue.pop();
+      for (let j = 0; j < segs.length; j += 1) {
+        if (reach[j]) {
+          continue;
+        }
+        if (segmentsTouch(segs[i], segs[j], profile)) {
+          reach[j] = true;
+          queue.push(j);
+        }
+      }
+      if (!queue.length && activeFloor === 2 && f2Built) {
+        for (let n = 0; n < f2Built.lifts.length; n += 1) {
+          const lift = f2Built.lifts[n];
+          const lx0 = lift.x - lift.w / 2;
+          const lx1 = lift.x + lift.w / 2;
+          let lowOk = false;
+          for (let s = 0; s < segs.length; s += 1) {
+            if (!reach[s] || Math.abs(segs[s].top - lift.low) > 16) {
+              continue;
+            }
+            const overlap = Math.min(segs[s].x1, lx1) - Math.max(segs[s].x0, lx0);
+            if (overlap >= 24) {
+              lowOk = true;
+            }
+          }
+          if (!lowOk) {
+            continue;
+          }
+          for (let s = 0; s < segs.length; s += 1) {
+            if (reach[s] || Math.abs(segs[s].top - lift.high) > 16) {
+              continue;
+            }
+            const overlap = Math.min(segs[s].x1, lx1) - Math.max(segs[s].x0, lx0);
+            if (overlap >= 36) {
+              reach[s] = true;
+              queue.push(s);
+            }
+          }
+        }
+      }
+    }
+    return { segs: segs, reach: reach };
+  }
+
+  function standClear(x, top) {
+    const left = x - PLAYER_SIZE / 2 + 2;
+    const right = x + PLAYER_SIZE / 2 - 2;
+    const head = top - PLAYER_SIZE + 4;
+    const foot = top - 2;
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (right <= solid.x || left >= solid.x + solid.w) {
+        continue;
+      }
+      if (foot <= solid.y || head >= solid.y + solid.h) {
+        continue;
+      }
+      return false;
+    }
+    return true;
+  }
+
+  function spotReachable(map, x, top) {
+    for (let i = 0; i < map.segs.length; i += 1) {
+      if (!map.reach[i]) {
+        continue;
+      }
+      const seg = map.segs[i];
+      if (Math.abs(seg.top - top) > 6) {
+        continue;
+      }
+      if (x > seg.x0 + 12 && x < seg.x1 - 12) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function cabinetReachable(map, cab) {
+    const spots = [cab.x - 40, cab.x + 40, cab.x - 28, cab.x + 28];
+    for (let s = 0; s < spots.length; s += 1) {
+      const x = spots[s];
+      if (!standClear(x, cab.platformTop)) {
+        continue;
+      }
+      for (let i = 0; i < map.segs.length; i += 1) {
+        if (!map.reach[i]) {
+          continue;
+        }
+        const seg = map.segs[i];
+        if (Math.abs(seg.top - cab.platformTop) > 6) {
+          continue;
+        }
+        if (x > seg.x0 + 8 && x < seg.x1 - 8) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function auditActiveLevel() {
+    const profile = jumpProfile();
+    const map = reachSegments(profile);
+    const problems = [];
+    let door = false;
+    for (let i = 0; i < map.segs.length; i += 1) {
+      if (!map.reach[i]) {
+        continue;
+      }
+      const seg = map.segs[i];
+      if (Math.abs(seg.top - GROUND_TOP) <= 8 && seg.x0 <= BOSS_DOOR_X && seg.x1 >= BOSS_DOOR_X) {
+        door = true;
+      }
+    }
+    if (!door) {
+      problems.push("required path does not reach the boss door at " + BOSS_DOOR_X);
+    }
+    const cabinets = [];
+    if (activeFloor === 2) {
+      for (let i = 0; i < CABINETS.length; i += 1) {
+        const cab = CABINETS[i];
+        const ok = cabinetReachable(map, cab);
+        cabinets.push({
+          index: i + 1,
+          kind: cab.kind,
+          x: cab.x,
+          top: cab.platformTop,
+          ok: ok
+        });
+        if (!ok) {
+          problems.push("cabinet " + (i + 1) + " (" + cab.kind + ") at " + cab.x + " is not punchable");
+        }
+      }
+    }
+    const kittens = [];
+    if (activeFloor === 2 && f2Built) {
+      for (let i = 0; i < f2Built.kittens.length; i += 1) {
+        const spot = f2Built.kittens[i];
+        const ok = spotReachable(map, spot.x, spot.platformTop);
+        kittens.push({ index: i + 1, x: spot.x, top: spot.platformTop, ok: ok });
+        if (!ok) {
+          problems.push("kitten spot " + (i + 1) + " at " + spot.x + " y=" + spot.platformTop + " is unreachable");
+        }
+      }
+    }
+    const decks = [];
+    for (let i = 0; i < movers.length; i += 1) {
+      const body = movers[i].block.body;
+      const deck = {
+        w: Math.round(body.width),
+        h: Math.round(body.height),
+        expectW: f2Built.lifts[i].w,
+        topDelta: Math.round((body.top - movers[i].top) * 10) / 10
+      };
+      decks.push(deck);
+      if (Math.abs(deck.w - deck.expectW) > 4 || deck.h > 24 || deck.h < 12) {
+        problems.push("gear deck " + i + " body is " + deck.w + "x" + deck.h + ", expected about " + deck.expectW + "x18");
+      }
+      if (Math.abs(deck.topDelta) > 3) {
+        problems.push("gear deck " + i + " surface is " + deck.topDelta + "px off its body");
+      }
+    }
+    return {
+      floor: activeFloor,
+      height: Math.round(profile.height * 10) / 10,
+      airMs: Math.round(profile.airMs),
+      runDistance: Math.round(profile.runDistance * 10) / 10,
+      maxRise: Math.round(profile.maxRise * 10) / 10,
+      maxGap: Math.round(profile.maxGap * 10) / 10,
+      door: door,
+      cabinets: cabinets,
+      kittens: kittens,
+      decks: decks,
+      problems: problems
+    };
+  }
+
+  function buildRouteGoals() {
+    if (activeFloor !== 2) {
+      return [{ kind: "boss" }];
+    }
+    return [
+      { kind: "cabinet", index: 2 },
+      { kind: "cabinet", index: 4 },
+      { kind: "kitten", index: 0 },
+      { kind: "kitten", index: 1 },
+      { kind: "cabinet", index: 6 },
+      { kind: "kitten", index: 2 },
+      { kind: "kitten", index: 3 },
+      { kind: "cabinet", index: 10 },
+      { kind: "kitten", index: 4 },
+      { kind: "boss" }
+    ];
+  }
+
+  function placeRouteKitten(index) {
+    if (!f2Built || !kitten || !kitten.sprite) {
+      return;
+    }
+    const spot = f2Built.kittens[index];
+    kitten.state = "sit";
+    kitten.timer = 0;
+    kitten.baseY = spot.platformTop;
+    kitten.sprite.setVisible(true);
+    kitten.sprite.setAlpha(1);
+    kitten.sprite.setPosition(spot.x, spot.platformTop);
+    if (kitten.shadow) {
+      kitten.shadow.setVisible(true);
+      kitten.shadow.setAlpha(0.35);
+      kitten.shadow.setPosition(spot.x, spot.platformTop + 2);
+    }
+  }
+
+  function supportAtX(x, feet) {
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (x <= solid.x + 1 || x >= solid.x + solid.w - 1) {
+        continue;
+      }
+      if (Math.abs(solid.y - feet) <= 14) {
+        return true;
+      }
+      if (feet > solid.y + 4 && feet < solid.y + solid.h) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function nearestWall(sign, profile) {
+    const feet = player.body.bottom;
+    const lead = sign > 0 ? player.body.right : player.body.left;
+    let best = null;
+    const lists = [SOLIDS, dynamicSolids];
+    for (let n = 0; n < lists.length; n += 1) {
+      const list = lists[n];
+      for (let i = 0; i < list.length; i += 1) {
+        const solid = list[i];
+        if (solid.oneWay) {
+          continue;
+        }
+        const face = sign > 0 ? solid.x : solid.x + solid.w;
+        const gap = sign > 0 ? face - lead : lead - face;
+        if (gap < -2 || gap > 150) {
+          continue;
+        }
+        const wallH = feet - solid.y;
+        if (wallH < 12 || solid.y + solid.h < feet - 6) {
+          continue;
+        }
+        const t = timeToClear(profile, wallH);
+        if (t === null) {
+          continue;
+        }
+        const target = BASE_RUN_SPEED * VERTIXE_SPEED * t + 12;
+        if (!best || gap < best.gap) {
+          best = { gap: gap, target: target, wallH: wallH };
+        }
+      }
+    }
+    return best;
+  }
+
+  function gapAhead(sign) {
+    const feet = player.body.bottom;
+    const lead = sign > 0 ? player.body.right : player.body.left;
+    let lip = null;
+    for (let d = 0; d <= 180; d += 4) {
+      if (!supportAtX(lead + sign * d, feet)) {
+        lip = d;
+        break;
+      }
+    }
+    if (lip === null) {
+      return null;
+    }
+    let span = 0;
+    for (let d = lip; d <= 240; d += 4) {
+      if (supportAtX(lead + sign * d, feet)) {
+        break;
+      }
+      span = d - lip;
+    }
+    return { lip: lip, span: span };
+  }
+
+  function spikeSoon() {
+    if (!player || !player.body || player.body.bottom < GROUND_TOP - 28) {
+      return false;
+    }
+    const lead = player.body.right;
+    for (let i = 0; i < spikeStrips.length; i += 1) {
+      const dist = spikeStrips[i].x - lead;
+      if (dist < 22 && dist > -6) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function considerJump(sign) {
+    if (!route.profile || jumpsUsed > 0 || !feetPlanted()) {
+      return;
+    }
+    const wall = nearestWall(sign, route.profile);
+    if (wall && wall.gap <= wall.target + 6 && wall.gap >= wall.target - 12) {
+      route.jumpTap = true;
+      return;
+    }
+    if (wall && wall.gap >= 0 && wall.gap < wall.target - 12) {
+      if (sign > 0) {
+        route.holdLeft = true;
+        route.holdRight = false;
+      } else {
+        route.holdRight = true;
+        route.holdLeft = false;
+      }
+      return;
+    }
+    if (moverUnderFeet()) {
+      return;
+    }
+    if (spikeSoon()) {
+      route.jumpTap = true;
+      return;
+    }
+    if (activeFloor === 1 && feetPlanted()) {
+      const lead = sign > 0 ? player.body.right : player.body.left;
+      const edges = [5080, 5948, 6800, 7688, 8680, 9412, 10612, 10952, 11268];
+      for (let i = 0; i < edges.length; i += 1) {
+        const dist = sign > 0 ? edges[i] - lead : lead - edges[i];
+        if (dist < 18 && dist > -6) {
+          route.jumpTap = true;
+          return;
+        }
+      }
+    }
+    if (activeFloor === 1) {
+      return;
+    }
+    const gap = gapAhead(sign);
+    if (gap && supportAtX(player.x, player.body.bottom)) {
+      const late = gap.span > 100 ? 12 : 28;
+      if (gap.lip <= late) {
+        route.jumpTap = true;
+      }
+    }
+  }
+
+  function steer(x) {
+    route.holdLeft = false;
+    route.holdRight = false;
+    if (player.x < x - 5) {
+      route.holdRight = true;
+    } else if (player.x > x + 5) {
+      route.holdLeft = true;
+    }
+  }
+
+  function goalSpec(goal) {
+    if (goal.kind === "cabinet") {
+      const cab = CABINETS[goal.index];
+      return { x: cab.x - 36, top: cab.platformTop, punch: goal.index };
+    }
+    if (goal.kind === "kitten") {
+      const spot = f2Built.kittens[goal.index];
+      return { x: spot.x, top: spot.platformTop, punch: null, kitten: goal.index };
+    }
+    return { x: ARENA_LEFT + 100, top: GROUND_TOP, punch: null };
+  }
+
+  function liftMoverFor(top, x) {
+    if (!f2Built) {
+      return null;
+    }
+    let best = -1;
+    let bestD = 1e9;
+    for (let i = 0; i < f2Built.lifts.length; i += 1) {
+      const lift = f2Built.lifts[i];
+      if (Math.abs(lift.high - top) > 24) {
+        continue;
+      }
+      const d = Math.abs(lift.x - x);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best < 0 ? null : movers[best];
+  }
+
+  function noteRouteJump() {
+    const vy = player.body.velocity.y;
+    const air = player.body.bottom < GROUND_TOP - 24;
+    if (route.watching && route.prevVy - vy > 250) {
+      route.second = true;
+    }
+    if (route.prevVy > -180 && vy < -500) {
+      route.impulses += 1;
+      route.watching = true;
+    }
+    if (air) {
+      route.wasAir = true;
+      route.peak = Math.max(route.peak, GROUND_TOP - player.body.bottom);
+    }
+    route.prevVy = vy;
+  }
+
+  function failRoute(why) {
+    route.fail = why;
+    route.done = true;
+    route.active = false;
+  }
+
+  function driveRoute(scene, delta) {
+    if (!player || !player.body || route.done) {
+      return;
+    }
+    noteRouteJump();
+    route.timer += delta;
+    if (route.jumpLock > 0) {
+      route.jumpLock = Math.max(0, route.jumpLock - delta);
+    }
+    if (route.phase === "air") {
+      route.holdLeft = false;
+      route.holdRight = false;
+      if (route.timer > 120 && route.tapped === 0) {
+        route.jumpTap = true;
+        route.tapped = 1;
+      }
+      if (route.timer > 260 && route.tapped === 1) {
+        route.jumpTap = true;
+        route.tapped = 2;
+      }
+      if (route.tapped >= 1 && route.wasAir && feetPlanted() && route.timer > 700) {
+        route.airImpulses = route.impulses;
+        route.airSecond = route.second;
+        route.airPeak = route.peak;
+        route.airJumps = route.jumpEvents || 0;
+        route.jumpEvents = 0;
+        route.phase = "hold";
+        route.timer = 0;
+        route.tapped = 0;
+        route.impulses = 0;
+        route.watching = false;
+        route.second = false;
+        route.wasAir = false;
+        route.peak = 0;
+        route.jumpHeld = true;
+      } else if (route.timer > 2500) {
+        failRoute("jump test did not land");
+      }
+      return;
+    }
+    if (route.phase === "hold") {
+      route.holdLeft = false;
+      route.holdRight = false;
+      route.jumpHeld = true;
+      if (route.timer > 100 && route.tapped === 0) {
+        route.jumpTap = true;
+        route.tapped = 1;
+      }
+      if (route.tapped === 1 && route.wasAir && feetPlanted() && route.timer > 1000) {
+        route.holdImpulses = route.impulses;
+        route.holdJumps = route.jumpEvents || 0;
+        route.jumpHeld = false;
+        route.phase = "run";
+        route.timer = 0;
+        route.stillMs = 0;
+        route.lastX = player.x;
+        if (route.goals[0] && route.goals[0].kind === "kitten") {
+          placeRouteKitten(route.goals[0].index);
+        }
+      } else if (route.timer > 2500) {
+        failRoute("held jump did not land");
+      }
+      return;
+    }
+    const ridingNow = moverUnderFeet();
+    if (ridingNow) {
+      if (route.rideBase === null) {
+        route.rideBase = ridingNow.top;
+      }
+      route.rideRise = Math.max(route.rideRise, route.rideBase - ridingNow.top);
+      route.highWater = route.highWater == null ? ridingNow.top : Math.min(route.highWater, ridingNow.top);
+      route.rideGap = Math.max(route.rideGap, Math.abs(player.body.bottom - ridingNow.top));
+      if (route.rideRise > 80) {
+        route.rideGapLate = Math.max(route.rideGapLate || 0, Math.abs(player.body.bottom - ridingNow.top));
+        if (!route.rideSample) {
+          route.rideSample = {
+            feet: Math.round(player.body.bottom * 10) / 10,
+            sprite: Math.round((player.y + PLAYER_SIZE / 2) * 10) / 10,
+            deck: Math.round(ridingNow.top * 10) / 10,
+            deckBody: Math.round(ridingNow.block.body.top * 10) / 10,
+            bodyH: player.body.height,
+            originY: player.displayOriginY
+          };
+        }
+      }
+      if (route.rideRise > 60) {
+        route.shotLift = true;
+      }
+    } else if (route.rideRise < 30) {
+      route.rideBase = null;
+    }
+    if (route.timer - (route.tracedAt || 0) > 500) {
+      route.tracedAt = route.timer;
+      route.trace.push(Math.round(player.x));
+      if (route.trace.length > 40) {
+        route.trace.shift();
+      }
+    }
+    const goal = route.goals[route.goal];
+    if (!goal) {
+      failRoute("no goal");
+      return;
+    }
+    const movedX = Math.abs(player.x - route.lastX) >= 1.2;
+    const movedY = Math.abs(player.y - (route.lastY || player.y)) >= 1.2;
+    if (!movedX && !movedY && Math.abs(player.body.velocity.y) < 30) {
+      route.stillMs += delta;
+    } else {
+      route.stillMs = 0;
+      route.lastX = player.x;
+      route.lastY = player.y;
+    }
+    if (route.stillMs > 8000) {
+      failRoute("stuck at " + Math.round(player.x) + " goal " + goal.kind + " " + (goal.index == null ? "" : goal.index));
+      return;
+    }
+    if (goal.kind === "boss") {
+      if (!route.bossDown) {
+        steer(ARENA_LEFT + 80);
+        considerJump(route.holdLeft ? -1 : 1);
+        if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
+          beginBossDefeat(scene);
+          route.bossDown = true;
+          route.waitMs = 0;
+          route.holdLeft = false;
+          route.holdRight = false;
+        }
+        return;
+      }
+      if (!lift || !lift.open) {
+        route.holdLeft = false;
+        route.holdRight = false;
+        route.waitMs += delta;
+        if (route.waitMs > 15000) {
+          failRoute("lift never opened");
+        }
+        return;
+      }
+      steer(LIFT_X + 29);
+      considerJump(route.holdLeft ? -1 : 1);
+      return;
+    }
+    const spec = goalSpec(goal);
+    const onDeck = Math.abs(player.body.bottom - spec.top) < 40;
+    if (onDeck && Math.abs(player.x - spec.x) < 28 && (feetPlanted() || Math.abs(player.body.velocity.y) < 60)) {
+      route.holdLeft = false;
+      route.holdRight = false;
+      if (spec.punch != null) {
+        const cab = cabinets[spec.punch];
+        if (cab && !cab.getData("opened")) {
+          facing = player.x <= cab.x ? 1 : -1;
+          if (punchTimer <= 0 && punchCooldown <= 0) {
+            route.punchTap = true;
+          }
+          return;
+        }
+      }
+      if (spec.kitten != null) {
+        route.kittenHits.push({
+          index: spec.kitten + 1,
+          x: Math.round(player.x),
+          top: Math.round(player.body.bottom)
+        });
+      }
+      route.punchWait = false;
+      route.exitLift = false;
+      route.goal += 1;
+      route.stillMs = 0;
+      const next = route.goals[route.goal];
+      if (next && next.kind === "kitten") {
+        placeRouteKitten(next.index);
+      }
+      return;
+    }
+    const needsLift = spec.top < GROUND_TOP - 40;
+    const deck = needsLift ? liftMoverFor(spec.top, spec.x) : null;
+    if (deck && !onDeck) {
+      const high = deck.mid - deck.amp;
+      const atTop = deck.top - high < 10;
+      const riding = playerCanRide(deck);
+      if (player.body.bottom > GROUND_TOP - 36) {
+        route.exitLift = false;
+      }
+      if (riding && atTop) {
+        route.exitLift = true;
+      }
+      steer(route.exitLift ? spec.x : deck.x);
+      if (!riding && !route.exitLift) {
+        considerJump(route.holdLeft ? -1 : 1);
+      }
+      return;
+    }
+    steer(spec.x);
+    considerJump(route.holdLeft ? -1 : 1);
+  }
+
+  function routeReport() {
+    let title = "";
+    const scene = player && player.scene;
+    if (scene) {
+      const node = scene.children.getByName("results-title");
+      title = node && node.text ? node.text : "";
+    }
+    return {
+      phase: route.phase,
+      done: !!(route.done || ended),
+      fail: route.fail,
+      ended: ended,
+      title: title,
+      floor: activeFloor,
+      airImpulses: route.airImpulses,
+      airSecond: route.airSecond,
+      airPeak: Math.round(route.airPeak * 10) / 10,
+      airJumps: route.airJumps || 0,
+      holdJumps: route.holdJumps || 0,
+      holdImpulses: route.holdImpulses,
+      hasGun: hasGun,
+      ammo: ammo,
+      hasRatchet: hasRatchet,
+      rideRise: Math.round(route.rideRise),
+      highWater: route.highWater == null ? null : Math.round(route.highWater),
+      rideGap: Math.round(route.rideGap * 10) / 10,
+      rideGapLate: Math.round((route.rideGapLate || 0) * 10) / 10,
+      rideSample: route.rideSample || null,
+      kittens: route.kittenHits,
+      bossDown: route.bossDown,
+      liftOpen: !!(lift && lift.open),
+      x: player ? Math.round(player.x) : 0,
+      vx: player && player.body ? Math.round(player.body.velocity.x) : 0,
+      vy: player && player.body ? Math.round(player.body.velocity.y) : 0,
+      goal: route.goal,
+      shotLift: route.shotLift,
+      trace: route.trace.slice()
+    };
+  }
+
   function installTestHook() {
     let enabled = false;
     try {
@@ -7810,6 +8812,89 @@
         }
         const node = scene.children.getByName(name);
         return node && node.text ? node.text : "";
+      },
+      audit: function () {
+        return auditActiveLevel();
+      },
+      bootFloor: function (id) {
+        route.active = false;
+        this.startFloor(id);
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = 0;
+        }
+        const dt = 1000 / 60;
+        for (let i = 0; i < 40 && !player; i += 1) {
+          route._time += dt;
+          this.game.step(route._time, dt);
+        }
+        return !!player;
+      },
+      startRoute: function () {
+        route.active = true;
+        route.god = true;
+        route.done = false;
+        route.fail = "";
+        route.phase = "air";
+        route.timer = 0;
+        route.tapped = 0;
+        route.impulses = 0;
+        route.watching = false;
+        route.second = false;
+        route.prevVy = 0;
+        route.peak = 0;
+        route.wasAir = false;
+        route.airImpulses = 0;
+        route.airSecond = false;
+        route.airPeak = 0;
+        route.jumpEvents = 0;
+        route.jumpLock = 0;
+        route.exitLift = false;
+        route.holdImpulses = 0;
+        route.jumpHeld = false;
+        route.jumpTap = false;
+        route.punchTap = false;
+        route.punchWait = false;
+        route.bossDown = false;
+        route.waitMs = 0;
+        route.stillMs = 0;
+        route.lastX = player ? player.x : 0;
+        route.rideRise = 0;
+        route.rideGap = 0;
+        route.rideGapLate = 0;
+        route.rideBase = null;
+        route.shotLift = false;
+        route._shotNoted = false;
+        route.kittenHits = [];
+        route.trace = [];
+        route.goals = buildRouteGoals();
+        route.goal = 0;
+        route.profile = jumpProfile();
+        return true;
+      },
+      advance: function (frames) {
+        const dt = 1000 / 60;
+        const n = Math.max(1, frames || 1);
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          route._time += dt;
+          this.game.step(route._time, dt);
+          if (route.shotLift && !route._shotNoted) {
+            route._shotNoted = true;
+            return { pause: "lift", report: routeReport() };
+          }
+          if (route.done || ended) {
+            route.done = true;
+            route.active = false;
+            return { pause: "done", report: routeReport() };
+          }
+        }
+        return { pause: "", report: routeReport() };
       }
     };
   }
