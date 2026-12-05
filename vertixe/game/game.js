@@ -1,6 +1,8 @@
 // VertiXe. Floor 1 is the lobby laboratory. Floor 2 is the factory.
-// He can run, jump, and punch. A file cabinet can hand him the Black Cube Gun.
-// On Floor 2, another cabinet hands him the Gear Ratchet, which replaces the fist.
+// Floor 3 is the Power Core. Each floor starts him with his fists.
+// A file cabinet can hand him the Black Cube Gun. On Floor 2, another cabinet
+// hands him the Gear Ratchet, which replaces the fist. On Floor 3 he finds the
+// gun, the ratchet, and then the Plasma Gun, which replaces the cube gun.
 // Gray Rookie Squares patrol and chase on their own platform.
 // ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level. It stays off.
 // A kitten is hiding somewhere. A mini-boss waits in a room at the end of each floor.
@@ -625,6 +627,146 @@
   const CLUE_X = [1100, 3600, 8900, 16000];
 
   // ------------------------------------------------------------
+  // Floor 3, the Power Core
+  //
+  // The tower's energy plant. VertiXe starts with his fists. Cabinets along
+  // the path hand him the Black Cube Gun, the Gear Ratchet, then the Plasma
+  // Gun. The Plasma Gun replaces the cube gun. It does not stack.
+  // Quadra, his sister, is locked near the generators.
+  // ------------------------------------------------------------
+
+  // Hit points at the start of Floor 3. Edge's rescue raised the bar by the
+  // same 50 Blockster's rescue added between Floor 1 and Floor 2.
+  const F3_MAX_HEALTH = 200;
+
+  // Plasma Gun. Unlimited yellow bolts. Two seconds between shots.
+  // 60 is four cube-shots, so a Rookie falls in one hit.
+  const PLASMA_DAMAGE = 60;
+  const PLASMA_COOLDOWN_MS = 2000;
+  const PLASMA_SPEED = 680;
+  const PLASMA_LIFE_MS = 520;
+  const PLASMA_W = 22;
+  const PLASMA_H = 6;
+
+  // Power Rookie. Same hit points as a Junior (ROOKIE_MAX_HP).
+  // His White Cube Gun hits softer, shoves less, and flies slower than the
+  // Black Cube Gun. After a shot, the next one waits 0.5 to 2 seconds.
+  const POWER_ROOKIE_SCORE = 45;
+  const POWER_TOUCH_DAMAGE = 16;
+  const POWER_SIGHT = 340;
+  const POWER_SAFE = 200;
+  const WHITE_CUBE_DAMAGE = 8;
+  const WHITE_CUBE_SPEED = 280;
+  const WHITE_CUBE_KNOCK = 180;
+  const WHITE_CUBE_LIFT = -120;
+  const WHITE_CUBE_SIZE = 10;
+  const POWER_SHOT_MIN_MS = 500;
+  const POWER_SHOT_MAX_MS = 2000;
+
+  // Electric floor panels. Damage is per second while he stands on a live one.
+  const PANEL_TICK_MS = 1000;
+  const YELLOW_PANEL_DPS = 10;
+  const COLOR_PANEL_DPS = 50;
+  const YELLOW_ON_MS = 1100;
+  const YELLOW_OFF_MS = 1500;
+
+  // Tesla coil. Three attacks, then a 3 second repair on the ground.
+  // Weapons do nothing. Only the arena laser hurts it, and only while it is down.
+  // 150 health is five blue hits or ten green hits, so the fight takes several repairs.
+  const COIL_MAX_HP = 150;
+  const COIL_SCORE = 1500;
+  const COIL_W = 96;
+  const COIL_H = 132;
+  const COIL_WARN_MS = 820;
+  const COIL_ZAP_MS = 220;
+  const COIL_SWEEP_MS = 640;
+  const COIL_GAP_MS = 380;
+  const COIL_DROP_MS = 460;
+  const COIL_REPAIR_MS = 3000;
+  const COIL_LASER_CHARGE_MS = 800;
+  const COIL_RISE_MS = 520;
+  const COIL_YELLOW_DAMAGE = 15;
+  const COIL_RED_DAMAGE = 25;
+  const COIL_LASER_GREEN = 15;
+  const COIL_LASER_BLUE = 30;
+  const COIL_FLOAT_LIFT = 250;
+  const COIL_POGO_MS = 1200;
+
+  const QUADRA_TALK_MS = 2600;
+  const QUADRA_SIZE = 40;
+  const QUADRA_RESCUED_TEXT = "Quadra rescued!";
+  const QUADRA_LINES = [
+    "Took you long enough. I already alphabetized his weapons closet.",
+    "VertiXe! I knew you'd come. Also, I knew you'd forget to reload.",
+    "Professor Cube tried to make me evil. I made his coffee maker evil instead.",
+    "Thanks for the rescue. Now hand me something that shoots.",
+    "Four sides, zero quit. Let's go get the others."
+  ];
+
+  const COIL_BREAK_LINES = [
+    "Who designed this?! Oh. Me. I designed this.",
+    "Note to self: lightning plus metal chair equals ouch.",
+    "This is fine. Everything is fine. Everything is ON FIRE, but fine.",
+    "My hair! Wait, I'm a cube. I don't have hair. MY CORNERS!",
+    "You haven't seen the last of me! Mostly because my pogo stick is broken."
+  ];
+
+  const POWER_WRONG_LINES = [
+    "Nope! The toaster just filed a complaint.",
+    "Bzzt. Quadra says that combo makes cold coffee.",
+    "Wrong switches. The generators are booing.",
+    "Try again. Even the sparks look embarrassed."
+  ];
+
+  const CORE_CAT_LINES = [
+    "This generator is warm. I live here now.",
+    "The sparks tickle my whiskers.",
+    "I unplugged nothing. On purpose.",
+    "Battery box: five stars. Would nap again.",
+    "Meow-lts of power."
+  ];
+
+  // Bright electric loop. Short notes, a little bounce, not a scare.
+  const F3_LEVEL_BPM = 112;
+  const F3_LEVEL_MELODY = [
+    0, 76, 79, 0, 84, 79, 76, 72,
+    0, 74, 77, 0, 81, 77, 74, 70,
+    76, 0, 84, 88, 84, 0, 79, 76,
+    74, 0, 72, 74, 76, 0, 79, 76
+  ];
+  const F3_LEVEL_BASS = [
+    40, 0, 40, 52, 40, 0, 47, 40,
+    38, 0, 38, 50, 38, 0, 45, 38,
+    43, 0, 43, 55, 43, 0, 47, 43,
+    40, 0, 45, 40, 38, 0, 40, 47
+  ];
+  const F3_BOSS_BPM = 168;
+  const F3_BOSS_MELODY = [
+    76, 0, 79, 84, 88, 84, 79, 76,
+    74, 76, 79, 0, 84, 79, 76, 72,
+    76, 79, 84, 88, 91, 88, 84, 79,
+    76, 0, 72, 74, 76, 79, 76, 72
+  ];
+  const F3_BOSS_BASS = [
+    40, 40, 52, 40, 40, 0, 47, 40,
+    38, 38, 50, 38, 38, 0, 45, 38,
+    36, 36, 48, 36, 43, 43, 36, 0,
+    35, 35, 47, 40, 38, 0, 40, 40
+  ];
+
+  const F3_PHASE2_X = 4400;
+  const F3_PHASE3_X = 10080;
+  const F3_BOSS_CP_X = 15000;
+  const F3_SWITCH_X0 = 15240;
+  const F3_SWITCH_GAP = 170;
+  const F3_LEVER_X = 15770;
+  const F3_GATE_X = 15960;
+  const F3_BOSS_DOOR_X = 16200;
+  const F3_ARENA_SPAN = 1180;
+
+  const CORE_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Plasma Gun waits 2 seconds     Pause: P or Esc     Mute: M     Music: N";
+
+  // ------------------------------------------------------------
   // Level size
   //
   // The old lobby was 4480 pixels wide. This floor is about three times that,
@@ -721,14 +863,14 @@
     };
   }
 
-  function shelf(x, top, w) {
+  function shelf(x, top, w, color, lip) {
     return {
       x: x,
       y: top,
       w: w,
       h: 22,
-      color: 0x46526c,
-      lip: 0xd5deea,
+      color: color == null ? 0x46526c : color,
+      lip: lip == null ? 0xd5deea : lip,
       oneWay: true
     };
   }
@@ -972,6 +1114,7 @@
 
   let activeFloor = 1;
   let f2Built = null;
+  let f3Built = null;
   let spikeStrips = [];
   let hangingSpecs = [];
   let climbGears = [];
@@ -996,10 +1139,24 @@
   let heldRatchet = null;
   let chargeMeter = null;
   let activePunchRange = PUNCH_RANGE;
+  let hasPlasma = false;
+  let panelMode = "green";
+  let panelContact = false;
+  let panelTickMs = 0;
+  let panelGfx = null;
+  let panelButton = null;
+  let powerSwitches = [];
+  let powerCombo = [true, false, true];
+  let powerLever = null;
+  let laserButton = null;
+  let arenaBeam = null;
 
   function readUnlocked() {
     try {
       const n = parseInt(window.localStorage.getItem(UNLOCK_KEY), 10);
+      if (n >= 3) {
+        return 3;
+      }
       if (n >= 2) {
         return 2;
       }
@@ -1165,8 +1322,162 @@
     return f2Built;
   }
 
+  function buildFloor3() {
+    if (f3Built) {
+      return f3Built;
+    }
+    const arenaLeft = F3_BOSS_DOOR_X + BOSS_DOOR_W + 30;
+    const arenaRight = arenaLeft + F3_ARENA_SPAN;
+    const liftX = arenaRight + 90;
+    const world = liftX + 150;
+    const arenaGroundX = F3_BOSS_DOOR_X - 80;
+    const ammo = AMMO_CABINET_AMOUNT;
+    const climb = makeParkour(11240, GROUND_TOP, "core");
+    const deck = 0x24506a;
+    const deckLip = 0x7dffe0;
+    f3Built = {
+      phase2: F3_PHASE2_X,
+      phase3: F3_PHASE3_X,
+      bossCp: F3_BOSS_CP_X,
+      door: F3_BOSS_DOOR_X,
+      arenaLeft: arenaLeft,
+      arenaRight: arenaRight,
+      liftX: liftX,
+      world: world,
+      solids: [
+        ground(0, 4240),
+        step(640, 928, 180),
+        step(1200, 928, 200),
+        shelf(1680, 928, 160),
+        step(2300, 928, 200),
+        shelf(3260, 928, 300),
+        step(3720, 928, 180),
+
+        ground(4320, 5600),
+        step(4680, 928, 180),
+        shelf(5460, 928, 200),
+        step(6400, 928, 200),
+        shelf(7000, 928, 180),
+        shelf(8580, 928, 560),
+        step(9480, 928, 160),
+
+        ground(10000, arenaGroundX - 10000 + 16),
+        step(10440, 928, 180),
+        shelf(13480, 928, 300),
+        step(14040, 928, 180),
+
+        ground(arenaGroundX, world - arenaGroundX, true),
+        shelf(arenaLeft + 170, GROUND_TOP - 88, 150, deck, deckLip),
+        shelf(arenaLeft + 470, GROUND_TOP - 88, 160, deck, deckLip),
+        shelf(arenaLeft + 800, GROUND_TOP - 88, 150, deck, deckLip)
+      ].concat(climb.solids),
+      cabinets: [
+        { x: 240, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 520, platformTop: GROUND_TOP, kind: "gun" },
+        { x: 900, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 1600, platformTop: GROUND_TOP, kind: "ratchet" },
+        { x: 2200, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 3100, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 4580, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 6200, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 7400, platformTop: GROUND_TOP, kind: "plasma" },
+        { x: 8800, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 10840, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 12440, platformTop: GROUND_TOP, kind: "heal" },
+        { x: 13680, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 14640, platformTop: GROUND_TOP, kind: "heal" }
+      ],
+      rookies: [
+        { x: 2100, platformTop: GROUND_TOP, kind: "power" },
+        { x: 1100, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 1900, platformTop: GROUND_TOP, kind: "power" },
+        { x: 2750, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 3000, platformTop: GROUND_TOP, kind: "power" },
+        { x: 3500, platformTop: GROUND_TOP, kind: "power" },
+        { x: 5000, platformTop: GROUND_TOP, kind: "power" },
+        { x: 6100, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 6800, platformTop: GROUND_TOP, kind: "power" },
+        { x: 7600, platformTop: GROUND_TOP, kind: "power" },
+        { x: 8400, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 9300, platformTop: GROUND_TOP, kind: "power" },
+        { x: 10400, platformTop: GROUND_TOP, kind: "power" },
+        { x: 10950, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 11880, platformTop: GROUND_TOP, kind: "power" },
+        { x: 12320, platformTop: GROUND_TOP, kind: "gear" },
+        { x: 13750, platformTop: GROUND_TOP, kind: "junior" },
+        { x: 14550, platformTop: GROUND_TOP, kind: "power" }
+      ],
+      checkpoints: [
+        { x: 200, platformTop: GROUND_TOP },
+        { x: F3_PHASE2_X, platformTop: GROUND_TOP },
+        { x: F3_PHASE3_X, platformTop: GROUND_TOP },
+        { x: F3_BOSS_CP_X, platformTop: GROUND_TOP }
+      ],
+      // One spot is chosen each run. The climb reuses the Floor 1–2 parkour.
+      // The other three sit on open ground, clear of panels and spikes.
+      kittens: [
+        { x: 1520, platformTop: GROUND_TOP, spot: "generator" },
+        { x: 6650, platformTop: GROUND_TOP, spot: "battery" },
+        { x: 10760, platformTop: GROUND_TOP, spot: "wire" },
+        climb.kitten
+      ],
+      hanging: climb.spikes,
+      gears: [climb.gear],
+      spikes: [
+        { x: 2050, w: 56 },
+        { x: 4480, w: 56 },
+        { x: 7100, w: 56 },
+        { x: 11950, w: 50 }
+      ],
+      // Yellow pulses. Red is rare. Green and blue trade places from one button.
+      // Every strip has a gap or a shelf, so both button colors can be walked.
+      panels: [
+        { x: 3320, w: 200, kind: "yellow", top: GROUND_TOP },
+        { x: 5200, w: 110, kind: "green", top: GROUND_TOP },
+        { x: 5400, w: 110, kind: "blue", top: GROUND_TOP },
+        { x: 5620, w: 110, kind: "green", top: GROUND_TOP },
+        { x: 5820, w: 110, kind: "blue", top: GROUND_TOP },
+        { x: 8680, w: 60, kind: "red", top: GROUND_TOP },
+        { x: 8980, w: 60, kind: "red", top: GROUND_TOP },
+        { x: 12620, w: 110, kind: "green", top: GROUND_TOP },
+        { x: 12840, w: 110, kind: "blue", top: GROUND_TOP },
+        { x: 13060, w: 110, kind: "green", top: GROUND_TOP },
+        { x: 13280, w: 110, kind: "blue", top: GROUND_TOP },
+        { x: 13560, w: 160, kind: "yellow", top: GROUND_TOP }
+      ],
+      panelButton: { x: 4880 },
+      decor: [
+        { x: 1520, kind: "generator" },
+        { x: 6650, kind: "battery" },
+        { x: 10760, kind: "wire" }
+      ]
+    };
+    return f3Built;
+  }
+
   function applyFloor(id) {
-    activeFloor = id === 2 ? 2 : 1;
+    activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
+    if (activeFloor === 3) {
+      const built = buildFloor3();
+      PHASE2_X = built.phase2;
+      PHASE3_X = built.phase3;
+      BOSS_CP_X = built.bossCp;
+      BOSS_DOOR_X = built.door;
+      ARENA_LEFT = built.arenaLeft;
+      ARENA_RIGHT = built.arenaRight;
+      LIFT_X = built.liftX;
+      WORLD_WIDTH = built.world;
+      SOLIDS = built.solids;
+      ROOKIE_SPOTS = built.rookies;
+      CABINETS = built.cabinets;
+      CHECKPOINT_SPOTS = built.checkpoints;
+      const pick = Math.floor(Math.random() * built.kittens.length);
+      KITTEN_SPOT = built.kittens[pick];
+      hangingSpecs = built.hanging;
+      climbGears = built.gears;
+      MAX_HEALTH = F3_MAX_HEALTH;
+      return;
+    }
     if (activeFloor === 2) {
       const built = buildFloor2();
       PHASE2_X = built.phase2;
@@ -1458,6 +1769,60 @@
     wall.fillRect(WORLD_WIDTH - 8, 0, 8, WORLD_HEIGHT);
   }
 
+  function drawCore(scene) {
+    const wall = scene.add.graphics();
+    wall.setDepth(0);
+    wall.fillStyle(0x10161c, 1);
+    wall.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+    wall.fillStyle(0x1a2830, 1);
+    for (let x = 40; x < WORLD_WIDTH; x += 220) {
+      wall.fillRoundedRect(x, 70, 46, GROUND_TOP - 120, 8);
+      wall.fillStyle(0xf5e27a, 0.9);
+      wall.fillRect(x + 16, 90, 14, 28);
+      wall.fillStyle(0x49e0c2, 0.85);
+      wall.fillRect(x + 16, 130, 14, 18);
+      wall.fillStyle(0x1a2830, 1);
+      wall.fillRect(x + 8, GROUND_TOP - 70, 30, 10);
+    }
+    wall.fillStyle(0x49e0c2, 0.35);
+    for (let x = 0; x < WORLD_WIDTH; x += 48) {
+      wall.fillRect(x, GROUND_TOP - 18, 24, 4);
+    }
+    if (f3Built) {
+      for (let i = 0; i < f3Built.decor.length; i += 1) {
+        const decor = f3Built.decor[i];
+        if (decor.kind === "generator") {
+          wall.fillStyle(0x24343c, 1);
+          wall.fillRoundedRect(decor.x - 34, GROUND_TOP - 78, 68, 78, 6);
+          wall.fillStyle(0xf5c14a, 0.95);
+          wall.fillRect(decor.x - 16, GROUND_TOP - 62, 32, 14);
+          wall.fillStyle(0xfff1a8, 0.8);
+          wall.fillCircle(decor.x, GROUND_TOP - 92, 8);
+        } else if (decor.kind === "battery") {
+          wall.fillStyle(0x1c2830, 1);
+          wall.fillRoundedRect(decor.x - 28, GROUND_TOP - 46, 56, 46, 4);
+          wall.fillStyle(0x49e07a, 1);
+          wall.fillRect(decor.x - 18, GROUND_TOP - 34, 36, 22);
+          wall.fillStyle(0xd7ffe8, 1);
+          wall.fillRect(decor.x - 6, GROUND_TOP - 54, 12, 10);
+        } else {
+          wall.lineStyle(3, 0xf5e27a, 0.95);
+          wall.beginPath();
+          wall.moveTo(decor.x + 30, GROUND_TOP - 120);
+          wall.lineTo(decor.x + 8, GROUND_TOP - 70);
+          wall.lineTo(decor.x + 36, GROUND_TOP - 70);
+          wall.lineTo(decor.x + 10, GROUND_TOP - 16);
+          wall.strokePath();
+          wall.fillStyle(0xfff6c2, 0.9);
+          wall.fillCircle(decor.x + 18, GROUND_TOP - 78, 4);
+        }
+      }
+    }
+    wall.fillStyle(0x0c1014, 1);
+    wall.fillRect(0, 0, 8, WORLD_HEIGHT);
+    wall.fillRect(WORLD_WIDTH - 8, 0, 8, WORLD_HEIGHT);
+  }
+
   function addSolid(scene, group, solid) {
     const block = group.create(
       solid.x + solid.w / 2,
@@ -1526,6 +1891,11 @@
         spots.push(["kitten-spot", f2Built.kittens[i].x, f2Built.kittens[i].platformTop]);
       }
     }
+    if (activeFloor === 3 && f3Built) {
+      for (let i = 0; i < f3Built.kittens.length; i += 1) {
+        spots.push(["kitten-spot", f3Built.kittens[i].x, f3Built.kittens[i].platformTop]);
+      }
+    }
     for (let i = 0; i < spots.length; i += 1) {
       if (!platformUnder(spots[i][1], spots[i][2])) {
         console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
@@ -1569,6 +1939,19 @@
       addSign(scene, BOSS_CP_X - 180, 790, "GEAR BAY");
       addSign(scene, CLUE_X[3] - 20, 820, "GEAR LOCK");
       addSign(scene, 6480, 860, "GEAR RATCHET");
+    } else if (activeFloor === 3) {
+      addSign(scene, 48, 790, "POWER CORE");
+      const note = scene.add.text(48, 822, "Fists first. Punch cabinets for the gun, the ratchet, then the plasma gun.", {
+        fontFamily: FONT,
+        fontSize: "16px",
+        color: "#c9cfdb"
+      });
+      note.setDepth(4);
+      addSign(scene, PHASE2_X + 40, 790, "GENERATOR HALL");
+      addSign(scene, 7240, 860, "PLASMA GUN");
+      addSign(scene, PHASE3_X + 40, 790, "SPARK YARD");
+      addSign(scene, F3_SWITCH_X0 - 40, 790, "QUADRA'S CELL");
+      addSign(scene, 4840, 860, "PANEL BUTTON");
     } else {
       addSign(scene, 48, 790, "LOBBY LABORATORY");
       const note = scene.add.text(48, 822, "Punch a file cabinet", {
@@ -1585,7 +1968,7 @@
     const bar = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT - HINT_BAR_HEIGHT / 2, VIEW_WIDTH, HINT_BAR_HEIGHT, 0x090b10, 0.78);
     bar.setScrollFactor(0);
     bar.setDepth(20);
-    const hintCopy = activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
+    const hintCopy = activeFloor === 3 ? CORE_HINT : activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
     hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, hintCopy, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -1930,6 +2313,11 @@
     if (!ammoText) {
       return;
     }
+    if (hasPlasma) {
+      ammoText.setText("∞");
+      ammoText.setColor("#ffe14a");
+      return;
+    }
     ammoText.setText(shown(ammo));
     ammoText.setColor(ammo <= 0 ? "#ffb086" : "#f4f6fb");
   }
@@ -1985,6 +2373,9 @@
   }
 
   function grantGun(startAmmo) {
+    if (hasPlasma) {
+      return 0;
+    }
     const first = !hasGun;
     hasGun = true;
     if (first) {
@@ -2030,6 +2421,43 @@
     g.fillRect(s / 2 - 2, 6, 4, 6);
     g.fillRect(s / 2 - 2, s - 12, 4, 6);
     g.generateTexture("gear-rookie", s, s);
+    g.destroy();
+  }
+
+  function makePowerRookieTexture(scene) {
+    if (scene.textures.exists("power-rookie")) {
+      return;
+    }
+    const s = ROOKIE_SIZE;
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0x1a3c4a, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0x12303c, 1);
+    g.fillRect(3, 3, s - 6, s - 6);
+    g.fillStyle(0xf5e27a, 1);
+    g.fillTriangle(s / 2, 6, s / 2 - 7, s / 2 + 1, s / 2 + 2, s / 2 - 1);
+    g.fillTriangle(s / 2, s - 6, s / 2 + 7, s / 2 - 1, s / 2 - 2, s / 2 + 1);
+    g.fillStyle(0xf7f8fb, 1);
+    g.fillRect(s - 10, s / 2 - 3, 8, 6);
+    g.fillStyle(0x8be9ff, 1);
+    g.fillRect(4, s - 7, s - 14, 3);
+    g.generateTexture("power-rookie", s, s);
+    g.destroy();
+  }
+
+  function makePlasmaTexture(scene) {
+    if (scene.textures.exists("plasma-icon")) {
+      return;
+    }
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    g.fillStyle(0xf5e27a, 1);
+    g.fillRoundedRect(1, 6, 20, 7, 2);
+    g.fillRect(6, 12, 5, 6);
+    g.fillStyle(0xfff6c2, 1);
+    g.fillRect(14, 8, 8, 3);
+    g.fillStyle(0x49e0c2, 1);
+    g.fillRect(3, 8, 4, 3);
+    g.generateTexture("plasma-icon", 24, 18);
     g.destroy();
   }
 
@@ -2246,6 +2674,9 @@
     if (kind === "junior") {
       return JUNIOR_SCORE;
     }
+    if (kind === "power") {
+      return POWER_ROOKIE_SCORE;
+    }
     return ROOKIE_SCORE;
   }
 
@@ -2257,7 +2688,7 @@
 
   function spawnRookie(scene, solids, spot) {
     const kind = spot.kind || "rookie";
-    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : "rookie";
+    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : kind === "power" ? "power-rookie" : "rookie";
     const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
     const sprite = scene.physics.add.sprite(spot.x, spawnY, texture);
     sprite.setCollideWorldBounds(true);
@@ -2321,7 +2752,8 @@
       knockSpeed: ROOKIE_HIT_KNOCKBACK,
       meterBack: null,
       meterFill: null,
-      safeHold: false
+      safeHold: false,
+      shotWait: kind === "power" ? 400 : 0
     });
     const made = rookies[rookies.length - 1];
     if (kind === "gear") {
@@ -2385,6 +2817,10 @@
   }
 
   function addBlocksterCage(scene) {
+    if (activeFloor === 3) {
+      addQuadraCage(scene);
+      return;
+    }
     if (activeFloor === 2) {
       addEdgeCage(scene);
       return;
@@ -2477,7 +2913,7 @@
 
   function finishCageBreak(scene) {
     blockster.state = "talk";
-    blockster.timer = blockster.who === "edge" ? EDGE_TALK_MS : BLOCKSTER_TALK_MS;
+    blockster.timer = blockster.who === "quadra" ? QUADRA_TALK_MS : blockster.who === "edge" ? EDGE_TALK_MS : BLOCKSTER_TALK_MS;
     blockster.talked = true;
     blockster.sprite.setDepth(8);
     blockster.left.setDepth(9);
@@ -2487,7 +2923,7 @@
       x: blockster.freeX,
       duration: 260
     });
-    const line = blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
+    const line = blockster.who === "quadra" ? blockster.line : blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
     showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, line, "mid");
     playSound("rescue");
   }
@@ -2515,8 +2951,8 @@
       blockster.timer -= delta;
       if (blockster.timer <= 0) {
         clearSpeech();
-        const banner = blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
-        const bannerColor = blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
+        const banner = blockster.who === "quadra" ? QUADRA_RESCUED_TEXT : blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
+        const bannerColor = blockster.who === "quadra" ? "#3cba6a" : blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
         floatText(scene, x, blockster.baseY - 70, banner, bannerColor, 18);
         blockster.state = "banner";
         blockster.timer = LIFT_AFTER_RESCUE_MS;
@@ -2677,7 +3113,857 @@
     addArenaWall(scene);
   }
 
+  function yellowPanelsLive(now) {
+    const cycle = YELLOW_ON_MS + YELLOW_OFF_MS;
+    return (now % cycle) < YELLOW_ON_MS;
+  }
+
+  function panelIsLive(panel, now) {
+    if (panel.kind === "red") {
+      return true;
+    }
+    if (panel.kind === "yellow") {
+      return yellowPanelsLive(now);
+    }
+    if (panel.kind === "green") {
+      return panelMode === "green";
+    }
+    if (panel.kind === "blue") {
+      return panelMode === "blue";
+    }
+    return false;
+  }
+
+  function panelDamageAmount(panel) {
+    if (panel.kind === "yellow") {
+      return YELLOW_PANEL_DPS;
+    }
+    if (panel.kind === "red") {
+      return Math.round(MAX_HEALTH / 2);
+    }
+    return COLOR_PANEL_DPS;
+  }
+
+  function paintPanelButton() {
+    if (!panelButton) {
+      return;
+    }
+    const liveGreen = panelMode === "green";
+    panelButton.lamp.setFillStyle(liveGreen ? 0x3cba6a : 0x3d7fe2, 1);
+    panelButton.word.setText(liveGreen ? "GREEN LIVE" : "BLUE LIVE");
+    panelButton.word.setColor(liveGreen ? "#b6f3c8" : "#b7d4ff");
+    panelButton.root.setData("mode", panelMode);
+  }
+
+  function addCorePanels(scene) {
+    if (!f3Built) {
+      return;
+    }
+    panelMode = "green";
+    panelGfx = scene.add.graphics();
+    panelGfx.setDepth(3);
+    panelGfx.setName("panels");
+    const x = f3Built.panelButton.x;
+    const root = scene.add.container(x, GROUND_TOP - 78);
+    root.setDepth(6);
+    root.setName("panel-button");
+    const plate = scene.add.rectangle(0, 0, 36, 48, 0x1a242c);
+    plate.setStrokeStyle(3, 0xd5deea, 1);
+    const lamp = scene.add.circle(0, -6, 12, 0x3cba6a, 1);
+    lamp.setStrokeStyle(3, 0xf4f6fb, 1);
+    const word = scene.add.text(0, 36, "GREEN LIVE", {
+      fontFamily: FONT,
+      fontSize: "13px",
+      fontStyle: "bold",
+      color: "#b6f3c8"
+    });
+    word.setOrigin(0.5, 0);
+    root.add([plate, lamp]);
+    scene.add.existing(word);
+    word.setPosition(x, GROUND_TOP - 78 + 28);
+    word.setDepth(7);
+    panelButton = { x: x, root: root, lamp: lamp, word: word };
+    paintPanelButton();
+    paintPanels(scene.time.now);
+  }
+
+  function paintPanels(now) {
+    if (!panelGfx || !f3Built) {
+      return;
+    }
+    const g = panelGfx;
+    g.clear();
+    const rows = f3Built.panels;
+    for (let i = 0; i < rows.length; i += 1) {
+      const panel = rows[i];
+      const live = panelIsLive(panel, now);
+      let color = 0xf5e27a;
+      if (panel.kind === "red") {
+        color = 0xe23d3d;
+      } else if (panel.kind === "green") {
+        color = 0x3cba6a;
+      } else if (panel.kind === "blue") {
+        color = 0x3d7fe2;
+      }
+      if (!live) {
+        g.fillStyle(0x14181e, 0.92);
+        g.fillRect(panel.x, panel.top - 8, panel.w, 8);
+        g.lineStyle(2, color, 0.45);
+        g.strokeRect(panel.x + 1, panel.top - 8, panel.w - 2, 8);
+        continue;
+      }
+      const pulse = 0.75 + Math.sin(now / 90 + i) * 0.25;
+      g.fillStyle(color, 0.35 * pulse);
+      g.fillRect(panel.x - 4, panel.top - 16, panel.w + 8, 18);
+      g.fillStyle(color, 0.95);
+      g.fillRect(panel.x, panel.top - 10, panel.w, 10);
+      g.fillStyle(0xfff6c2, 0.85);
+      g.fillRect(panel.x + 4, panel.top - 7, Math.max(8, panel.w - 8), 3);
+    }
+  }
+
+  function panelUnderPlayer(now) {
+    if (!player || !player.body || !f3Built) {
+      return null;
+    }
+    const feet = player.body.bottom;
+    const left = player.x - PLAYER_SIZE / 2 + 4;
+    const right = player.x + PLAYER_SIZE / 2 - 4;
+    const rows = f3Built.panels;
+    for (let i = 0; i < rows.length; i += 1) {
+      const panel = rows[i];
+      if (!panelIsLive(panel, now)) {
+        continue;
+      }
+      if (right <= panel.x || left >= panel.x + panel.w) {
+        continue;
+      }
+      if (feet >= panel.top - 14 && feet <= panel.top + 10) {
+        return panel;
+      }
+    }
+    return null;
+  }
+
+  function updatePanels(scene, delta) {
+    if (activeFloor !== 3 || !f3Built || ended) {
+      return;
+    }
+    const now = scene.time.now;
+    paintPanels(now);
+    const panel = panelUnderPlayer(now);
+    if (!panel) {
+      panelContact = false;
+      panelTickMs = 0;
+      return;
+    }
+    if (!panelContact) {
+      panelContact = true;
+      panelTickMs = PANEL_TICK_MS;
+      hurt(player.x, panelDamageAmount(panel), true);
+      return;
+    }
+    panelTickMs -= delta;
+    if (panelTickMs <= 0) {
+      panelTickMs += PANEL_TICK_MS;
+      hurt(player.x, panelDamageAmount(panel), true);
+    }
+  }
+
+  function beginPowerPuzzle() {
+    powerCombo = [];
+    do {
+      powerCombo = [Math.random() < 0.5, Math.random() < 0.5, Math.random() < 0.5];
+    } while (!powerCombo[0] && !powerCombo[1] && !powerCombo[2]);
+    puzzleSolved = false;
+    puzzleProgress = 0;
+  }
+
+  function paintPowerSwitch(sw) {
+    sw.lamp.setFillStyle(sw.on ? 0xfff1a8 : 0x2a2418, 1);
+    sw.lamp.setAlpha(sw.on ? 1 : 0.85);
+    sw.word.setText(sw.on ? "ON" : "OFF");
+    sw.word.setColor(sw.on ? "#ffe14a" : "#8b93a3");
+    sw.root.setData("on", sw.on);
+  }
+
+  function addPowerPuzzle(scene) {
+    powerSwitches = [];
+    for (let i = 0; i < 3; i += 1) {
+      const x = F3_SWITCH_X0 + i * F3_SWITCH_GAP;
+      const root = scene.add.container(x, GROUND_TOP - 36);
+      root.setDepth(6);
+      root.setName("power-switch");
+      const plate = scene.add.rectangle(0, 0, 44, 52, 0x1a242c);
+      plate.setStrokeStyle(3, 0x49e0c2, 0.9);
+      const lamp = scene.add.circle(0, -8, 10, 0x2a2418, 1);
+      lamp.setStrokeStyle(2, 0xf5e27a, 0.8);
+      const num = scene.add.text(0, -30, String(i + 1), {
+        fontFamily: FONT,
+        fontSize: "16px",
+        fontStyle: "bold",
+        color: "#f4f6fb"
+      });
+      num.setOrigin(0.5, 1);
+      root.add([plate, lamp, num]);
+      const word = scene.add.text(x, GROUND_TOP - 8, "OFF", {
+        fontFamily: FONT,
+        fontSize: "12px",
+        fontStyle: "bold",
+        color: "#8b93a3"
+      });
+      word.setOrigin(0.5, 0);
+      word.setDepth(7);
+      const sw = { index: i, x: x, on: false, root: root, lamp: lamp, word: word };
+      paintPowerSwitch(sw);
+      powerSwitches.push(sw);
+    }
+    const lever = scene.add.container(F3_LEVER_X, GROUND_TOP - 40);
+    lever.setDepth(6);
+    lever.setName("power-lever");
+    const base = scene.add.rectangle(0, 16, 28, 16, 0x3a4654);
+    const arm = scene.add.rectangle(0, -8, 8, 36, 0xf0c14a);
+    const knob = scene.add.circle(0, -24, 8, 0xffe14a);
+    const label = scene.add.text(0, -48, "TRY", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#ffe14a"
+    });
+    label.setOrigin(0.5, 1);
+    lever.add([base, arm, knob, label]);
+    powerLever = { x: F3_LEVER_X, root: lever };
+    addCellGate(scene);
+  }
+
+  function addCellGate(scene) {
+    const w = 34;
+    const h = 240;
+    const x = F3_GATE_X;
+    const y = GROUND_TOP - h;
+    const visual = scene.add.rectangle(x + w / 2, y + h / 2, w, h, 0x10241c);
+    visual.setStrokeStyle(4, 0x3cba6a, 0.95);
+    visual.setDepth(6);
+    visual.setName("cell-gate");
+    const bar = scene.add.rectangle(x + w / 2, y + 28, w - 8, 12, 0x3cba6a);
+    bar.setDepth(7);
+    const label = scene.add.text(x + w / 2, y + h / 2, "CELL", {
+      fontFamily: FONT,
+      fontSize: "13px",
+      fontStyle: "bold",
+      color: "#b6f3c8"
+    });
+    label.setOrigin(0.5);
+    label.setDepth(7);
+    const body = solidsGroup.create(x + w / 2, y + h / 2, textureFor(scene, 0x10241c));
+    body.setDisplaySize(w, h);
+    body.refreshBody();
+    body.setVisible(false);
+    scene.physics.add.collider(player, body);
+    const record = { x: x, y: y, w: w, h: h, gate: true };
+    dynamicSolids.push(record);
+    puzzleGate = {
+      x: x,
+      y: y,
+      w: w,
+      h: h,
+      visual: visual,
+      bar: bar,
+      label: label,
+      body: body,
+      record: record,
+      open: false
+    };
+  }
+
+  function comboMatches() {
+    if (powerSwitches.length < 3) {
+      return false;
+    }
+    for (let i = 0; i < 3; i += 1) {
+      if (!!powerSwitches[i].on !== !!powerCombo[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function togglePowerSwitch(sw) {
+    if (!sw || puzzleSolved) {
+      return;
+    }
+    sw.on = !sw.on;
+    paintPowerSwitch(sw);
+    playSound("switch");
+  }
+
+  function pullPowerLever(scene) {
+    if (!powerLever || puzzleSolved) {
+      return;
+    }
+    if (comboMatches()) {
+      openPuzzleGate(scene);
+      return;
+    }
+    playSound("buzz");
+    const line = POWER_WRONG_LINES[Math.floor(Math.random() * POWER_WRONG_LINES.length)];
+    showSpeech(scene, powerLever.x, GROUND_TOP - 90, line, "above");
+  }
+
+  function punchCoreGadgets() {
+    if (activeFloor !== 3 || !player) {
+      return false;
+    }
+    const scene = player.scene;
+    if (!puzzleSolved) {
+      for (let i = 0; i < powerSwitches.length; i += 1) {
+        const sw = powerSwitches[i];
+        if (punchOverlapsBox(sw.x, GROUND_TOP - 36, 28, 32)) {
+          togglePowerSwitch(sw);
+          return true;
+        }
+      }
+      if (powerLever && punchOverlapsBox(powerLever.x, GROUND_TOP - 40, 24, 40)) {
+        pullPowerLever(scene);
+        return true;
+      }
+    }
+    if (panelButton && punchOverlapsBox(panelButton.x, GROUND_TOP - 78, 24, 30)) {
+      panelMode = panelMode === "green" ? "blue" : "green";
+      paintPanelButton();
+      playSound("switch");
+      return true;
+    }
+    if (laserButton && boss && !boss.beaten &&
+        punchOverlapsBox(laserButton.x, GROUND_TOP - 46, 26, 30)) {
+      boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
+      paintLaserButton();
+      playSound("switch");
+      return true;
+    }
+    return false;
+  }
+
+  function paintLaserButton() {
+    if (!laserButton || !boss) {
+      return;
+    }
+    const blue = boss.laserColor === "blue";
+    laserButton.lamp.setFillStyle(blue ? 0x3d7fe2 : 0x3cba6a, 1);
+    laserButton.word.setText(blue ? "BLUE 30" : "GREEN 15");
+    laserButton.word.setColor(blue ? "#b7d4ff" : "#b6f3c8");
+  }
+
+  function arenaZones() {
+    const span = ARENA_RIGHT - ARENA_LEFT;
+    const w = span / 5;
+    const zones = [];
+    for (let i = 0; i < 5; i += 1) {
+      zones.push({ x: ARENA_LEFT + i * w, w: w });
+    }
+    return zones;
+  }
+
+  function playerOnArenaGround() {
+    if (!player || !player.body) {
+      return false;
+    }
+    if (player.x < ARENA_LEFT + 8 || player.x > ARENA_RIGHT - 8) {
+      return false;
+    }
+    return player.body.bottom > GROUND_TOP - 22;
+  }
+
+  function applyCoilDamage(amount) {
+    if (!boss || boss.kind !== "coil" || boss.beaten || !boss.started) {
+      return false;
+    }
+    if (boss.state !== "repair" || !boss.onGround) {
+      return false;
+    }
+    const before = boss.hp;
+    const dealt = Math.min(before, amount);
+    boss.hp = Math.max(0, before - dealt);
+    boss.flash = BOSS_FLASH_MS;
+    showDamage(boss.root.scene, boss.x, boss.y - COIL_H / 2, dealt, "enemy");
+    updateBossBar();
+    if (boss.hp <= 0) {
+      beginBossDefeat(boss.root.scene);
+    }
+    return true;
+  }
+
+  function fireArenaLaser(scene) {
+    if (!boss || boss.laserFired) {
+      return;
+    }
+    boss.laserFired = true;
+    const blue = boss.laserColor === "blue";
+    const damage = blue ? COIL_LASER_BLUE : COIL_LASER_GREEN;
+    const color = blue ? 0x3d7fe2 : 0x3cba6a;
+    if (arenaBeam) {
+      arenaBeam.destroy();
+    }
+    arenaBeam = scene.add.rectangle((ARENA_LEFT + ARENA_RIGHT) / 2, GROUND_TOP - 16, ARENA_RIGHT - ARENA_LEFT, 18, color, 0.9);
+    arenaBeam.setDepth(11);
+    arenaBeam.setName("arena-laser");
+    scene.tweens.add({
+      targets: arenaBeam,
+      alpha: 0,
+      duration: 280,
+      onComplete: function () {
+        if (arenaBeam) {
+          arenaBeam.destroy();
+          arenaBeam = null;
+        }
+      }
+    });
+    if (playerOnArenaGround()) {
+      hurt(player.x, damage, false);
+    }
+    applyCoilDamage(damage);
+    playSound("shot");
+  }
+
+  function pickCoilAttack() {
+    boss.attack = Math.random() < 0.5 ? "yellow" : "red";
+    boss.attacksLeft -= 1;
+    boss.hitPlayer = false;
+    if (boss.attack === "yellow") {
+      const flags = [false, false, false, false, false];
+      let n = 0;
+      while (n < 3) {
+        const i = Math.floor(Math.random() * 5);
+        if (!flags[i]) {
+          flags[i] = true;
+          n += 1;
+        }
+      }
+      boss.zoneFlags = flags;
+      boss.state = "yellow-warn";
+    } else {
+      boss.sweepFromLeft = Math.random() < 0.5;
+      boss.sweepT = 0;
+      boss.state = "red-warn";
+    }
+    boss.timer = COIL_WARN_MS;
+    playSound("telegraph");
+  }
+
+  function paintCoilWarnings(scene) {
+    if (!boss || !boss.warnGfx) {
+      return;
+    }
+    const g = boss.warnGfx;
+    g.clear();
+    if (boss.state === "yellow-warn" || boss.state === "yellow-zap") {
+      const zones = arenaZones();
+      for (let i = 0; i < zones.length; i += 1) {
+        if (!boss.zoneFlags[i]) {
+          continue;
+        }
+        const hot = boss.state === "yellow-zap";
+        g.fillStyle(hot ? 0xfff6c2 : 0xf5e27a, hot ? 0.85 : 0.35);
+        g.fillRect(zones[i].x + 6, GROUND_TOP - 14, zones[i].w - 12, 12);
+        g.lineStyle(2, 0xffe14a, 0.95);
+        g.strokeRect(zones[i].x + 6, GROUND_TOP - 14, zones[i].w - 12, 12);
+      }
+    }
+    if (boss.state === "red-warn" || boss.state === "red-sweep") {
+      const y = GROUND_TOP - 28;
+      g.lineStyle(boss.state === "red-sweep" ? 8 : 3, 0xe23d3d, boss.state === "red-sweep" ? 0.95 : 0.7);
+      if (boss.state === "red-warn") {
+        g.lineBetween(ARENA_LEFT + 8, y, ARENA_RIGHT - 8, y);
+      } else {
+        const t = boss.sweepT;
+        const x = boss.sweepFromLeft
+          ? ARENA_LEFT + 8 + (ARENA_RIGHT - ARENA_LEFT - 16) * t
+          : ARENA_RIGHT - 8 - (ARENA_RIGHT - ARENA_LEFT - 16) * t;
+        g.lineBetween(x, y - 36, x, y + 10);
+      }
+    }
+    if (boss.state === "repair" && !boss.laserFired) {
+      const charged = 1 - Math.max(0, boss.timer - (COIL_REPAIR_MS - COIL_LASER_CHARGE_MS)) / COIL_LASER_CHARGE_MS;
+      const blue = boss.laserColor === "blue";
+      g.fillStyle(blue ? 0x3d7fe2 : 0x3cba6a, 0.25 + 0.55 * Math.max(0, charged));
+      g.fillRect(ARENA_LEFT + 8, GROUND_TOP - 20, (ARENA_RIGHT - ARENA_LEFT - 16) * Math.max(0.05, charged), 10);
+    }
+  }
+
+  function yellowZapHits() {
+    if (!playerOnArenaGround() || !boss.zoneFlags) {
+      return false;
+    }
+    const zones = arenaZones();
+    for (let i = 0; i < zones.length; i += 1) {
+      if (!boss.zoneFlags[i]) {
+        continue;
+      }
+      if (player.x >= zones[i].x && player.x <= zones[i].x + zones[i].w) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function redSweepHits() {
+    if (!player || !player.body) {
+      return false;
+    }
+    const t = boss.sweepT;
+    const x = boss.sweepFromLeft
+      ? ARENA_LEFT + 8 + (ARENA_RIGHT - ARENA_LEFT - 16) * t
+      : ARENA_RIGHT - 8 - (ARENA_RIGHT - ARENA_LEFT - 16) * t;
+    const feet = player.body.bottom;
+    if (feet < GROUND_TOP - 70) {
+      return false;
+    }
+    return Math.abs(player.x - x) < 22 && feet > GROUND_TOP - 64;
+  }
+
+  function layoutCoil() {
+    boss.root.x = boss.x + (boss.shakeX || 0);
+    boss.root.y = boss.y;
+    if (boss.shadow) {
+      boss.shadow.setPosition(boss.x, GROUND_TOP);
+      const lift = Math.max(0, (boss.floatY - boss.y) / COIL_FLOAT_LIFT);
+      boss.shadow.setAlpha(0.15 + 0.25 * (1 - lift));
+      boss.shadow.setScale(1.1 - lift * 0.35, 1);
+    }
+    if (boss.sparks) {
+      for (let i = 0; i < boss.sparks.length; i += 1) {
+        const spark = boss.sparks[i];
+        const wobble = Math.sin(boss.root.scene.time.now / 40 + i) * 10;
+        spark.setPosition(wobble, -20 + i * 16);
+        spark.setAlpha(boss.onGround || boss.state === "repair" ? 1 : 0.45);
+      }
+    }
+  }
+
+  function addCoilBoss(scene) {
+    makeProfessorTexture(scene);
+    const homeX = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    const floatY = GROUND_TOP - COIL_FLOAT_LIFT;
+    const root = scene.add.container(homeX, floatY);
+    root.setDepth(10);
+    root.setName("boss");
+    const mast = scene.add.rectangle(0, 10, 28, COIL_H - 36, 0x24343c);
+    mast.setStrokeStyle(3, 0x49e0c2, 0.8);
+    const ringA = scene.add.rectangle(0, -20, 70, 10, 0xf5e27a);
+    const ringB = scene.add.rectangle(0, 8, 58, 8, 0x49e0c2);
+    const base = scene.add.rectangle(0, COIL_H / 2 - 16, COIL_W, 22, 0x1a242c);
+    base.setStrokeStyle(3, 0xf5e27a, 0.9);
+    const dome = scene.add.circle(0, -COIL_H / 2 + 28, 24, 0x102028, 0.95);
+    dome.setStrokeStyle(3, 0xf5e27a, 0.95);
+    const professor = scene.add.image(0, -COIL_H / 2 + 24, "professor");
+    const sparks = [];
+    for (let i = 0; i < 3; i += 1) {
+      const spark = scene.add.circle(0, 0, 3, i % 2 ? 0xffe14a : 0x8be9ff, 0.95);
+      sparks.push(spark);
+    }
+    root.add([base, mast, ringA, ringB, dome, professor].concat(sparks));
+    const shadowEllipse = scene.add.ellipse(homeX, GROUND_TOP, 90, 16, 0x000000, 0.28);
+    shadowEllipse.setDepth(4);
+    const warn = scene.add.graphics();
+    warn.setDepth(5);
+    warn.setName("coil-warning");
+    const lx = ARENA_LEFT + 78;
+    const lroot = scene.add.container(lx, GROUND_TOP - 46);
+    lroot.setDepth(6);
+    lroot.setName("laser-button");
+    const plate = scene.add.rectangle(0, 0, 40, 36, 0x1a242c);
+    plate.setStrokeStyle(3, 0xf4f6fb, 0.9);
+    const lamp = scene.add.circle(0, -2, 10, 0x3cba6a, 1);
+    lroot.add([plate, lamp]);
+    const word = scene.add.text(lx, GROUND_TOP - 16, "GREEN 15", {
+      fontFamily: FONT,
+      fontSize: "12px",
+      fontStyle: "bold",
+      color: "#b6f3c8"
+    });
+    word.setOrigin(0.5, 0);
+    word.setDepth(7);
+    laserButton = { x: lx, root: lroot, lamp: lamp, word: word };
+    boss = {
+      kind: "coil",
+      root: root,
+      body: mast,
+      professor: professor,
+      sparks: sparks,
+      shadow: shadowEllipse,
+      warnGfx: warn,
+      x: homeX,
+      y: floatY,
+      homeX: homeX,
+      floatY: floatY,
+      groundY: GROUND_TOP - 58,
+      w: COIL_W,
+      h: COIL_H,
+      state: "asleep",
+      hp: COIL_MAX_HP,
+      maxHp: COIL_MAX_HP,
+      timer: 0,
+      started: false,
+      beaten: false,
+      shakeX: 0,
+      flash: 0,
+      attacksLeft: 3,
+      attack: "",
+      zoneFlags: [false, false, false, false, false],
+      laserColor: "green",
+      laserFired: false,
+      onGround: false,
+      sweepFromLeft: true,
+      sweepT: 0,
+      hitPlayer: false,
+      dropFrom: floatY,
+      professorFree: false,
+      cheered: false
+    };
+    paintLaserButton();
+  }
+
+  function updateCoilBoss(scene, delta, time) {
+    if (!boss) {
+      return;
+    }
+    if (boss.flash > 0) {
+      boss.flash = Math.max(0, boss.flash - delta);
+    }
+    if (boss.state === "asleep" || boss.state === "wait") {
+      boss.y = boss.floatY + Math.sin(time / 280) * 6;
+      boss.onGround = false;
+      if (boss.warnGfx) {
+        boss.warnGfx.clear();
+      }
+      layoutCoil();
+      return;
+    }
+    if (boss.state === "intro") {
+      boss.timer -= delta;
+      boss.y = boss.floatY;
+      if (boss.timer <= 0) {
+        boss.attacksLeft = 3;
+        pickCoilAttack();
+      }
+    } else if (boss.state === "yellow-warn") {
+      boss.timer -= delta;
+      boss.shakeX = Math.sin(time / 30) * 4;
+      if (boss.timer <= 0) {
+        boss.state = "yellow-zap";
+        boss.timer = COIL_ZAP_MS;
+        boss.hitPlayer = false;
+        if (yellowZapHits()) {
+          boss.hitPlayer = true;
+          hurt(boss.x, COIL_YELLOW_DAMAGE, false);
+        }
+      }
+    } else if (boss.state === "yellow-zap") {
+      boss.timer -= delta;
+      if (boss.timer <= 0) {
+        finishCoilAttack();
+      }
+    } else if (boss.state === "red-warn") {
+      boss.timer -= delta;
+      boss.shakeX = Math.sin(time / 24) * 3;
+      if (boss.timer <= 0) {
+        boss.state = "red-sweep";
+        boss.timer = COIL_SWEEP_MS;
+        boss.sweepT = 0;
+        boss.hitPlayer = false;
+      }
+    } else if (boss.state === "red-sweep") {
+      boss.timer -= delta;
+      boss.sweepT = 1 - Math.max(0, boss.timer) / COIL_SWEEP_MS;
+      if (!boss.hitPlayer && redSweepHits()) {
+        boss.hitPlayer = true;
+        hurt(player.x, COIL_RED_DAMAGE, false);
+      }
+      if (boss.timer <= 0) {
+        finishCoilAttack();
+      }
+    } else if (boss.state === "gap") {
+      boss.timer -= delta;
+      boss.shakeX = 0;
+      if (boss.timer <= 0) {
+        pickCoilAttack();
+      }
+    } else if (boss.state === "drop") {
+      boss.timer -= delta;
+      const t = 1 - Math.max(0, boss.timer) / COIL_DROP_MS;
+      boss.y = boss.dropFrom + (boss.groundY - boss.dropFrom) * t;
+      if (boss.timer <= 0) {
+        boss.y = boss.groundY;
+        boss.onGround = true;
+        boss.state = "repair";
+        boss.timer = COIL_REPAIR_MS;
+        boss.laserFired = false;
+        boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
+        paintLaserButton();
+        playSound("stuck");
+      }
+    } else if (boss.state === "repair") {
+      boss.timer -= delta;
+      boss.y = boss.groundY + Math.sin(time / 40) * 2;
+      boss.onGround = true;
+      const elapsed = COIL_REPAIR_MS - boss.timer;
+      if (!boss.laserFired && elapsed >= COIL_LASER_CHARGE_MS) {
+        fireArenaLaser(scene);
+      }
+      if (boss.timer <= 0 && !boss.beaten) {
+        boss.state = "rise";
+        boss.timer = COIL_RISE_MS;
+        boss.dropFrom = boss.y;
+        boss.onGround = false;
+      }
+    } else if (boss.state === "rise") {
+      boss.timer -= delta;
+      const t = 1 - Math.max(0, boss.timer) / COIL_RISE_MS;
+      boss.y = boss.groundY + (boss.floatY - boss.groundY) * t;
+      if (boss.timer <= 0) {
+        boss.y = boss.floatY;
+        boss.onGround = false;
+        boss.attacksLeft = 3;
+        pickCoilAttack();
+      }
+    } else if (boss.state === "down") {
+      boss.timer -= delta;
+      boss.y = boss.groundY;
+      if (boss.timer <= 0) {
+        beginPogoEscape(scene);
+      }
+    } else if (boss.state === "pogo") {
+      boss.timer += delta;
+      if (boss.professorFree) {
+        const hop = Math.abs(Math.sin(boss.timer / 70)) * 18;
+        boss.professor.y -= 150 * delta / 1000;
+        boss.professor.y -= hop * 0.02;
+        if (boss.pogo) {
+          boss.pogo.setPosition(boss.professor.x, boss.professor.y + 16);
+        }
+        if (Math.floor(boss.timer / 120) !== Math.floor((boss.timer - delta) / 120)) {
+          const zap = scene.add.circle(boss.professor.x + (Math.random() - 0.5) * 16, boss.professor.y + 10, 4, 0xffe14a, 0.95);
+          zap.setDepth(13);
+          scene.tweens.add({
+            targets: zap,
+            alpha: 0,
+            y: zap.y - 20,
+            duration: 180,
+            onComplete: function () {
+              zap.destroy();
+            }
+          });
+        }
+      }
+      if (boss.timer >= COIL_POGO_MS) {
+        boss.state = "rescue";
+        breakCage(scene);
+      }
+    } else if (boss.state === "rescue" || boss.state === "banner") {
+      updateRescue(scene, delta);
+    }
+    paintCoilWarnings(scene);
+    if (boss.state !== "pogo" && boss.state !== "rescue" && boss.state !== "banner") {
+      layoutCoil();
+    }
+  }
+
+  function finishCoilAttack() {
+    boss.shakeX = 0;
+    if (boss.warnGfx) {
+      boss.warnGfx.clear();
+    }
+    if (boss.attacksLeft > 0) {
+      boss.state = "gap";
+      boss.timer = COIL_GAP_MS;
+      return;
+    }
+    boss.state = "drop";
+    boss.timer = COIL_DROP_MS;
+    boss.dropFrom = boss.y;
+  }
+
+  function beginPogoEscape(scene) {
+    boss.state = "pogo";
+    boss.timer = 0;
+    popProfessor(scene);
+    clearSpeech();
+    const stick = scene.add.rectangle(boss.professor.x, boss.professor.y + 16, 6, 28, 0xd7dde6);
+    stick.setDepth(12);
+    const foot = scene.add.rectangle(boss.professor.x, boss.professor.y + 30, 16, 6, 0xf5e27a);
+    foot.setDepth(12);
+    boss.pogo = stick;
+    boss.pogoFoot = foot;
+    playSound("escape");
+  }
+
+  function addQuadraCage(scene) {
+    const x = (ARENA_LEFT + ARENA_RIGHT) / 2 + 180;
+    const feet = CAGE_FEET_Y;
+    const ledge = scene.add.rectangle(x, feet - 8, 168, 16, 0x1d3a32);
+    ledge.setDepth(2);
+    const lip = scene.add.rectangle(x, feet - 16, 168, 6, 0x3cba6a);
+    lip.setDepth(2);
+    const back = scene.add.rectangle(x, feet - 46, 78, 70, 0x10141c, 0.92);
+    back.setDepth(3);
+    const g = scene.make.graphics({ x: 0, y: 0, add: false });
+    const s = QUADRA_SIZE;
+    g.fillStyle(0x14683a, 1);
+    g.fillRect(0, 0, s, s);
+    g.fillStyle(0x3cba6a, 1);
+    g.fillRect(4, 4, s - 8, s - 8);
+    g.fillStyle(0xc8f8dc, 1);
+    g.fillRect(4, 4, s - 8, 6);
+    g.fillStyle(0x0e3d24, 1);
+    g.fillRect(6, s - 12, s - 12, 4);
+    if (!scene.textures.exists("quadra")) {
+      g.generateTexture("quadra", s, s);
+    }
+    g.destroy();
+    const sprite = scene.add.image(x, feet, "quadra");
+    sprite.setOrigin(0.5, 1);
+    sprite.setDepth(4);
+    sprite.setName("quadra");
+    const left = scene.add.circle(x - 24, feet - 20, 7, 0xc8f8dc);
+    const right = scene.add.circle(x + 24, feet - 20, 7, 0xc8f8dc);
+    left.setStrokeStyle(2, 0x0e3d24);
+    right.setStrokeStyle(2, 0x0e3d24);
+    left.setDepth(4);
+    right.setDepth(4);
+    const bars = [];
+    const topBar = scene.add.rectangle(x, feet - 78, 84, 8, 0x3cba6a);
+    topBar.setDepth(5);
+    bars.push(topBar);
+    for (let i = 0; i < 4; i += 1) {
+      const bx = x - 30 + i * 20;
+      const bar = scene.add.rectangle(bx, feet - 44, 6, 64, 0x3cba6a);
+      bar.setDepth(5);
+      bars.push(bar);
+    }
+    const line = QUADRA_LINES[Math.floor(Math.random() * QUADRA_LINES.length)];
+    blockster = {
+      x: x,
+      baseY: feet,
+      freeX: x + 46,
+      sprite: sprite,
+      left: left,
+      right: right,
+      bars: bars,
+      ledge: ledge,
+      state: "caged",
+      cheerMs: 0,
+      timer: 0,
+      talked: false,
+      who: "quadra",
+      line: line
+    };
+  }
+
   function addBoss(scene) {
+    if (activeFloor === 3) {
+      addCoilBoss(scene);
+      return;
+    }
     if (activeFloor === 2) {
       makeGearTexture(scene);
       addGearBoss(scene);
@@ -2845,7 +4131,7 @@
   }
 
   function addBossBar(scene) {
-    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
+    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 3 ? "TESLA COIL" : activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
       fontFamily: FONT,
       fontSize: "13px",
       fontStyle: "bold",
@@ -2861,7 +4147,7 @@
     fill.setOrigin(0, 0.5);
     fill.setScrollFactor(0);
     fill.setDepth(27);
-    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -2948,6 +4234,9 @@
   }
 
   function damageBoss(kind) {
+    if (boss && boss.kind === "coil") {
+      return false;
+    }
     if (boss && boss.kind === "gear") {
       return damageGearBoss(kind);
     }
@@ -2990,8 +4279,8 @@
     }
     hideBossBar();
     setMusicTrack("level");
-    const award = boss.kind === "gear" ? GEAR_BOSS_SCORE : BOSS_SCORE;
-    const lines = boss.kind === "gear" ? GEAR_BOSS_LINES : BOSS_DEFEAT_LINES;
+    const award = boss.kind === "coil" ? COIL_SCORE : boss.kind === "gear" ? GEAR_BOSS_SCORE : BOSS_SCORE;
+    const lines = boss.kind === "coil" ? COIL_BREAK_LINES : boss.kind === "gear" ? GEAR_BOSS_LINES : BOSS_DEFEAT_LINES;
     bossPoints += award;
     bossDefeated = true;
     updateScoreHud();
@@ -3085,7 +4374,7 @@
     if (!boss || boss.started || boss.beaten) {
       return;
     }
-    if (activeFloor === 2 && !puzzleSolved) {
+    if ((activeFloor === 2 || activeFloor === 3) && !puzzleSolved) {
       return;
     }
     if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
@@ -3351,6 +4640,10 @@
     }
     if (boss.kind === "gear") {
       updateGearBoss(scene, delta, time);
+      return;
+    }
+    if (boss.kind === "coil") {
+      updateCoilBoss(scene, delta, time);
       return;
     }
     if (boss.flash > 0) {
@@ -3767,7 +5060,7 @@
       timeMs: Math.max(0, Math.round(timeMs)),
       at: id,
       id: id,
-      floor: activeFloor === 2 ? 2 : 1,
+      floor: activeFloor === 3 ? 3 : activeFloor === 2 ? 2 : 1,
       date: scoreDateNow()
     });
     const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
@@ -3843,7 +5136,7 @@
   function applyTouchVisibility() {
     for (let i = 0; i < touchButtons.length; i += 1) {
       const button = touchButtons[i];
-      const show = !!touchOn && (button.kind !== "fire" || hasGun);
+      const show = !!touchOn && (button.kind !== "fire" || hasGun || hasPlasma);
       if (button.shown === show) {
         continue;
       }
@@ -4439,10 +5732,14 @@
     if (!audioCtx || !musicGraph || gamePaused) {
       return;
     }
-    const levelPat = activeFloor === 2
+    const levelPat = activeFloor === 3
+      ? { bpm: F3_LEVEL_BPM, melody: F3_LEVEL_MELODY, bass: F3_LEVEL_BASS, bassPeak: 0.32, bounce: true, hats: true }
+      : activeFloor === 2
       ? { bpm: F2_LEVEL_BPM, melody: F2_LEVEL_MELODY, bass: F2_LEVEL_BASS, bassPeak: 0.34, bounce: true, hats: true }
       : { bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS };
-    const bossPat = activeFloor === 2
+    const bossPat = activeFloor === 3
+      ? { bpm: F3_BOSS_BPM, melody: F3_BOSS_MELODY, bass: F3_BOSS_BASS, bassPeak: 0.36, hats: true }
+      : activeFloor === 2
       ? { bpm: F2_BOSS_BPM, melody: F2_BOSS_MELODY, bass: F2_BOSS_BASS, bassPeak: 0.38, hats: true }
       : { bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS, hats: true };
     schedulePattern(levelPat, levelCursor, levelGain, !!levelPat.hats);
@@ -4761,7 +6058,17 @@
     clueCrates = [];
     puzzleGate = null;
     hasGun = false;
+    hasPlasma = false;
     hasRatchet = false;
+    panelMode = "green";
+    panelContact = false;
+    panelTickMs = 0;
+    panelGfx = null;
+    panelButton = null;
+    powerSwitches = [];
+    powerLever = null;
+    laserButton = null;
+    arenaBeam = null;
     ratchetCharging = false;
     ratchetCharge = 0;
     swingRatio = 0;
@@ -4882,12 +6189,16 @@
     const scene = this;
     applyFloor(activeFloor);
     resetPlayState();
-    if (activeFloor === 2) {
+    if (activeFloor === 3) {
+      beginPowerPuzzle();
+    } else if (activeFloor === 2) {
       beginGearPuzzle();
     }
     syncSettingsFromStorage();
     checkLevelSpots();
-    if (activeFloor === 2) {
+    if (activeFloor === 3) {
+      drawCore(scene);
+    } else if (activeFloor === 2) {
       drawFactory(scene);
     } else {
       drawLab(scene);
@@ -4953,6 +6264,8 @@
     makeRookieTexture(scene);
     makeGearRookieTexture(scene);
     makeJuniorTexture(scene);
+    makePowerRookieTexture(scene);
+    makePlasmaTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
     }
@@ -4963,6 +6276,11 @@
       addSpikes(scene);
       addGearLifts(scene);
       addGearPuzzle(scene);
+    }
+    if (activeFloor === 3) {
+      addSpikes(scene);
+      addCorePanels(scene);
+      addPowerPuzzle(scene);
     }
     scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
@@ -5683,6 +7001,17 @@
     return RATCHET_MIN_KNOCKBACK + (RATCHET_FULL_KNOCKBACK - RATCHET_MIN_KNOCKBACK) * t;
   }
 
+  function grantPlasma() {
+    hasPlasma = true;
+    hasGun = false;
+    if (gunIcon) {
+      gunIcon.setTexture("plasma-icon");
+    }
+    showAmmoHud();
+    applyTouchVisibility();
+    playSound("pickup");
+  }
+
   function grantRatchet() {
     hasRatchet = true;
     if (chargeMeter) {
@@ -5726,6 +7055,9 @@
     if (punchSwitches()) {
       punched = true;
     }
+    if (punchCoreGadgets()) {
+      punched = true;
+    }
     if (!punched) {
       playSound("punch");
     }
@@ -5766,6 +7098,9 @@
       }
     }
     if (punchSwitches()) {
+      punched = true;
+    }
+    if (punchCoreGadgets()) {
       punched = true;
     }
     if (!punched) {
@@ -5820,19 +7155,26 @@
     const x = cab.x;
     const y = cab.y - CABINET_H - 10;
     if (kind === "heal") {
-      const roll = activeFloor === 2 ? rollFactoryHeal() : Phaser.Math.Between(HEAL_CABINET_MIN, HEAL_CABINET_MAX);
+      const roll = activeFloor === 1 ? Phaser.Math.Between(HEAL_CABINET_MIN, HEAL_CABINET_MAX) : rollFactoryHeal();
       const gained = heal(roll);
       floatText(scene, x, y, gained > 0 ? "+" + shown(gained) + " HP" : "HP full", "#b6f3c8");
     } else if (kind === "gun") {
-      popGunFromCabinet(scene, cab);
-      const gained = grantGun(GUN_STARTING_AMMO);
-      floatText(scene, x, y, "Black Cube Gun", "#8be9ff");
-      if (gained > 0) {
-        floatText(scene, x, y - 22, "+" + shown(gained) + " ammo", "#f4f6fb");
+      if (hasPlasma) {
+        floatText(scene, x, y, "Plasma Gun stays", "#ffe14a");
+      } else {
+        popGunFromCabinet(scene, cab);
+        const gained = grantGun(GUN_STARTING_AMMO);
+        floatText(scene, x, y, "Black Cube Gun", "#8be9ff");
+        if (gained > 0) {
+          floatText(scene, x, y - 22, "+" + shown(gained) + " ammo", "#f4f6fb");
+        }
       }
     } else if (kind === "ratchet") {
       grantRatchet();
       floatText(scene, x, y, "Gear Ratchet", "#f0c14a");
+    } else if (kind === "plasma") {
+      grantPlasma();
+      floatText(scene, x, y, "Plasma Gun", "#ffe14a");
     } else {
       const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
@@ -6017,13 +7359,33 @@
   }
 
   function tryFire(scene) {
-    if (!hasGun || ammo <= 0 || fireCooldown > 0 || ended) {
+    if (ended || fireCooldown > 0) {
+      return;
+    }
+    const dir = facing < 0 ? -1 : 1;
+    if (hasPlasma) {
+      fireCooldown = PLASMA_COOLDOWN_MS;
+      const x = player.x + dir * (PLAYER_SIZE / 2 + PLASMA_W);
+      const bolt = scene.add.rectangle(x, player.y, PLASMA_W, PLASMA_H, 0xffe14a);
+      bolt.setStrokeStyle(1, 0xfff6c2);
+      bolt.setDepth(9);
+      bolt.setName("plasma-shot");
+      shots.push({
+        sprite: bolt,
+        vx: dir * PLASMA_SPEED,
+        life: PLASMA_LIFE_MS,
+        damage: PLASMA_DAMAGE,
+        plasma: true
+      });
+      playSound("shot");
+      return;
+    }
+    if (!hasGun || ammo <= 0) {
       return;
     }
     fireCooldown = FIRE_COOLDOWN_MS;
     ammo -= 1;
     updateAmmoHud();
-    const dir = facing < 0 ? -1 : 1;
     const x = player.x + dir * (PLAYER_SIZE / 2 + CUBE_SIZE);
     const cube = scene.add.rectangle(x, player.y, CUBE_SIZE, CUBE_SIZE, 0x101218);
     cube.setStrokeStyle(1, 0xd5deea);
@@ -6061,22 +7423,35 @@
       if (!remove && shotInsideSolid(x, y)) {
         remove = true;
       }
-      if (!remove) {
+      if (!remove && shot.foe) {
+        const half = WHITE_CUBE_SIZE / 2;
+        if (player && player.body &&
+            Math.abs(x - player.x) < PLAYER_SIZE / 2 + half &&
+            Math.abs(y - player.y) < PLAYER_SIZE / 2 + half) {
+          hurt(x, shot.damage, false, { speed: shot.knock, lift: shot.lift });
+          remove = true;
+        }
+      }
+      if (!remove && !shot.foe) {
         for (let r = 0; r < rookies.length; r += 1) {
           if (rookies[r].state !== "live") {
             continue;
           }
           const sprite = rookies[r].sprite;
-          const half = CUBE_SIZE / 2;
+          const half = shot.plasma ? PLASMA_W / 2 : CUBE_SIZE / 2;
           if (Math.abs(x - sprite.x) < ROOKIE_SIZE / 2 + half &&
               Math.abs(y - sprite.y) < ROOKIE_SIZE / 2 + half) {
-            hitRookie(rookies[r], "shot");
+            if (shot.damage) {
+              hitRookie(rookies[r], "shot", shot.damage);
+            } else {
+              hitRookie(rookies[r], "shot");
+            }
             remove = true;
             break;
           }
         }
       }
-      if (!remove && boss) {
+      if (!remove && !shot.foe && boss) {
         const half = CUBE_SIZE / 2;
         const hit = Math.abs(x - boss.x) < (boss.w || BOSS_W) / 2 + half &&
           Math.abs(y - boss.y) < (boss.h || BOSS_H) / 2 + half;
@@ -6142,7 +7517,7 @@
     kitten.state = "found";
     kitten.timer = 0;
     kitten.sprite.y = kitten.baseY;
-    const lines = activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
+    const lines = activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
     const line = lines[Math.floor(Math.random() * lines.length)];
     kitten.line = line;
     showKittenBubble(scene, line);
@@ -6291,6 +7666,112 @@
     rookie.right.setFillStyle(0xd5dbe6, 1);
   }
 
+  function panelAhead(sprite, dir) {
+    if (!sprite || !sprite.body || activeFloor !== 3 || !f3Built) {
+      return false;
+    }
+    const feet = sprite.body.bottom;
+    const lead = sprite.x + dir * (ROOKIE_SIZE / 2 + 2);
+    const look = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK + 10);
+    const from = Math.min(lead, look);
+    const to = Math.max(lead, look);
+    const rows = f3Built.panels;
+    for (let i = 0; i < rows.length; i += 1) {
+      const panel = rows[i];
+      if (Math.abs(feet - panel.top) > 36) {
+        continue;
+      }
+      if (to > panel.x && from < panel.x + panel.w) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function powerEdge(sprite, dir) {
+    const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+    return !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, dir) ||
+      spikeAhead(sprite, dir) || panelAhead(sprite, dir);
+  }
+
+  function powerSeesPlayer(sprite) {
+    if (!player || !player.body || !sprite.body) {
+      return false;
+    }
+    const dist = Math.abs(player.x - sprite.x);
+    if (dist > POWER_SIGHT) {
+      return false;
+    }
+    if (Math.abs(player.body.bottom - sprite.body.bottom) > 56) {
+      return false;
+    }
+    return losToPlayer(sprite);
+  }
+
+  function fireWhiteCube(rookie) {
+    const scene = rookie.sprite.scene;
+    const dir = player && player.x < rookie.sprite.x ? -1 : 1;
+    rookie.dir = dir;
+    const x = rookie.sprite.x + dir * (ROOKIE_SIZE / 2 + WHITE_CUBE_SIZE);
+    const cube = scene.add.rectangle(x, rookie.sprite.y, WHITE_CUBE_SIZE, WHITE_CUBE_SIZE, 0xf7f8fb);
+    cube.setStrokeStyle(2, 0x8be9ff);
+    cube.setDepth(9);
+    cube.setName("white-cube");
+    shots.push({
+      sprite: cube,
+      vx: dir * WHITE_CUBE_SPEED,
+      life: 1100,
+      foe: true,
+      damage: WHITE_CUBE_DAMAGE,
+      knock: WHITE_CUBE_KNOCK,
+      lift: WHITE_CUBE_LIFT
+    });
+    rookie.shotWait = POWER_SHOT_MIN_MS + Math.random() * (POWER_SHOT_MAX_MS - POWER_SHOT_MIN_MS);
+    playSound("shot");
+  }
+
+  function steerPowerRookie(rookie, delta) {
+    const sprite = rookie.sprite;
+    if (rookie.shotWait > 0) {
+      rookie.shotWait -= delta;
+    }
+    const speed = BASE_RUN_SPEED * ROOKIE_PATROL_SPEED;
+    if (!powerSeesPlayer(sprite)) {
+      rookie.mode = "patrol";
+      if (powerEdge(sprite, rookie.dir) && rookie.turnLock <= 0) {
+        rookie.dir *= -1;
+        rookie.turnLock = 200;
+      }
+      sprite.setVelocityX(rookie.dir * speed);
+      return;
+    }
+    const dx = player.x - sprite.x;
+    const dist = Math.abs(dx);
+    const face = dx >= 0 ? 1 : -1;
+    rookie.mode = "aim";
+    if (dist < POWER_SAFE) {
+      const away = -face;
+      if (powerEdge(sprite, away)) {
+        rookie.dir = face;
+        sprite.setVelocityX(0);
+        rookie.mode = "aim";
+        if (rookie.shotWait <= 0) {
+          fireWhiteCube(rookie);
+        }
+      } else {
+        rookie.dir = away;
+        rookie.mode = "retreat";
+        sprite.setVelocityX(away * speed);
+      }
+      return;
+    }
+    rookie.dir = face;
+    sprite.setVelocityX(0);
+    if (rookie.shotWait <= 0) {
+      fireWhiteCube(rookie);
+    }
+  }
+
   function updateRookie(rookie, delta) {
     const sprite = rookie.sprite;
     if (sprite.y > GROUND_TOP + 90) {
@@ -6380,6 +7861,8 @@
       sprite.setVelocityX(rookie.airDir * speed);
     } else if (!grounded) {
       sprite.setVelocityX(0);
+    } else if (rookie.kind === "power") {
+      steerPowerRookie(rookie, delta);
     } else if (rookie.mode === "chase") {
       if (rookie.air && rookie.leftGround) {
         const gained = Math.abs(sprite.body.bottom - rookie.takeoffFeet) > ROOKIE_REACH_SLACK;
@@ -6608,14 +8091,14 @@
       }
       const sprite = rookies[i].sprite;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : ROOKIE_DAMAGE;
+        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : rookies[i].kind === "power" ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
         return { x: sprite.x, damage: damage };
       }
     }
     return null;
   }
 
-  function hurt(fromX, amount, force) {
+  function hurt(fromX, amount, force, knock) {
     if (route.active && route.god) {
       return false;
     }
@@ -6641,8 +8124,8 @@
     if (Math.abs(nudged - player.x) > 0.5) {
       setPlayerX(nudged);
     }
-    const shove = amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_SPEED : KNOCKBACK_SPEED;
-    const lift = amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_LIFT : KNOCKBACK_LIFT;
+    const shove = knock ? knock.speed : (amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_SPEED : KNOCKBACK_SPEED);
+    const lift = knock ? knock.lift : (amount >= BOSS_CHARGE_DAMAGE ? BOSS_KNOCKBACK_LIFT : KNOCKBACK_LIFT);
     player.setVelocity(away * shove, lift);
     knockbackTimer = KNOCKBACK_MS;
     coyoteTimer = 0;
@@ -6860,7 +8343,7 @@
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
       const y = top + 26 + i * 24;
-      const floorLabel = row.floor === 2 ? "Floor 2" : "Floor 1";
+      const floorLabel = row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
       const isLatest = !!(latest && row.id === latest.id);
       if (isLatest) {
         latestRank = i;
@@ -7010,6 +8493,8 @@
     ended = true;
     if (activeFloor === 1) {
       writeUnlocked(2);
+    } else if (activeFloor === 2) {
+      writeUnlocked(3);
     }
     finalScore = pointsEarned() + timeBonusPoints();
     finalElapsedMs = runElapsedMs;
@@ -7032,7 +8517,7 @@
     dim.setDepth(80);
     dim.setInteractive();
     dim.setName("results-dim");
-    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
+    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 3 ? "Floor 3 Complete!" : activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
       fontFamily: FONT,
       fontSize: "34px",
       fontStyle: "bold",
@@ -7047,12 +8532,12 @@
     const rescued = scene.add.text(
       VIEW_WIDTH / 2,
       72,
-      activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
+      activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
       {
         fontFamily: FONT,
         fontSize: "22px",
         fontStyle: "bold",
-        color: activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
+        color: activeFloor === 3 ? "#3cba6a" : activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
       }
     );
     rescued.setOrigin(0.5);
@@ -7060,8 +8545,8 @@
     rescued.setDepth(86);
 
     const clock = formatCountdown();
-    const enemyLabel = activeFloor === 2 ? "Enemies" : "Rookies";
-    const bossLabel = activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
+    const enemyLabel = activeFloor === 1 ? "Rookies" : "Enemies";
+    const bossLabel = activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
     addResultLine(scene, 108, enemyLabel, shown(rookiePoints), "results-rookies", false);
     addResultLine(scene, 136, bossLabel, shown(bossPoints), "results-boss", false);
     addResultLine(scene, 164, "Secret", shown(secretScore), "results-secret", false);
@@ -7121,6 +8606,19 @@
       addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
         leaveToTitle(scene);
       });
+    } else if (activeFloor === 2) {
+      addResultsButton(scene, 140, buttonY, 220, "Continue to Floor 3", "continue-floor-3", 90, function () {
+        continueToFloor3(scene);
+      });
+      addResultsButton(scene, 390, buttonY, 150, "Play again", "play-again", 90, function () {
+        restartPlay(scene);
+      });
+      addResultsButton(scene, 590, buttonY, 170, "Leaderboard", "results-board-open", 90, function () {
+        openResultsBoard(scene);
+      });
+      addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
+        leaveToTitle(scene);
+      });
     } else {
       addResultsButton(scene, 250, buttonY, 180, "Play again", "play-again", 90, function () {
         restartPlay(scene);
@@ -7141,6 +8639,13 @@
     scene.scene.start("Play");
   }
 
+  function continueToFloor3(scene) {
+    writeUnlocked(3);
+    activeFloor = 3;
+    stopMusicLoop();
+    scene.scene.start("Play");
+  }
+
   function publishState(scene) {
     scene.registry.set("touchOn", !!touchOn);
     scene.registry.set("musicOn", !!musicOn);
@@ -7148,6 +8653,7 @@
     scene.registry.set("ammo", Math.round(ammo));
     scene.registry.set("health", Math.round(health));
     scene.registry.set("hasGun", !!hasGun);
+    scene.registry.set("hasPlasma", !!hasPlasma);
     scene.registry.set("hasRatchet", !!hasRatchet);
     scene.registry.set("floor", activeFloor);
     scene.registry.set("maxHealth", MAX_HEALTH);
@@ -7281,15 +8787,16 @@
   }
 
   function addSpikes(scene) {
-    if (!f2Built) {
+    const rows = activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
+    if (!rows) {
       return;
     }
     spikeStrips = [];
     const g = scene.add.graphics();
     g.setDepth(3);
     g.setName("spikes");
-    for (let i = 0; i < f2Built.spikes.length; i += 1) {
-      const spike = f2Built.spikes[i];
+    for (let i = 0; i < rows.length; i += 1) {
+      const spike = rows[i];
       spikeStrips.push({ x: spike.x, w: spike.w });
       g.fillStyle(0xb7c0cc, 1);
       for (let x = spike.x; x < spike.x + spike.w - 4; x += 14) {
@@ -7936,7 +9443,11 @@
       }
     }
     playSound("solved");
-    floatText(scene, F2_GATE_X + 16, GROUND_TOP - 180, "Lock open!", "#ffe08a", 20);
+    if (activeFloor === 3) {
+      clearSpeech();
+    }
+    const gateX = puzzleGate.x == null ? F2_GATE_X + 16 : puzzleGate.x + puzzleGate.w / 2;
+    floatText(scene, gateX, GROUND_TOP - 180, activeFloor === 3 ? "Cell open!" : "Lock open!", "#ffe08a", 20);
     const bits = [puzzleGate.visual, puzzleGate.bar, puzzleGate.label];
     scene.tweens.add({
       targets: bits,
@@ -7952,7 +9463,7 @@
       }
     });
     for (let i = 0; i < 8; i += 1) {
-      const spark = scene.add.circle(F2_GATE_X + 16, GROUND_TOP - 48 - i * 6, 4, i % 2 ? 0xf0c14a : 0x8be9ff, 0.95);
+      const spark = scene.add.circle(gateX, GROUND_TOP - 48 - i * 6, 4, i % 2 ? 0xf0c14a : 0x8be9ff, 0.95);
       spark.setDepth(12);
       scene.tweens.add({
         targets: spark,
@@ -8209,6 +9720,7 @@
     updatePickups(time);
     updateSpikes(delta);
     updateHangingSpikes(delta);
+    updatePanels(scene, delta);
     tickSquash(delta);
     updateKitten(scene, delta);
     updatePerch(scene, delta);
@@ -8298,11 +9810,17 @@
     leftFist.setPosition(leftX, y + bob);
     rightFist.setPosition(rightX, y - bob);
     const punching = punchTimer > 0;
-    if (hasGun && !punching && !ratchetCharging) {
+    if ((hasGun || hasPlasma) && !punching && !ratchetCharging) {
       const frontLeft = facing < 0;
       leftFist.setVisible(!frontLeft);
       rightFist.setVisible(frontLeft);
       heldGun.setVisible(true);
+      heldGun.setTexture(hasPlasma ? "plasma-icon" : "gun-icon");
+      if (hasPlasma && fireCooldown > 0) {
+        heldGun.setTint(0x6a6240);
+      } else {
+        heldGun.clearTint();
+      }
       heldGun.setFlipX(frontLeft);
       if (frontLeft) {
         heldGun.setPosition(leftX, y + bob);
@@ -8339,6 +9857,7 @@
     "Punch: Shift or F. A punch also opens file cabinets.",
     "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
     "Fire the Black Cube Gun: hold E",
+    "Plasma Gun (Floor 3): unlimited yellow bolts, 2 seconds apart.",
     "Pause: P or Esc",
     "Mute sound effects: M",
     "Music on or off: N",
@@ -8526,13 +10045,22 @@
     if (!titleUi || !titleUi.levelChoices || titleUi.levelChoices.length < 2) {
       return;
     }
-    const open = readUnlocked() >= 2;
+    const unlocked = readUnlocked();
     const floor2 = titleUi.levelChoices[1];
-    floor2.kind = open ? "floor" : "locked";
+    const open2 = unlocked >= 2;
+    floor2.kind = open2 ? "floor" : "locked";
     floor2.floorId = 2;
-    floor2.text.setText(open ? "Floor 2: Factory" : "Floor 2: Factory (Locked)");
+    floor2.text.setText(open2 ? "Floor 2: Factory" : "Floor 2: Factory (Locked)");
+    if (titleUi.levelChoices.length >= 4) {
+      const floor3 = titleUi.levelChoices[2];
+      const open3 = unlocked >= 3;
+      floor3.kind = open3 ? "floor" : "locked";
+      floor3.floorId = 3;
+      floor3.text.setText(open3 ? "Floor 3: Power Core" : "Floor 3: Power Core (Locked)");
+    }
     if (titleUi.levelNodes && titleUi.levelNodes[1] && titleUi.levelNodes[1].setText) {
-      titleUi.levelNodes[1].setText(open ? "Choose a floor." : "Beat Floor 1 to unlock the Factory.");
+      const note = unlocked >= 3 ? "Choose a floor." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
+      titleUi.levelNodes[1].setText(note);
     }
   }
 
@@ -8778,18 +10306,23 @@
     floor1.kind = "floor";
     floor1.floorId = 1;
     wireChoice(scene, floor1, 0, "levels");
-    const floor2 = makeChoiceButton(scene, VIEW_WIDTH / 2, 300, 460, 56, "Floor 2: Factory (Locked)", "level-floor-2");
+    const floor2 = makeChoiceButton(scene, VIEW_WIDTH / 2, 292, 460, 52, "Floor 2: Factory (Locked)", "level-floor-2");
     floor2.kind = "locked";
     floor2.floorId = 2;
     wireChoice(scene, floor2, 1, "levels");
-    const levelBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 420, 200, 48, "Back", "back-levels");
+    const floor3 = makeChoiceButton(scene, VIEW_WIDTH / 2, 356, 460, 52, "Floor 3: Power Core (Locked)", "level-floor-3");
+    floor3.kind = "locked";
+    floor3.floorId = 3;
+    wireChoice(scene, floor3, 2, "levels");
+    const levelBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 440, 200, 48, "Back", "back-levels");
     levelBack.kind = "back";
-    wireChoice(scene, levelBack, 2, "levels");
-    titleUi.levelChoices = [floor1, floor2, levelBack];
+    wireChoice(scene, levelBack, 3, "levels");
+    titleUi.levelChoices = [floor1, floor2, floor3, levelBack];
     titleUi.levelNodes = [
       levelHeading, levelNote,
       floor1.button, floor1.text,
       floor2.button, floor2.text,
+      floor3.button, floor3.text,
       levelBack.button, levelBack.text
     ];
     refreshLevelButtons();
@@ -9191,7 +10724,7 @@
 
   function placementOverlaps() {
     const problems = [];
-    const groundSpikes = activeFloor === 2 && f2Built ? f2Built.spikes : [];
+    const groundSpikes = activeFloor === 3 && f3Built ? f3Built.spikes : activeFloor === 2 && f2Built ? f2Built.spikes : [];
     for (let i = 0; i < CABINETS.length; i += 1) {
       const cab = CABINETS[i];
       const box = {
@@ -9236,7 +10769,7 @@
         }
       }
     }
-    const spots = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+    const spots = activeFloor === 3 && f3Built ? f3Built.kittens : activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
     for (let i = 0; i < spots.length; i += 1) {
       const spot = spots[i];
       const box = { x: spot.x - 22, y: spot.platformTop - 66, w: 44, h: 66 };
@@ -9278,7 +10811,7 @@
       problems.push("required path does not reach the boss door at " + BOSS_DOOR_X);
     }
     const cabinets = [];
-    if (activeFloor === 2) {
+    if (activeFloor === 2 || activeFloor === 3) {
       for (let i = 0; i < CABINETS.length; i += 1) {
         const cab = CABINETS[i];
         const ok = cabinetReachable(map, cab);
@@ -9294,7 +10827,7 @@
         }
       }
     }
-    const kittenList = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+    const kittenList = activeFloor === 3 && f3Built ? f3Built.kittens : activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
     const kittens = [];
     for (let i = 0; i < kittenList.length; i += 1) {
       const spot = kittenList[i];
@@ -9347,6 +10880,14 @@
   }
 
   function buildRouteGoals() {
+    if (activeFloor === 3) {
+      return [
+        { kind: "cabinet", index: 1 },
+        { kind: "cabinet", index: 3 },
+        { kind: "cabinet", index: 8 },
+        { kind: "boss" }
+      ];
+    }
     if (activeFloor !== 2) {
       return [{ kind: "boss" }];
     }
@@ -9779,6 +11320,32 @@
       return;
     }
     if (goal.kind === "boss") {
+      if (activeFloor === 3 && !puzzleSolved) {
+        let target = null;
+        for (let s = 0; s < powerSwitches.length; s += 1) {
+          if (!!powerSwitches[s].on !== !!powerCombo[s]) {
+            target = powerSwitches[s];
+            break;
+          }
+        }
+        if (!target) {
+          target = { x: powerLever ? powerLever.x : F3_LEVER_X, lever: true };
+        }
+        steer(target.x);
+        const close = Math.abs(player.x - target.x) < 36 &&
+          (feetPlanted() || Math.abs(player.body.velocity.y) < 40);
+        if (close) {
+          route.holdLeft = false;
+          route.holdRight = false;
+          facing = player.x <= target.x ? 1 : -1;
+          if (punchTimer <= 0 && punchCooldown <= 0) {
+            route.punchTap = true;
+          }
+          return;
+        }
+        considerJump(route.holdLeft ? -1 : 1);
+        return;
+      }
       if (activeFloor === 2 && !puzzleSolved) {
         const expect = puzzleOrder[puzzleProgress] || puzzleOrder[0];
         let sw = null;
@@ -10050,8 +11617,11 @@
           maxHealth: MAX_HEALTH,
           health: health,
           hasGun: hasGun,
+          hasPlasma: hasPlasma,
           hasRatchet: hasRatchet,
           ammo: ammo,
+          panelMode: panelMode,
+          laserColor: boss && boss.laserColor ? boss.laserColor : "",
           unlocked: readUnlocked(),
           worldWidth: WORLD_WIDTH,
           checkpoints: checkpoints.length,
@@ -10065,7 +11635,7 @@
         };
       },
       startFloor: function (id) {
-        activeFloor = id === 2 ? 2 : 1;
+        activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
         const running = this.game.scene.getScene("Play");
         if (running && running.scene.isActive()) {
           stopMusicLoop();
@@ -10107,6 +11677,7 @@
         return {
           kind: cab.getData("kind"),
           hasGun: hasGun,
+          hasPlasma: hasPlasma,
           hasRatchet: hasRatchet,
           ammo: ammo,
           health: health,
@@ -10292,6 +11863,7 @@
         player.setPosition(x, y);
         if (player.body) {
           player.body.reset(x, y);
+          player.body.setVelocity(0, 0);
         }
         return { x: player.x, bottom: player.body ? player.body.bottom : 0 };
       },
@@ -10977,6 +12549,196 @@
           standoff: CHECKPOINT_STANDOFF,
           safeConstant: CHECKPOINT_SAFE_MS
         };
+      },
+      continueFloor3: function () {
+        const scene = this.game.scene.getScene("Play");
+        continueToFloor3(scene);
+      },
+      powerProbe: function () {
+        const list = [];
+        for (let i = 0; i < rookies.length; i += 1) {
+          const rookie = rookies[i];
+          if (rookie.kind !== "power") {
+            continue;
+          }
+          list.push({
+            x: Math.round(rookie.sprite.x),
+            mode: rookie.mode,
+            hp: rookie.hp,
+            wait: Math.round(rookie.shotWait || 0),
+            dir: rookie.dir
+          });
+        }
+        const foeShots = shots.filter(function (shot) {
+          return !!shot.foe;
+        });
+        const foe = foeShots[0];
+        return {
+          count: list.length,
+          foes: foeShots.length,
+          foeDamage: foe ? foe.damage : 0,
+          foeSpeed: foe ? Math.abs(foe.vx) : 0,
+          foeKnock: foe ? foe.knock : 0,
+          sample: list[0] || null
+        };
+      },
+      stepPower: function (frames) {
+        this.tick(frames || 1);
+        return this.powerProbe();
+      },
+      panelState: function () {
+        const now = player && player.scene ? player.scene.time.now : 0;
+        const rows = f3Built ? f3Built.panels.map(function (panel) {
+          return { x: panel.x, w: panel.w, kind: panel.kind, live: panelIsLive(panel, now) };
+        }) : [];
+        return { mode: panelMode, rows: rows, yellowOn: yellowPanelsLive(now) };
+      },
+      togglePanelButton: function () {
+        if (!panelButton) {
+          return this.panelState();
+        }
+        panelMode = panelMode === "green" ? "blue" : "green";
+        paintPanelButton();
+        return this.panelState();
+      },
+      standOnPanel: function (kind) {
+        if (!f3Built) {
+          return null;
+        }
+        const now = player.scene.time.now;
+        let panel = null;
+        for (let i = 0; i < f3Built.panels.length; i += 1) {
+          if (f3Built.panels[i].kind === kind && panelIsLive(f3Built.panels[i], now)) {
+            panel = f3Built.panels[i];
+            break;
+          }
+        }
+        if (!panel) {
+          for (let i = 0; i < f3Built.panels.length; i += 1) {
+            if (f3Built.panels[i].kind === kind) {
+              panel = f3Built.panels[i];
+              break;
+            }
+          }
+        }
+        if (!panel) {
+          return null;
+        }
+        const x = panel.x + panel.w / 2;
+        const y = panel.top - PLAYER_SIZE / 2 - 1;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+        }
+        invincibleTimer = 0;
+        panelContact = false;
+        health = MAX_HEALTH;
+        updateHealthBar();
+        const before = health;
+        updatePanels(player.scene, 16);
+        return { kind: kind, before: before, health: health, dealt: before - health, live: panelIsLive(panel, player.scene.time.now) };
+      },
+      corePuzzle: function () {
+        const switches = powerSwitches.map(function (sw) {
+          return { on: !!sw.on, x: sw.x };
+        });
+        const line = speech && speech.getData ? speech.getData("line") : "";
+        return {
+          combo: powerCombo.slice(),
+          switches: switches,
+          solved: puzzleSolved,
+          gate: !!(puzzleGate && puzzleGate.open),
+          line: line
+        };
+      },
+      setPowerSwitch: function (index, on) {
+        const sw = powerSwitches[index];
+        if (sw) {
+          sw.on = !!on;
+          paintPowerSwitch(sw);
+        }
+        return this.corePuzzle();
+      },
+      pullLever: function () {
+        pullPowerLever(player.scene);
+        return this.corePuzzle();
+      },
+      weaponOnBoss: function () {
+        if (!boss) {
+          return null;
+        }
+        const before = boss.hp;
+        const scene = player.scene;
+        facing = 1;
+        player.setPosition(boss.x - 40, boss.y);
+        damageBoss("punch");
+        damageBoss("shot");
+        tryFire(scene);
+        return { before: before, after: boss.hp, kind: boss.kind, state: boss.state };
+      },
+      chargeLaser: function () {
+        if (!boss || boss.kind !== "coil") {
+          return null;
+        }
+        const before = boss.hp;
+        boss.started = true;
+        boss.beaten = false;
+        boss.onGround = true;
+        boss.state = "repair";
+        boss.y = boss.groundY;
+        boss.laserFired = false;
+        boss.timer = COIL_REPAIR_MS - COIL_LASER_CHARGE_MS;
+        fireArenaLaser(player.scene);
+        return {
+          before: before,
+          after: boss.hp,
+          dealt: before - boss.hp,
+          color: boss.laserColor,
+          state: boss.state,
+          beaten: boss.beaten
+        };
+      },
+      setLaser: function (color) {
+        if (boss) {
+          boss.laserColor = color === "blue" ? "blue" : "green";
+          paintLaserButton();
+        }
+        return boss ? boss.laserColor : "";
+      },
+      setBossHp: function (n) {
+        if (!boss) {
+          return 0;
+        }
+        boss.hp = Math.max(0, n);
+        updateBossBar();
+        return boss.hp;
+      },
+      fire: function () {
+        tryFire(player.scene);
+        return shots.map(function (shot) {
+          return { name: shot.sprite ? shot.sprite.name : "", foe: !!shot.foe, damage: shot.damage || 0, life: shot.life };
+        });
+      },
+      cooldown: function () {
+        return fireCooldown;
+      },
+      laserWhileUp: function () {
+        if (!boss) {
+          return null;
+        }
+        const before = boss.hp;
+        boss.started = true;
+        boss.onGround = false;
+        boss.state = "intro";
+        boss.laserFired = false;
+        fireArenaLaser(player.scene);
+        return { before: before, after: boss.hp, state: boss.state };
+      },
+      kittenSpots: function () {
+        const list = f3Built ? f3Built.kittens : [];
+        return list.map(function (spot) {
+          return { x: spot.x, top: spot.platformTop, id: spot.id || "", spot: spot.spot || "" };
+        });
       },
       boardNodes: function () {
         const scenes = [this.game.scene.getScene("Play"), this.game.scene.getScene("Title")];
