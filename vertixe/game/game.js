@@ -671,8 +671,10 @@
   const YELLOW_OFF_MS = 1500;
 
   // Tesla coil. Three attacks, then a 3 second repair on the ground.
-  // Weapons do nothing. Only the arena laser hurts it, and only while it is down.
-  // 150 health is five blue hits or ten green hits, so the fight takes several repairs.
+  // Weapons do nothing. A short laser sits low in the middle of the arena,
+  // on the spot where the coil lands. It fires only when the button matches
+  // its color, and the coil takes that hit only while it is down.
+  // Green is 15, blue is 30. 150 health is five blue hits or ten green hits.
   const COIL_MAX_HP = 150;
   const COIL_SCORE = 1500;
   const COIL_W = 96;
@@ -684,13 +686,10 @@
   const COIL_DROP_MS = 460;
   const COIL_REPAIR_MS = 3000;
   const COIL_RISE_MS = 520;
-  // Arena laser. Sweeps the floor and the shelves for the whole fight.
-  // One up-and-down pass is slow enough to jump. A shelf is safe while the
-  // beam is low, and a jump off that shelf clears the top of the sweep.
+  // One fixed beam. It does not sweep, and it does not move up or down.
+  // Wide enough to cover the coil's landing footprint, and low on the floor.
+  const COIL_LASER_W = 112;
   const COIL_LASER_THICK = 16;
-  const COIL_LASER_LOW = 16;
-  const COIL_LASER_HIGH = 110;
-  const COIL_LASER_PERIOD_MS = 4200;
   const COIL_YELLOW_DAMAGE = 15;
   const COIL_RED_DAMAGE = 25;
   const COIL_LASER_GREEN = 15;
@@ -1155,6 +1154,9 @@
   let powerWrongPulls = 0;
   let powerRevealed = [];
   let laserButton = null;
+  let arenaHousing = null;
+  let arenaEmitter = null;
+  let arenaGlow = null;
   let arenaBeam = null;
 
   function readUnlocked() {
@@ -3473,8 +3475,9 @@
     }
     if (laserButton && boss && !boss.beaten &&
         punchOverlapsBox(laserButton.x, GROUND_TOP - 46, 26, 30)) {
-      boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
+      boss.buttonColor = boss.buttonColor === "green" ? "blue" : "green";
       paintLaserButton();
+      paintArenaLaser();
       playSound("switch");
       return true;
     }
@@ -3485,7 +3488,7 @@
     if (!laserButton || !boss) {
       return;
     }
-    const blue = boss.laserColor === "blue";
+    const blue = boss.buttonColor === "blue";
     laserButton.lamp.setFillStyle(blue ? 0x3d7fe2 : 0x3cba6a, 1);
     laserButton.word.setText(blue ? "BLUE 30" : "GREEN 15");
     laserButton.word.setColor(blue ? "#b7d4ff" : "#b6f3c8");
@@ -3501,14 +3504,21 @@
     return zones;
   }
 
-  function playerOnArenaGround() {
+  function coilAttackTop() {
+    // Above the head of someone standing on the arena shelves.
+    return GROUND_TOP - 88 - PLAYER_SIZE - 8;
+  }
+
+  function playerInCoilAttackReach() {
     if (!player || !player.body) {
       return false;
     }
     if (player.x < ARENA_LEFT + 8 || player.x > ARENA_RIGHT - 8) {
       return false;
     }
-    return player.body.bottom > GROUND_TOP - 22;
+    const head = player.y - PLAYER_SIZE / 2;
+    const feet = player.body.bottom;
+    return feet > coilAttackTop() && head < GROUND_TOP + 8;
   }
 
   function applyCoilDamage(amount) {
@@ -3530,66 +3540,92 @@
     return true;
   }
 
-  function arenaLaserCenterY(time) {
-    const period = COIL_LASER_PERIOD_MS;
-    const phase = ((time % period) + period) % period / period;
-    const wave = Math.sin(phase * Math.PI * 2);
-    const down = GROUND_TOP - COIL_LASER_LOW;
-    const up = GROUND_TOP - COIL_LASER_HIGH;
-    return down + (up - down) * (wave + 1) / 2;
+  function arenaLaserRect() {
+    return {
+      x: (ARENA_LEFT + ARENA_RIGHT) / 2,
+      y: GROUND_TOP - 26,
+      w: COIL_LASER_W,
+      h: COIL_LASER_THICK
+    };
   }
 
-  function clearArenaBeam() {
-    if (arenaBeam) {
-      arenaBeam.destroy();
-      arenaBeam = null;
-    }
+  function coilLaserTint(color) {
+    return color === "blue" ? 0x3d7fe2 : 0x3cba6a;
+  }
+
+  function arenaLaserArmed() {
+    return !!(boss && boss.kind === "coil" && !boss.beaten && boss.buttonColor === boss.laserColor);
   }
 
   function bandsOverlap(top, bottom, left, right, bandTop, bandBottom, bandLeft, bandRight) {
     return right > bandLeft && left < bandRight && bottom > bandTop && top < bandBottom;
   }
 
-  // Horizontal beam. It moves for the whole fight and hits whoever it crosses.
-  // The coil only takes that hit during the 3 second repair, one hit per pass.
-  function updateArenaLaser(scene, time) {
-    if (!boss || boss.kind !== "coil" || !boss.started || boss.beaten) {
-      clearArenaBeam();
+  function paintArenaLaser() {
+    if (!boss || !arenaEmitter) {
       return;
     }
-    const y = arenaLaserCenterY(time);
-    const blue = boss.laserColor === "blue";
-    const color = blue ? 0x3d7fe2 : 0x3cba6a;
-    const beamW = Math.max(40, ARENA_RIGHT - ARENA_LEFT - 24);
-    const cx = (ARENA_LEFT + ARENA_RIGHT) / 2;
-    if (!arenaBeam || !arenaBeam.scene) {
-      const root = scene.add.container(cx, y);
-      root.setDepth(11);
-      root.setName("arena-laser");
-      const glow = scene.add.rectangle(0, 0, beamW, COIL_LASER_THICK + 12, color, 0.28);
-      glow.setName("arena-laser-glow");
-      const core = scene.add.rectangle(0, 0, beamW, COIL_LASER_THICK, color, 0.95);
-      core.setStrokeStyle(2, 0xf7fff8, 0.95);
-      core.setName("arena-laser-core");
-      root.add([glow, core]);
-      arenaBeam = root;
+    const tint = coilLaserTint(boss.laserColor);
+    const armed = arenaLaserArmed();
+    arenaEmitter.setFillStyle(tint, armed ? 1 : 0.4);
+    if (arenaHousing) {
+      arenaHousing.setStrokeStyle(3, tint, armed ? 1 : 0.7);
     }
-    arenaBeam.setPosition(cx, y);
-    const glow = arenaBeam.list[0];
-    const core = arenaBeam.list[1];
-    if (glow) {
-      glow.setFillStyle(color, 0.28);
+    if (arenaGlow) {
+      arenaGlow.setFillStyle(tint, 0.28);
+      arenaGlow.setVisible(armed);
     }
-    if (core) {
-      core.setFillStyle(color, 0.95);
-      core.setStrokeStyle(2, blue ? 0xd7e6ff : 0xf3fff4, 0.95);
+    if (arenaBeam) {
+      arenaBeam.setFillStyle(tint, 0.95);
+      arenaBeam.setStrokeStyle(2, boss.laserColor === "blue" ? 0xd7e6ff : 0xf3fff4, 0.95);
+      arenaBeam.setVisible(armed);
     }
-    const half = COIL_LASER_THICK / 2;
-    const bandTop = y - half;
-    const bandBottom = y + half;
-    const bandLeft = cx - beamW / 2;
-    const bandRight = cx + beamW / 2;
-    const damage = blue ? COIL_LASER_BLUE : COIL_LASER_GREEN;
+  }
+
+  function addArenaLaser(scene) {
+    const rect = arenaLaserRect();
+    const tint = 0x3cba6a;
+    arenaHousing = scene.add.rectangle(rect.x, rect.y, 30, 24, 0x141c24, 1);
+    arenaHousing.setStrokeStyle(3, tint, 0.7);
+    arenaHousing.setDepth(8);
+    arenaHousing.setName("arena-laser-housing");
+    arenaEmitter = scene.add.circle(rect.x, rect.y, 8, tint, 0.4);
+    arenaEmitter.setDepth(9);
+    arenaEmitter.setName("arena-laser-emitter");
+    arenaGlow = scene.add.rectangle(rect.x, rect.y, rect.w, rect.h + 10, tint, 0.28);
+    arenaGlow.setDepth(11);
+    arenaGlow.setName("arena-laser-glow");
+    arenaGlow.setVisible(false);
+    arenaBeam = scene.add.rectangle(rect.x, rect.y, rect.w, rect.h, tint, 0.95);
+    arenaBeam.setStrokeStyle(2, 0xf3fff4, 0.95);
+    arenaBeam.setDepth(12);
+    arenaBeam.setName("arena-laser");
+    arenaBeam.setVisible(false);
+  }
+
+  // The beam stays put. It is drawn, and it deals damage, only while the
+  // button color matches the laser color. The coil takes one hit per repair.
+  function updateArenaLaser() {
+    applyArenaLaserHits();
+    if (boss && boss.repairEnding && !boss.beaten && boss.state === "repair") {
+      finishCoilRepair();
+    }
+    paintArenaLaser();
+  }
+
+  function applyArenaLaserHits() {
+    if (!boss || boss.kind !== "coil" || boss.beaten || !arenaLaserArmed()) {
+      if (boss) {
+        boss.laserOnPlayer = false;
+      }
+      return;
+    }
+    const rect = arenaLaserRect();
+    const bandTop = rect.y - rect.h / 2;
+    const bandBottom = rect.y + rect.h / 2;
+    const bandLeft = rect.x - rect.w / 2;
+    const bandRight = rect.x + rect.w / 2;
+    const damage = boss.laserColor === "blue" ? COIL_LASER_BLUE : COIL_LASER_GREEN;
     let playerHit = false;
     if (player && player.body) {
       const body = player.body;
@@ -3603,30 +3639,32 @@
     } else {
       boss.laserOnPlayer = false;
     }
-    let bossHit = false;
-    if (boss.state === "repair" && boss.onGround && !boss.beaten) {
-      bossHit = bandsOverlap(
-        boss.y - COIL_H / 2,
-        boss.y + COIL_H / 2,
-        boss.x - COIL_W / 2,
-        boss.x + COIL_W / 2,
-        bandTop,
-        bandBottom,
-        bandLeft,
-        bandRight
-      );
+    if (boss.state !== "repair" || !boss.onGround || boss.laserStruck) {
+      return;
     }
+    const bossHit = bandsOverlap(
+      boss.y - COIL_H / 2,
+      boss.y + COIL_H / 2,
+      boss.x - COIL_W / 2,
+      boss.x + COIL_W / 2,
+      bandTop,
+      bandBottom,
+      bandLeft,
+      bandRight
+    );
     if (bossHit) {
-      if (!boss.laserOnBoss) {
-        boss.laserOnBoss = true;
-        applyCoilDamage(damage);
-      }
-    } else {
-      boss.laserOnBoss = false;
+      boss.laserStruck = true;
+      applyCoilDamage(damage);
     }
-    if (boss.beaten) {
-      clearArenaBeam();
-    }
+  }
+
+  function finishCoilRepair() {
+    boss.repairEnding = false;
+    boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
+    boss.state = "rise";
+    boss.timer = COIL_RISE_MS;
+    boss.dropFrom = boss.y;
+    boss.onGround = false;
   }
 
   function pickCoilAttack() {
@@ -3660,6 +3698,7 @@
     }
     const g = boss.warnGfx;
     g.clear();
+    const attackTop = coilAttackTop();
     if (boss.state === "yellow-warn" || boss.state === "yellow-zap") {
       const zones = arenaZones();
       for (let i = 0; i < zones.length; i += 1) {
@@ -3667,29 +3706,36 @@
           continue;
         }
         const hot = boss.state === "yellow-zap";
-        g.fillStyle(hot ? 0xfff6c2 : 0xf5e27a, hot ? 0.85 : 0.35);
+        g.fillStyle(hot ? 0xfff6c2 : 0xf5e27a, hot ? 0.55 : 0.22);
+        g.fillRect(zones[i].x + 8, attackTop, zones[i].w - 16, GROUND_TOP - attackTop);
+        g.fillStyle(hot ? 0xfff6c2 : 0xf5e27a, hot ? 0.9 : 0.4);
         g.fillRect(zones[i].x + 6, GROUND_TOP - 14, zones[i].w - 12, 12);
         g.lineStyle(2, 0xffe14a, 0.95);
-        g.strokeRect(zones[i].x + 6, GROUND_TOP - 14, zones[i].w - 12, 12);
+        g.strokeRect(zones[i].x + 8, attackTop, zones[i].w - 16, GROUND_TOP - attackTop);
       }
     }
     if (boss.state === "red-warn" || boss.state === "red-sweep") {
-      const y = GROUND_TOP - 28;
-      g.lineStyle(boss.state === "red-sweep" ? 8 : 3, 0xe23d3d, boss.state === "red-sweep" ? 0.95 : 0.7);
+      const bottom = GROUND_TOP - 6;
       if (boss.state === "red-warn") {
-        g.lineBetween(ARENA_LEFT + 8, y, ARENA_RIGHT - 8, y);
+        g.lineStyle(3, 0xe23d3d, 0.45);
+        g.lineBetween(ARENA_LEFT + 8, attackTop, ARENA_RIGHT - 8, attackTop);
+        g.lineBetween(ARENA_LEFT + 8, GROUND_TOP - 28, ARENA_RIGHT - 8, GROUND_TOP - 28);
+        const edge = boss.sweepFromLeft ? ARENA_LEFT + 8 : ARENA_RIGHT - 8;
+        g.lineStyle(6, 0xe23d3d, 0.4);
+        g.lineBetween(edge, attackTop, edge, bottom);
       } else {
         const t = boss.sweepT;
         const x = boss.sweepFromLeft
           ? ARENA_LEFT + 8 + (ARENA_RIGHT - ARENA_LEFT - 16) * t
           : ARENA_RIGHT - 8 - (ARENA_RIGHT - ARENA_LEFT - 16) * t;
-        g.lineBetween(x, y - 36, x, y + 10);
+        g.lineStyle(8, 0xe23d3d, 0.95);
+        g.lineBetween(x, attackTop, x, bottom);
       }
     }
   }
 
   function yellowZapHits() {
-    if (!playerOnArenaGround() || !boss.zoneFlags) {
+    if (!playerInCoilAttackReach() || !boss.zoneFlags) {
       return false;
     }
     const zones = arenaZones();
@@ -3705,18 +3751,14 @@
   }
 
   function redSweepHits() {
-    if (!player || !player.body) {
+    if (!playerInCoilAttackReach()) {
       return false;
     }
     const t = boss.sweepT;
     const x = boss.sweepFromLeft
       ? ARENA_LEFT + 8 + (ARENA_RIGHT - ARENA_LEFT - 16) * t
       : ARENA_RIGHT - 8 - (ARENA_RIGHT - ARENA_LEFT - 16) * t;
-    const feet = player.body.bottom;
-    if (feet < GROUND_TOP - 70) {
-      return false;
-    }
-    return Math.abs(player.x - x) < 22 && feet > GROUND_TOP - 64;
+    return Math.abs(player.x - x) < 22;
   }
 
   function layoutCoil() {
@@ -3782,6 +3824,7 @@
     word.setOrigin(0.5, 0);
     word.setDepth(7);
     laserButton = { x: lx, root: lroot, lamp: lamp, word: word };
+    addArenaLaser(scene);
     boss = {
       kind: "coil",
       root: root,
@@ -3809,8 +3852,10 @@
       attack: "",
       zoneFlags: [false, false, false, false, false],
       laserColor: "green",
-      laserOnBoss: false,
+      buttonColor: "green",
+      laserStruck: false,
       laserOnPlayer: false,
+      repairEnding: false,
       onGround: false,
       sweepFromLeft: true,
       sweepT: 0,
@@ -3820,6 +3865,7 @@
       cheered: false
     };
     paintLaserButton();
+    paintArenaLaser();
   }
 
   function updateCoilBoss(scene, delta, time) {
@@ -3836,7 +3882,7 @@
         boss.warnGfx.clear();
       }
       layoutCoil();
-      updateArenaLaser(scene, time);
+      updateArenaLaser();
       return;
     }
     if (boss.state === "intro") {
@@ -3897,9 +3943,8 @@
         boss.onGround = true;
         boss.state = "repair";
         boss.timer = COIL_REPAIR_MS;
-        boss.laserOnBoss = false;
-        boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
-        paintLaserButton();
+        boss.laserStruck = false;
+        boss.repairEnding = false;
         playSound("stuck");
       }
     } else if (boss.state === "repair") {
@@ -3907,10 +3952,7 @@
       boss.y = boss.groundY + Math.sin(time / 40) * 2;
       boss.onGround = true;
       if (boss.timer <= 0 && !boss.beaten) {
-        boss.state = "rise";
-        boss.timer = COIL_RISE_MS;
-        boss.dropFrom = boss.y;
-        boss.onGround = false;
+        boss.repairEnding = true;
       }
     } else if (boss.state === "rise") {
       boss.timer -= delta;
@@ -3962,7 +4004,7 @@
     if (boss.state !== "pogo" && boss.state !== "rescue" && boss.state !== "banner") {
       layoutCoil();
     }
-    updateArenaLaser(scene, time);
+    updateArenaLaser();
   }
 
   function finishCoilAttack() {
@@ -6277,6 +6319,9 @@
     powerWrongPulls = 0;
     powerRevealed = [];
     laserButton = null;
+    arenaHousing = null;
+    arenaEmitter = null;
+    arenaGlow = null;
     arenaBeam = null;
     ratchetCharging = false;
     ratchetCharge = 0;
@@ -11831,6 +11876,7 @@
           ammo: ammo,
           panelMode: panelMode,
           laserColor: boss && boss.laserColor ? boss.laserColor : "",
+          buttonColor: boss && boss.buttonColor ? boss.buttonColor : "",
           unlocked: readUnlocked(),
           worldWidth: WORLD_WIDTH,
           checkpoints: checkpoints.length,
@@ -12034,7 +12080,14 @@
           marker: !!(boss.marker && boss.marker.visible),
           y: Math.round(boss.y),
           line: boss.lastLine || "",
-          kind: boss.kind || "captain"
+          kind: boss.kind || "captain",
+          attack: boss.attack || "",
+          zoneFlags: boss.zoneFlags ? boss.zoneFlags.slice() : [],
+          sweepT: boss.sweepT || 0,
+          laser: boss.laserColor || "",
+          button: boss.buttonColor || "",
+          arenaLeft: ARENA_LEFT,
+          arenaRight: ARENA_RIGHT
         };
       },
       beginBoss: function () {
@@ -12908,14 +12961,16 @@
         boss.onGround = true;
         boss.state = "repair";
         boss.y = boss.groundY;
-        boss.laserOnBoss = false;
+        boss.laserStruck = false;
+        boss.repairEnding = false;
         boss.timer = COIL_REPAIR_MS;
-        updateArenaLaser(player.scene, player.scene.time.now || 0);
+        updateArenaLaser();
         return {
           before: before,
           after: boss.hp,
           dealt: before - boss.hp,
           color: boss.laserColor,
+          button: boss.buttonColor,
           state: boss.state,
           beaten: boss.beaten
         };
@@ -12923,9 +12978,17 @@
       setLaser: function (color) {
         if (boss) {
           boss.laserColor = color === "blue" ? "blue" : "green";
-          paintLaserButton();
+          paintArenaLaser();
         }
         return boss ? boss.laserColor : "";
+      },
+      setLaserButton: function (color) {
+        if (boss) {
+          boss.buttonColor = color === "blue" ? "blue" : "green";
+          paintLaserButton();
+          paintArenaLaser();
+        }
+        return boss ? boss.buttonColor : "";
       },
       setBossHp: function (n) {
         if (!boss) {
@@ -12953,8 +13016,9 @@
         boss.onGround = false;
         boss.state = "intro";
         boss.y = boss.floatY;
-        boss.laserOnBoss = false;
-        updateArenaLaser(player.scene, player.scene.time.now || 0);
+        boss.laserStruck = false;
+        boss.repairEnding = false;
+        updateArenaLaser();
         return { before: before, after: boss.hp, state: boss.state };
       },
       freshBeam: function () {
@@ -12964,19 +13028,23 @@
         return true;
       },
       laserProbe: function () {
+        const rect = arenaLaserRect();
         return {
-          y: arenaBeam ? Math.round(arenaBeam.y * 10) / 10 : null,
-          alive: !!arenaBeam,
+          x: arenaBeam ? Math.round(arenaBeam.x * 10) / 10 : rect.x,
+          y: arenaBeam ? Math.round(arenaBeam.y * 10) / 10 : rect.y,
+          w: arenaBeam ? arenaBeam.width : rect.w,
+          alive: !!(arenaBeam && arenaBeam.visible),
+          emitter: !!arenaEmitter,
+          emitterAlpha: arenaEmitter ? Math.round(arenaEmitter.fillAlpha * 100) / 100 : 0,
           color: boss && boss.laserColor ? boss.laserColor : "",
+          button: boss && boss.buttonColor ? boss.buttonColor : "",
           hp: boss ? boss.hp : 0,
           beaten: !!(boss && boss.beaten),
           state: boss ? boss.state : "",
           onGround: !!(boss && boss.onGround),
           health: health,
-          period: COIL_LASER_PERIOD_MS,
-          low: GROUND_TOP - COIL_LASER_LOW,
-          high: GROUND_TOP - COIL_LASER_HIGH,
-          ground: GROUND_TOP
+          ground: GROUND_TOP,
+          homeX: boss ? boss.homeX : rect.x
         };
       },
       parkCoil: function (state, color) {
@@ -12989,12 +13057,13 @@
         boss.timer = boss.state === "repair" ? COIL_REPAIR_MS : 60000;
         boss.onGround = boss.state === "repair";
         boss.y = boss.onGround ? boss.groundY : boss.floatY;
-        boss.laserOnBoss = false;
+        boss.laserStruck = false;
         boss.laserOnPlayer = false;
+        boss.repairEnding = false;
         if (color) {
           boss.laserColor = color === "blue" ? "blue" : "green";
-          paintLaserButton();
         }
+        paintArenaLaser();
         return this.laserProbe();
       },
       musicProbe: function () {
