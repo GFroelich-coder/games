@@ -44,7 +44,7 @@ Professor Cube does not get a separate fight at the end of a chapter. He is pilo
 |---|---|---|---|---|---|---|---|
 | 1 | Lobby Laboratory | Public research facility; teaches basics | Blockster | Black Cube Gun | Cage Warden | Cage Trap | Rocket Boots |
 | 2 | Factory Floor | Mass production of evil squares | Edge | Cube Boomerang | Dash Commander | Hyper Dash | Teleporter |
-| 3 | Power Core | Energy generation | Quadra | Lightning Launcher | Shock Engineer | Electric Cubes | Hover Platform |
+| 3 | Power Core | The tower's energy plant. Humming, sparking generators. Quadra is locked near them. Mostly Power Rookies and Juniors, with a few Gear Rookies. Electric floor panels (yellow pulse, rare red, and a green/blue wall button). Three power switches open her cell. | Quadra | Plasma Gun | Professor Cube on a Tesla coil | Arena laser (green 15 / blue 30), only during the coil's repair | Electric pogo stick that keeps zapping him |
 | 4 | Mutation Facility | Experimental creatures | Titan Square | Energy Blade | Mutant Prime | Clone Creation | Mega Drill |
 | 5 | Cube Citadel | Cube's private fortress | Final sibling rescue | Ultimate Weapon Upgrade | Titan Crusher | Ground Shockwave | Fails; cornered, he flees into the Transformation Core |
 
@@ -57,9 +57,18 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Fists: starting weapon, unlimited
 - Black Cube Gun (Ch 1): 16 ammo capacity, limited ammo, fast fire rate
 - Cube Boomerang: returns after throwing
-- Lightning Launcher: electric projectiles
+- Plasma Gun (Ch 3): found again in the Power Core. Unlimited yellow laser bolts, 60 damage, 2-second cooldown. Picking it up replaces the Black Cube Gun. It takes the place of the Lightning Launcher in this design.
 - Energy Blade: short-range melee
 - Upgrades Reset (called "a very important Henry rule" in the original doc): when a chapter ends, temporary upgrades and power-ups disappear. Players must find new upgrades on each floor, which keeps exploration important.
+
+## Enemies
+- Rookie Square (Ch 1): patrols and chases on its platform
+- Gear Rookie (Ch 2): a charged melee swing
+- Junior (Ch 2): a faster Rookie
+- Power Rookie (Ch 3): same health as a Junior. Patrols with a White Cube Gun. The shot does less damage and less knockback than the Black Cube Gun, and it flies slower. After each shot the next one waits a random 0.5 to 2 seconds. It stops to shoot when it sees VertiXe, and backs away if he gets close, turning before spikes, panels, and pits.
+
+## Floor 3, the Power Core
+VertiXe starts with only his fists. Along the path he punches open file cabinets for the Black Cube Gun, then the Gear Ratchet, then the Plasma Gun. Yellow panels pulse and nick him while they are on. A few red panels are much harsher. One wall button swaps which of the green or blue panels are live. Hen-Fish hides in one of four spots, including a parkour climb like the earlier floors. Professor Cube rides a Tesla coil: three attacks, a repair on the ground, then he rises again. Fists and guns do not hurt the coil. The arena laser does, and only while the coil is down for repairs.
 
 16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, and 16 attacks before Edge's cooldown.
 
