@@ -51,7 +51,7 @@
   const COYOTE_TIME_MS = 80;
 
   // If jump is pressed a little early, remember that press for this many milliseconds.
-  // The press is used once. Holding the button does not jump again.
+  // A tap is used once. Holding jump hops again each time he lands, at this same speed.
   const JUMP_BUFFER_MS = 110;
 
   // Draw the invisible collision boxes. Handy while moving platforms around.
@@ -452,13 +452,14 @@
   const CHECKPOINT_HALF_W = 52;
   const CHECKPOINT_HALF_H = 160;
 
-  // After he reaches a checkpoint, or comes back at one, enemies that could
-  // walk up during this wait hold still. He sees them. They do not arrive yet.
+  // Only after VertiXe respawns at a checkpoint. Walking up to a lamp, or
+  // passing one, does not freeze anyone. Enemies that could reach him during
+  // this wait hold still. He sees them. They do not arrive yet.
   // A respawn timer that finishes in the wait also holds if that spawn could reach him.
   const CHECKPOINT_SAFE_MS = 5000;
 
-  // Patrols turn around this far from a checkpoint lamp, so a Rookie is never
-  // standing on it. Still on screen from the lamp, so he sees them coming.
+  // On a respawn, enemies already standing on that lamp are slid this far aside
+  // so he does not appear inside one. Patrols do not turn around for a lamp.
   const CHECKPOINT_STANDOFF = 280;
 
   // ------------------------------------------------------------
@@ -510,6 +511,14 @@
   const GEAR_ROOKIE_HIT_RANGE = 56;
   const GEAR_ROOKIE_COOL_MS = 640;
   const GEAR_ROOKIE_SWING_MS = 200;
+
+  // The swing is a Gear Rookie's attack. He dashes forward for that swing,
+  // then holds still this long before he walks again.
+  const GEAR_DASH_SPEED = 440;
+  const GEAR_ROOKIE_DASH_PAUSE_MS = 500;
+
+  // Hen-Fish's ledge wobbles, then drops. The climb itself stays put.
+  const LEDGE_SHAKE_MS = 1000;
 
   // Junior. A Rookie that is 10% faster, and a touch does this much damage.
   const JUNIOR_SCORE = 40;
@@ -724,9 +733,106 @@
     };
   }
 
+  // Hen-Fish climbs. Four floating blocks, staggered, then a thin ledge.
+  // Rises stay under a normal jump (about 106 pixels). The first block is
+  // high enough that a walk on the floor below clears the hanging spikes.
+  const PARKOUR_BLOCK_W = 96;
+  const PARKOUR_BLOCK_H = 16;
+  const PARKOUR_GAP = 30;
+  const PARKOUR_LEDGE_W = 64;
+  const PARKOUR_LEDGE_H = 12;
+  const PARKOUR_SPIKE_H = 10;
+  const PARKOUR_SPIKE_INSET = 16;
+  const PARKOUR_FIRST_RISE = 80;
+  const PARKOUR_RISE = 68;
+  const PARKOUR_LEDGE_RISE = 64;
+
+  function floatBlock(x, top, w, h, extra) {
+    const block = {
+      x: x,
+      y: top,
+      w: w,
+      h: h,
+      color: 0x46526c,
+      lip: 0xd5deea
+    };
+    if (extra) {
+      const keys = Object.keys(extra);
+      for (let i = 0; i < keys.length; i += 1) {
+        block[keys[i]] = extra[keys[i]];
+      }
+    }
+    return block;
+  }
+
+  // originX is the left edge of the first block. floorTop is the deck he
+  // jumps from (the ground, or a shelf a lift already reaches).
+  function makeParkour(originX, floorTop, id) {
+    const w = PARKOUR_BLOCK_W;
+    const gap = PARKOUR_GAP;
+    const right = originX + w + gap;
+    let top = floorTop - PARKOUR_FIRST_RISE;
+    const blocks = [];
+    for (let i = 0; i < 4; i += 1) {
+      if (i > 0) {
+        top -= PARKOUR_RISE;
+      }
+      const x = i % 2 === 0 ? originX : right;
+      blocks.push(floatBlock(x, top, w, PARKOUR_BLOCK_H, { climb: id, step: i }));
+    }
+    const ledgeTop = top - PARKOUR_LEDGE_RISE;
+    const ledgeX = right + w + 18;
+    const ledge = floatBlock(ledgeX, ledgeTop, PARKOUR_LEDGE_W, PARKOUR_LEDGE_H, {
+      perch: true,
+      perchId: id
+    });
+    const spikes = [];
+    for (let i = 0; i < blocks.length; i += 1) {
+      const b = blocks[i];
+      spikes.push({
+        id: id,
+        x: b.x + PARKOUR_SPIKE_INSET,
+        w: b.w - PARKOUR_SPIKE_INSET * 2,
+        y: b.y + b.h,
+        h: PARKOUR_SPIKE_H
+      });
+    }
+    const gear = {
+      id: id,
+      x: originX + w + gap / 2,
+      y: (blocks[1].y + blocks[2].y) / 2
+    };
+    const kittenX = ledgeX + PARKOUR_LEDGE_W / 2;
+    const steps = [];
+    for (let i = 0; i < blocks.length; i += 1) {
+      steps.push({
+        x: blocks[i].x + blocks[i].w / 2,
+        top: blocks[i].y,
+        half: blocks[i].w / 2
+      });
+    }
+    steps.push({ x: kittenX, top: ledgeTop, half: PARKOUR_LEDGE_W / 2 });
+    return {
+      solids: blocks.concat([ledge]),
+      spikes: spikes,
+      gear: gear,
+      kitten: {
+        id: id,
+        x: kittenX,
+        platformTop: ledgeTop,
+        floorTop: floorTop,
+        launchX: originX - 64,
+        steps: steps
+      }
+    };
+  }
+
   // x and y are the top-left corner. Full steps reach the ground.
   // Thin shelves can be jumped through from below. arena floors are for the
   // boss room only: Rookies do not patrol them, so they stay out of that room.
+  // Hen-Fish's climb sits over open lobby ground, left of the glass-atrium lamp.
+  const F1_CLIMB = makeParkour(4500, GROUND_TOP, "f1");
+
   let SOLIDS = [
     // Phase 1, the lobby, through the phase-2 gate. Same steps as the old lab.
     ground(0, 5080),
@@ -779,7 +885,7 @@
 
     // Boss room floor. Rookies ignore it.
     ground(13350, WORLD_WIDTH - 13350, true)
-  ];
+  ].concat(F1_CLIMB.solids);
 
   // Where each Rookie starts. It walks the platform under its feet.
   // Anything that starts in the boss room would not come back. None do.
@@ -836,8 +942,8 @@
     { x: 13240, platformTop: GROUND_TOP, kind: "heal" }
   ];
 
-  // The kitten sits up and back from the phase-3 climb. Easy to walk past.
-  let KITTEN_SPOT = { x: 10300, platformTop: 576 };
+  // Hen-Fish sits on the thin ledge at the top of his climb.
+  let KITTEN_SPOT = F1_CLIMB.kitten;
 
   let CHECKPOINT_SPOTS = [
     { x: 160, platformTop: GROUND_TOP },
@@ -852,6 +958,8 @@
   const F1_CABINETS = CABINETS;
   const F1_CHECKPOINTS = CHECKPOINT_SPOTS;
   const F1_KITTEN = KITTEN_SPOT;
+  const F1_HANGING = F1_CLIMB.spikes;
+  const F1_GEARS = [F1_CLIMB.gear];
   const F1_LAYOUT = {
     phase2: PHASE2_X,
     phase3: PHASE3_X,
@@ -865,8 +973,13 @@
   let activeFloor = 1;
   let f2Built = null;
   let spikeStrips = [];
+  let hangingSpecs = [];
+  let climbGears = [];
+  let perches = [];
+  let activePerch = null;
   let spikeTouching = false;
   let spikeTickMs = 0;
+  let hangingTouching = false;
   let movers = [];
   let squashCooldown = 0;
   let puzzleOrder = [];
@@ -915,6 +1028,17 @@
     const world = liftX + 150;
     const arenaGroundX = F2_BOSS_DOOR_X - 80;
     const ammo = { kind: "ammo", ammo: AMMO_CABINET_AMOUNT };
+    // Beside the shelves the lifts already serve, plus one climb off the floor.
+    const f2Climbs = [
+      makeParkour(3280, 760, "a"),
+      makeParkour(4480, 780, "b"),
+      makeParkour(6700, 640, "c"),
+      makeParkour(7120, GROUND_TOP, "d"),
+      makeParkour(12060, 620, "e")
+    ];
+    const climbSolids = f2Climbs.reduce(function (list, climb) {
+      return list.concat(climb.solids);
+    }, []);
     f2Built = {
       phase2: F2_PHASE2_X,
       phase3: F2_PHASE3_X,
@@ -953,7 +1077,7 @@
         step(15000, 936, 200),
 
         ground(arenaGroundX, world - arenaGroundX, true)
-      ],
+      ].concat(climbSolids),
       // Left to right. The 3rd is the gun. The 7th is the ratchet.
       // The gun used to sit inside the step at x=1600. It is on open ground now.
       // The other twelve split evenly: heal, ammo, heal, ammo...
@@ -974,7 +1098,8 @@
         { x: 15480, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo }
       ],
       rookies: [
-        { x: 800, platformTop: GROUND_TOP, kind: "gear" },
+        // Was 800, inside the step that covers x 660–900, so he spawned in the block.
+        { x: 1100, platformTop: GROUND_TOP, kind: "gear" },
         { x: 760, platformTop: 852, kind: "junior" },
         { x: 1500, platformTop: GROUND_TOP, kind: "junior" },
         { x: 2300, platformTop: GROUND_TOP, kind: "gear" },
@@ -1000,15 +1125,17 @@
         { x: F2_PHASE3_X, platformTop: GROUND_TOP },
         { x: F2_BOSS_CP_X, platformTop: GROUND_TOP }
       ],
-      // Five shelves a running path can miss. One is chosen each run.
-      // Each sits past the gear lift, so he has to ride up and step off.
-      kittens: [
-        { x: 3160, platformTop: 760 },
-        { x: 4360, platformTop: 780 },
-        { x: 6520, platformTop: 640 },
-        { x: 6600, platformTop: 640 },
-        { x: 11890, platformTop: 620 }
-      ],
+      // Five climbs. One kitten is chosen each run. Four start on a shelf
+      // a gear lift already reaches, then zigzag up. The fourth is a ground climb.
+      kittens: f2Climbs.map(function (climb) {
+        return climb.kitten;
+      }),
+      hanging: f2Climbs.reduce(function (list, climb) {
+        return list.concat(climb.spikes);
+      }, []),
+      gears: f2Climbs.map(function (climb) {
+        return climb.gear;
+      }),
       spikes: [
         // Each row is 30% shorter and still centered on its old spot.
         // Floor 1 has no spike rows. The 3rd Floor 2 row was already cut in #17.
@@ -1016,8 +1143,10 @@
         { x: 2066.5, w: 77 },
         { x: 3820, w: 80 },
         { x: 5215, w: 70 },
-        { x: 7819.5, w: 91 },
-        { x: 9115, w: 70 },
+        // Was 7819.5, half a pixel inside the step that ends at 7820.
+        { x: 7848, w: 91 },
+        // Was 9115, drawn inside the step at 9000. Now on open ground past it.
+        { x: 9248, w: 70 },
         { x: 10536.5, w: 77 },
         { x: 12378, w: 84 },
         { x: 14655, w: 70 }
@@ -1054,6 +1183,8 @@
       CHECKPOINT_SPOTS = built.checkpoints;
       const pick = Math.floor(Math.random() * built.kittens.length);
       KITTEN_SPOT = built.kittens[pick];
+      hangingSpecs = built.hanging;
+      climbGears = built.gears;
       MAX_HEALTH = F2_MAX_HEALTH;
       return;
     }
@@ -1070,6 +1201,8 @@
     CABINETS = F1_CABINETS;
     CHECKPOINT_SPOTS = F1_CHECKPOINTS;
     KITTEN_SPOT = F1_KITTEN;
+    hangingSpecs = F1_HANGING;
+    climbGears = F1_GEARS;
     MAX_HEALTH = F1_LAYOUT.maxHealth;
   }
 
@@ -1105,6 +1238,8 @@
   // 0 on the ground. 1 after a jump, until his feet are planted again.
   let jumpsUsed = 0;
   let jumpRequested = false;
+  // True once his feet have been on a floor. A fresh landing is the hop cue.
+  let wasPlanted = true;
 
   // Scripted playthrough. Stays idle unless a test calls startRoute.
   const route = {
@@ -1339,10 +1474,26 @@
     }
     const lip = scene.add.rectangle(solid.x + solid.w / 2, solid.y + 3, solid.w, 6, solid.lip);
     lip.setDepth(2);
-    if (solid.y < GROUND_TOP) {
+    if (solid.y < GROUND_TOP && !solid.perch) {
       const light = scene.add.rectangle(solid.x + 12, solid.y + 3, 10, 6, 0x8be9ff);
       light.setDepth(3);
     }
+    if (solid.perch) {
+      block.setData("perch", solid.perchId);
+      perches.push({
+        id: solid.perchId,
+        block: block,
+        lip: lip,
+        x: solid.x,
+        y: solid.y,
+        w: solid.w,
+        h: solid.h,
+        state: "firm",
+        timer: 0,
+        drop: 0
+      });
+    }
+    return block;
   }
 
   function platformUnder(x, top) {
@@ -1413,11 +1564,11 @@
         color: "#c9cfdb"
       });
       note.setDepth(4);
-      addSign(scene, PHASE2_X - 20, 790, "ASSEMBLY LINE");
+      addSign(scene, PHASE2_X + 280, 790, "ASSEMBLY LINE");
       addSign(scene, PHASE3_X - 20, 790, "SHIPPING");
       addSign(scene, BOSS_CP_X - 180, 790, "GEAR BAY");
       addSign(scene, CLUE_X[3] - 20, 820, "GEAR LOCK");
-      addSign(scene, 6760, 860, "GEAR RATCHET");
+      addSign(scene, 6480, 860, "GEAR RATCHET");
     } else {
       addSign(scene, 48, 790, "LOBBY LABORATORY");
       const note = scene.add.text(48, 822, "Punch a file cabinet", {
@@ -1426,7 +1577,7 @@
         color: "#c9cfdb"
       });
       note.setDepth(4);
-      addSign(scene, PHASE2_X - 20, 790, "GLASS ATRIUM");
+      addSign(scene, PHASE2_X + 240, 790, "GLASS ATRIUM");
       addSign(scene, PHASE3_X - 20, 790, "UPPER STACKS");
       addSign(scene, BOSS_CP_X - 160, 790, "TESTING BAY");
     }
@@ -1488,7 +1639,6 @@
       respawnX = cp.x;
       respawnTop = cp.platformTop;
     }
-    armCheckpointSafety(cp);
     if (first && !silent) {
       floatText(cp.lamp.scene, cp.x, cp.platformTop - 86, "Checkpoint!", "#d7f7ff", 16);
       playSound("checkpoint");
@@ -1585,26 +1735,6 @@
       return false;
     }
     return Math.abs(player.x - rookie.spawnX) <= enemyThreatRange(rookie, CHECKPOINT_SAFE_MS);
-  }
-
-  function checkpointAhead(sprite, dir) {
-    if (!sprite || !sprite.body) {
-      return false;
-    }
-    const feet = sprite.body.bottom;
-    const next = sprite.x + dir * (ROOKIE_SIZE / 2 + 6);
-    for (let i = 0; i < checkpoints.length; i += 1) {
-      const cp = checkpoints[i];
-      if (!sameDeck(feet, cp.platformTop)) {
-        continue;
-      }
-      const nextDist = Math.abs(next - cp.x);
-      const here = Math.abs(sprite.x - cp.x);
-      if (nextDist < CHECKPOINT_STANDOFF && nextDist < here) {
-        return true;
-      }
-    }
-    return false;
   }
 
   function tooCloseToCheckpoint(x, feet) {
@@ -1717,10 +1847,7 @@
         touched = cp.index;
       }
     }
-    // A new arrival starts the wait. Standing on the lamp does not refresh it.
-    if (touched >= 0 && touched !== checkpointTouch) {
-      armCheckpointSafety(checkpoints[touched]);
-    }
+    // Reaching a lamp lights it. The enemy hold waits for a respawn, not a visit.
     checkpointTouch = touched;
   }
 
@@ -2106,6 +2233,7 @@
       state: "sit",
       timer: 0,
       baseY: y,
+      perchId: KITTEN_SPOT.id,
       bubble: null,
       label: null
     };
@@ -2187,6 +2315,7 @@
       chargeRatio: 0,
       swingMs: 0,
       coolMs: 0,
+      dashPause: 0,
       didHit: false,
       lastSwingDamage: 0,
       knockSpeed: ROOKIE_HIT_KNOCKBACK,
@@ -4595,6 +4724,7 @@
     jumpIsRising = false;
     jumpsUsed = 0;
     jumpRequested = false;
+    wasPlanted = true;
     runTime = 0;
     facing = 1;
     punchFacing = 1;
@@ -4618,6 +4748,9 @@
     spikeStrips = [];
     spikeTouching = false;
     spikeTickMs = 0;
+    hangingTouching = false;
+    perches = [];
+    activePerch = null;
     movers = [];
     squashCooldown = 0;
     puzzleOrder = [];
@@ -4823,10 +4956,9 @@
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
     }
-    if (checkpoints[0]) {
-      clearEnemiesFromCheckpoint(checkpoints[0]);
-    }
     addKitten(scene);
+    addHangingSpikes(scene);
+    addClimbGears(scene);
     if (activeFloor === 2) {
       addSpikes(scene);
       addGearLifts(scene);
@@ -5480,6 +5612,30 @@
     return sprite.body.blocked.right || sprite.body.touching.right;
   }
 
+  // Ground spike rows are walls. Look past the feet so a patrol turns
+  // before the body walks onto the points. Hanging climb spikes are up
+  // in the air, and these enemies stay on the floor.
+  function spikeAhead(sprite, dir) {
+    if (!sprite || !sprite.body || !spikeStrips.length) {
+      return false;
+    }
+    const feet = sprite.body.bottom;
+    if (Math.abs(feet - GROUND_TOP) > 36) {
+      return false;
+    }
+    const lead = sprite.x + dir * (ROOKIE_SIZE / 2 + 2);
+    const look = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK + 8);
+    const from = Math.min(lead, look);
+    const to = Math.max(lead, look);
+    for (let i = 0; i < spikeStrips.length; i += 1) {
+      const spike = spikeStrips[i];
+      if (to > spike.x && from < spike.x + spike.w) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function rookieInView(sprite, margin) {
     const view = sprite.scene.cameras.main.worldView;
     return sprite.x >= view.x - margin &&
@@ -5789,6 +5945,7 @@
     rookie.chargeRatio = 0;
     rookie.swingMs = 0;
     rookie.coolMs = 0;
+    rookie.dashPause = 0;
     rookie.didHit = false;
     rookie.knockSpeed = ROOKIE_HIT_KNOCKBACK;
     rookie.safeHold = false;
@@ -5982,8 +6139,8 @@
     if (!kitten || kitten.state !== "sit") {
       return;
     }
-    kitten.state = "talk";
-    kitten.timer = KITTEN_TALK_MS;
+    kitten.state = "found";
+    kitten.timer = 0;
     kitten.sprite.y = kitten.baseY;
     const lines = activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
     const line = lines[Math.floor(Math.random() * lines.length)];
@@ -5993,6 +6150,7 @@
     updateScoreHud();
     floatText(scene, kitten.sprite.x + 52, kitten.sprite.y - 24, "+" + shown(KITTEN_BONUS), "#ffe08a", 14);
     playSound("kitten");
+    beginPerchShake();
   }
 
   function beginKittenRun(scene) {
@@ -6042,6 +6200,9 @@
       if (kittenTouchesPlayer()) {
         startKitten(scene);
       }
+      return;
+    }
+    if (kitten.state === "found") {
       return;
     }
     if (kitten.state === "talk") {
@@ -6171,7 +6332,18 @@
         rookie.dir = dx > 0 ? 1 : -1;
       }
     }
-    if (rookie.kind === "gear" && holdGearAttack(rookie, delta, grounded)) {
+    let gearHeld = false;
+    if (rookie.kind === "gear") {
+      gearHeld = holdGearAttack(rookie, delta, grounded);
+    }
+    if (rookie.kind === "gear" && rookie.attack === "swing") {
+      const dir = rookie.dir || 1;
+      const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const blocked = blockedAhead(sprite, dir) || spikeAhead(sprite, dir) ||
+        (grounded && sprite.body && !hasFooting(probeX, sprite.body.bottom));
+      sprite.setVelocityX(blocked ? 0 : dir * GEAR_DASH_SPEED);
+      rookie.stuckMs = 0;
+    } else if (gearHeld) {
       sprite.setVelocityX(0);
       rookie.stuckMs = 0;
     } else if (rookie.hitPush > 0) {
@@ -6221,7 +6393,7 @@
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
       const noFoot = !hasFooting(probeX, sprite.body.bottom);
       const wall = blockedAhead(sprite, rookie.dir);
-      const edge = noFoot || wall || (checkpointSafeMs > 0 && checkpointAhead(sprite, rookie.dir));
+      const edge = noFoot || wall || spikeAhead(sprite, rookie.dir);
       if (!edge) {
         if (ROOKIES_CHANGE_LEVELS && tryHopOverhead(rookie, sprite)) {
           // Hopping onto the platform directly above. One level only.
@@ -6252,7 +6424,7 @@
         rookie.hopLock = ROOKIE_HOP_LOCK_MS;
       }
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
-      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir) || checkpointAhead(sprite, rookie.dir);
+      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir) || spikeAhead(sprite, rookie.dir);
       if (edge && rookie.turnLock <= 0) {
         rookie.dir *= -1;
         rookie.turnLock = 200;
@@ -6324,8 +6496,17 @@
       const lead = rookie.dir < 0 ? rookie.left : rookie.right;
       lead.setScale(1.35);
       if (rookie.swingMs <= 0) {
+        rookie.attack = "dashPause";
+        rookie.dashPause = GEAR_ROOKIE_DASH_PAUSE_MS;
+      }
+      return true;
+    }
+    if (rookie.attack === "dashPause") {
+      rookie.dashPause -= delta;
+      if (rookie.dashPause <= 0) {
         rookie.attack = "cool";
         rookie.coolMs = GEAR_ROOKIE_COOL_MS;
+        rookie.dashPause = 0;
       }
       return true;
     }
@@ -6476,6 +6657,7 @@
     jumpBufferTimer = 0;
     jumpsUsed = 0;
     jumpRequested = false;
+    wasPlanted = false;
     coyoteTimer = COYOTE_TIME_MS;
     punchTimer = 0;
     punchCooldown = 0;
@@ -7118,6 +7300,171 @@
     }
   }
 
+  function addHangingSpikes(scene) {
+    if (!hangingSpecs.length) {
+      return;
+    }
+    const g = scene.add.graphics();
+    g.setDepth(3);
+    g.setName("hanging-spikes");
+    for (let i = 0; i < hangingSpecs.length; i += 1) {
+      const spike = hangingSpecs[i];
+      g.fillStyle(0xb7c0cc, 1);
+      for (let x = spike.x; x < spike.x + spike.w - 8; x += 12) {
+        g.fillTriangle(x, spike.y, x + 6, spike.y + spike.h, x + 12, spike.y);
+      }
+      g.fillStyle(0xd64545, 1);
+      g.fillRect(spike.x, spike.y, spike.w, 3);
+    }
+  }
+
+  function addClimbGears(scene) {
+    if (!climbGears.length) {
+      return;
+    }
+    makeGearTexture(scene);
+    for (let i = 0; i < climbGears.length; i += 1) {
+      const spec = climbGears[i];
+      const gear = scene.add.image(spec.x, spec.y, "gear");
+      gear.setDepth(1);
+      gear.setAlpha(0.55);
+      gear.setScale(1.35);
+      gear.setTint(0xf0c14a);
+      gear.setName("climb-gear");
+      gear.setData("id", spec.id);
+    }
+  }
+
+  function hangingSpikeHit() {
+    if (!player || !player.body || !hangingSpecs.length) {
+      return null;
+    }
+    const head = player.y - PLAYER_SIZE / 2;
+    const feet = player.body.bottom;
+    const left = player.x - PLAYER_SIZE / 2 + 4;
+    const right = player.x + PLAYER_SIZE / 2 - 4;
+    for (let i = 0; i < hangingSpecs.length; i += 1) {
+      const spike = hangingSpecs[i];
+      const tip = spike.y + spike.h;
+      if (right <= spike.x || left >= spike.x + spike.w) {
+        continue;
+      }
+      // Standing on the block above puts his feet over the root. A hit from
+      // below puts his head in the points while his feet are still under them.
+      if (feet <= spike.y + 2) {
+        continue;
+      }
+      if (head < tip && feet > spike.y) {
+        return spike;
+      }
+    }
+    return null;
+  }
+
+  function updateHangingSpikes(delta) {
+    if (!player || !player.body || ended) {
+      return;
+    }
+    const spike = hangingSpikeHit();
+    if (!spike) {
+      hangingTouching = false;
+      return;
+    }
+    if (hangingTouching) {
+      return;
+    }
+    hangingTouching = true;
+    hurt(player.x, SPIKE_DAMAGE, true);
+  }
+
+  function perchById(id) {
+    for (let i = 0; i < perches.length; i += 1) {
+      if (perches[i].id === id) {
+        return perches[i];
+      }
+    }
+    return null;
+  }
+
+  function movePerch(perch, x, top) {
+    const cx = x + perch.w / 2;
+    const cy = top + perch.h / 2;
+    perch.block.setPosition(cx, cy);
+    if (perch.block.body) {
+      perch.block.body.reset(cx, cy);
+      perch.block.refreshBody();
+    }
+    perch.lip.setPosition(cx, top + 3);
+    perch.x = x;
+    perch.y = top;
+  }
+
+  function beginPerchShake() {
+    if (!kitten) {
+      return;
+    }
+    activePerch = perchById(kitten.perchId);
+    if (!activePerch || activePerch.state !== "firm") {
+      return;
+    }
+    activePerch.state = "shake";
+    activePerch.timer = LEDGE_SHAKE_MS;
+    activePerch.baseX = activePerch.x;
+    activePerch.baseY = activePerch.y;
+  }
+
+  function updatePerch(scene, delta) {
+    const perch = activePerch;
+    if (!perch || perch.state === "firm" || perch.state === "gone") {
+      return;
+    }
+    if (perch.state === "shake") {
+      perch.timer -= delta;
+      const wobble = Math.sin(scene.time.now / 28) * 5;
+      movePerch(perch, perch.baseX + wobble, perch.baseY);
+      if (kitten && kitten.sprite && kitten.state !== "gone") {
+        kitten.sprite.x = perch.baseX + perch.w / 2 + wobble;
+        kitten.baseY = perch.baseY;
+        if (kitten.shadow) {
+          kitten.shadow.x = kitten.sprite.x;
+        }
+      }
+      if (perch.timer <= 0) {
+        perch.state = "fall";
+        perch.drop = 0;
+        clearKittenBubble();
+        if (perch.block.body) {
+          perch.block.body.enable = false;
+        }
+        perch.block.setDepth(4);
+      }
+      return;
+    }
+    perch.drop = Math.min(MAX_FALL_SPEED, perch.drop + GRAVITY * delta / 1000);
+    const next = perch.y + perch.drop * delta / 1000;
+    movePerch(perch, perch.baseX + 18, next);
+    perch.block.angle = Math.min(28, perch.block.angle + delta * 0.05);
+    perch.block.setAlpha(Math.max(0, 1 - (next - perch.baseY) / 420));
+    perch.lip.setAlpha(perch.block.alpha);
+    if (kitten && kitten.sprite && kitten.state !== "gone") {
+      kitten.sprite.x = perch.x + perch.w / 2;
+      kitten.sprite.y = perch.y;
+      kitten.baseY = perch.y;
+      kitten.sprite.setAlpha(perch.block.alpha);
+      if (kitten.shadow) {
+        kitten.shadow.setAlpha(0.2 * perch.block.alpha);
+      }
+    }
+    if (next > GROUND_TOP + 80) {
+      perch.state = "gone";
+      perch.block.setVisible(false);
+      perch.lip.setVisible(false);
+      if (kitten && kitten.state !== "gone") {
+        destroyKitten();
+      }
+    }
+  }
+
   function addGearLifts(scene) {
     if (!f2Built) {
       return;
@@ -7415,38 +7762,62 @@
     puzzleSolved = false;
   }
 
+  // Lowest solid top at this x, so a poster hangs on open wall above it.
+  function posterLimit(x) {
+    let limit = GROUND_TOP;
+    for (let i = 0; i < SOLIDS.length; i += 1) {
+      const solid = SOLIDS[i];
+      if (x < solid.x + 8 || x > solid.x + solid.w - 8) {
+        continue;
+      }
+      if (solid.y < limit) {
+        limit = solid.y;
+      }
+    }
+    return limit;
+  }
+
   function addClueCrates(scene) {
     clueCrates = [];
     for (let i = 0; i < CLUE_X.length; i += 1) {
       const def = switchDef(crateColors[i]);
       const n = puzzleOrder.indexOf(def.id) + 1;
       const x = CLUE_X[i];
-      const root = scene.add.container(x, GROUND_TOP);
-      root.setDepth(5);
-      root.setName("clue-crate");
-      const box = scene.add.rectangle(0, -24, 48, 44, 0x8a5a32);
-      box.setStrokeStyle(3, 0x4a2e18);
-      const stripe = scene.add.rectangle(0, -42, 48, 10, def.color);
-      const num = scene.add.text(0, -22, String(n), {
+      const paperW = 78;
+      const paperH = 104;
+      const bottom = posterLimit(x) - 28;
+      const y = bottom - paperH / 2;
+      const tilt = i % 2 === 0 ? -2.5 : 2;
+      const root = scene.add.container(x, y);
+      root.setDepth(1);
+      root.setAngle(tilt);
+      root.setName("clue-poster");
+      const shadow = scene.add.rectangle(5, 6, paperW, paperH, 0x05070c, 0.28);
+      const paper = scene.add.rectangle(0, 0, paperW, paperH, 0xf7f1e4, 1);
+      const tapeL = scene.add.rectangle(-22, -paperH / 2 + 2, 18, 10, 0xf4f6fb, 0.55);
+      const tapeR = scene.add.rectangle(22, -paperH / 2 + 2, 18, 10, 0xf4f6fb, 0.55);
+      tapeL.setAngle(-8);
+      tapeR.setAngle(8);
+      const stripe = scene.add.rectangle(0, -paperH / 2 + 22, paperW - 16, 8, def.color);
+      const num = scene.add.text(0, -8, String(n), {
         fontFamily: FONT,
-        fontSize: "22px",
+        fontSize: "36px",
         fontStyle: "bold",
-        color: def.css,
-        stroke: "#1a120c",
-        strokeThickness: 4
+        color: def.css
       });
       num.setOrigin(0.5);
-      const word = scene.add.text(0, -6, def.name, {
+      const word = scene.add.text(0, 22, def.name, {
         fontFamily: FONT,
-        fontSize: "10px",
+        fontSize: "12px",
         fontStyle: "bold",
-        color: "#fff8e8"
+        color: "#2a241c"
       });
       word.setOrigin(0.5);
-      root.add([box, stripe, num, word]);
+      root.add([shadow, paper, tapeL, tapeR, stripe, num, word]);
       root.setData("color", def.id);
       root.setData("n", n);
       root.setData("label", def.name + " " + n);
+      root.setData("solid", false);
       clueCrates.push(root);
     }
   }
@@ -7723,7 +8094,10 @@
     if (player.body.velocity.y >= 0) {
       jumpIsRising = false;
     }
-    if (feetPlanted()) {
+    const planted = feetPlanted();
+    const justLanded = planted && !wasPlanted;
+    wasPlanted = planted;
+    if (planted) {
       coyoteTimer = COYOTE_TIME_MS;
       jumpsUsed = 0;
       jumpIsRising = false;
@@ -7736,18 +8110,24 @@
         Phaser.Input.Keyboard.JustDown(keyW) ||
         Phaser.Input.Keyboard.JustDown(keySpace) ||
         jumpRequested);
+    const jumpHeld = scripted
+      ? !!route.jumpHeld
+      : (cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld);
     jumpRequested = false;
     if (scripted) {
       route.jumpTap = false;
     }
-    // A press is remembered briefly. Holding the button does not refresh it,
+    // A tap is remembered briefly, and only once. Holding does not refill it,
     // so a flicker of "ground" in the air cannot spend a second jump.
+    // A button that is still down hops again on a real landing, same velocity.
     if (jumpPressed) {
       jumpBufferTimer = JUMP_BUFFER_MS;
     } else {
       jumpBufferTimer = Math.max(0, jumpBufferTimer - delta);
     }
-    if (jumpBufferTimer > 0 && jumpsUsed === 0 && coyoteTimer > 0) {
+    const bufferedHop = jumpBufferTimer > 0 && jumpsUsed === 0 && coyoteTimer > 0;
+    const heldHop = jumpHeld && justLanded && jumpsUsed === 0 && !bufferedHop;
+    if (bufferedHop || heldHop) {
       if (route.active && (route.phase === "air" || route.phase === "hold")) {
         route.jumpEvents = (route.jumpEvents || 0) + 1;
       }
@@ -7759,6 +8139,7 @@
       coyoteTimer = 0;
       jumpsUsed = 1;
       jumpIsRising = true;
+      wasPlanted = false;
       playSound("jump");
     }
     const punchDown = scripted ? false : (keyF.isDown || keyShift.isDown || heldPointers.punch !== null);
@@ -7827,8 +8208,10 @@
     }
     updatePickups(time);
     updateSpikes(delta);
+    updateHangingSpikes(delta);
     tickSquash(delta);
     updateKitten(scene, delta);
+    updatePerch(scene, delta);
     tryStartBoss(scene);
     updateBoss(scene, delta, time);
     updateBlockster(time, delta);
@@ -7952,7 +8335,7 @@
 
   const HOW_TO_PLAY_TEXT = [
     "Move: Arrow keys, or A and D",
-    "Jump: Up, W, or Space. One jump until he lands.",
+    "Jump: Up, W, or Space. Tap once. Hold to hop again each landing.",
     "Punch: Shift or F. A punch also opens file cabinets.",
     "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
     "Fire the Black Cube Gun: hold E",
@@ -8800,6 +9183,83 @@
     return false;
   }
 
+  function rectsOverlap(a, b) {
+    const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    const y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return x > 1 && y > 1;
+  }
+
+  function placementOverlaps() {
+    const problems = [];
+    const groundSpikes = activeFloor === 2 && f2Built ? f2Built.spikes : [];
+    for (let i = 0; i < CABINETS.length; i += 1) {
+      const cab = CABINETS[i];
+      const box = {
+        x: cab.x - CABINET_W / 2,
+        y: cab.platformTop - CABINET_H,
+        w: CABINET_W,
+        h: CABINET_H
+      };
+      for (let s = 0; s < SOLIDS.length; s += 1) {
+        const solid = SOLIDS[s];
+        if (Math.abs(solid.y - cab.platformTop) <= 1 && cab.x > solid.x && cab.x < solid.x + solid.w) {
+          continue;
+        }
+        if (rectsOverlap(box, solid)) {
+          problems.push("cabinet " + (i + 1) + " (" + cab.kind + ") overlaps a solid at " + solid.x + "," + solid.y);
+        }
+      }
+      for (let g = 0; g < groundSpikes.length; g += 1) {
+        const spike = groundSpikes[g];
+        const spikeBox = { x: spike.x, y: GROUND_TOP - SPIKE_H, w: spike.w, h: SPIKE_H + 8 };
+        if (rectsOverlap(box, spikeBox)) {
+          problems.push("cabinet " + (i + 1) + " sits in a spike row at " + spike.x);
+        }
+      }
+      for (let h = 0; h < hangingSpecs.length; h += 1) {
+        const spike = hangingSpecs[h];
+        if (rectsOverlap(box, spike)) {
+          problems.push("cabinet " + (i + 1) + " overlaps hanging spikes");
+        }
+      }
+    }
+    for (let g = 0; g < groundSpikes.length; g += 1) {
+      const spike = groundSpikes[g];
+      const spikeBox = { x: spike.x, y: GROUND_TOP - SPIKE_H, w: spike.w, h: SPIKE_H };
+      for (let s = 0; s < SOLIDS.length; s += 1) {
+        const solid = SOLIDS[s];
+        if (solid.y >= GROUND_TOP - 1) {
+          continue;
+        }
+        if (rectsOverlap(spikeBox, solid)) {
+          problems.push("spike row at " + spike.x + " overlaps a solid at " + solid.x + "," + solid.y);
+        }
+      }
+    }
+    const spots = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+    for (let i = 0; i < spots.length; i += 1) {
+      const spot = spots[i];
+      const box = { x: spot.x - 22, y: spot.platformTop - 66, w: 44, h: 66 };
+      for (let s = 0; s < SOLIDS.length; s += 1) {
+        const solid = SOLIDS[s];
+        if (solid.perch && Math.abs(solid.y - spot.platformTop) <= 1) {
+          continue;
+        }
+        if (rectsOverlap(box, solid)) {
+          problems.push("kitten " + (i + 1) + " overlaps a solid at " + solid.x + "," + solid.y);
+        }
+      }
+      for (let g = 0; g < groundSpikes.length; g += 1) {
+        const spike = groundSpikes[g];
+        const spikeBox = { x: spike.x, y: GROUND_TOP - SPIKE_H, w: spike.w, h: SPIKE_H };
+        if (rectsOverlap(box, spikeBox)) {
+          problems.push("kitten " + (i + 1) + " sits in a spike row");
+        }
+      }
+    }
+    return problems;
+  }
+
   function auditActiveLevel() {
     const profile = jumpProfile();
     const map = reachSegments(profile);
@@ -8834,16 +9294,25 @@
         }
       }
     }
+    const kittenList = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
     const kittens = [];
-    if (activeFloor === 2 && f2Built) {
-      for (let i = 0; i < f2Built.kittens.length; i += 1) {
-        const spot = f2Built.kittens[i];
-        const ok = spotReachable(map, spot.x, spot.platformTop);
-        kittens.push({ index: i + 1, x: spot.x, top: spot.platformTop, ok: ok });
-        if (!ok) {
-          problems.push("kitten spot " + (i + 1) + " at " + spot.x + " y=" + spot.platformTop + " is unreachable");
-        }
+    for (let i = 0; i < kittenList.length; i += 1) {
+      const spot = kittenList[i];
+      const ok = spotReachable(map, spot.x, spot.platformTop);
+      kittens.push({ index: i + 1, x: spot.x, top: spot.platformTop, ok: ok, id: spot.id || "" });
+      if (!ok) {
+        problems.push("kitten spot " + (i + 1) + " at " + spot.x + " y=" + spot.platformTop + " is unreachable");
       }
+    }
+    for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
+      const spot = ROOKIE_SPOTS[i];
+      if (!spotReachable(map, spot.x, spot.platformTop)) {
+        problems.push("enemy " + (i + 1) + " (" + (spot.kind || "rookie") + ") at " + spot.x + " y=" + spot.platformTop + " is unreachable");
+      }
+    }
+    const overlaps = placementOverlaps();
+    for (let i = 0; i < overlaps.length; i += 1) {
+      problems.push(overlaps[i]);
     }
     const decks = [];
     for (let i = 0; i < movers.length; i += 1) {
@@ -8902,6 +9371,7 @@
     const spot = f2Built.kittens[index];
     kitten.state = "sit";
     kitten.timer = 0;
+    kitten.perchId = spot.id;
     kitten.baseY = spot.platformTop;
     kitten.sprite.setVisible(true);
     kitten.sprite.setAlpha(1);
@@ -9091,6 +9561,68 @@
     return best < 0 ? null : movers[best];
   }
 
+  function climbToward(target) {
+    const feet = player.body.bottom;
+    const rise = feet - target.top;
+    const dx = target.x - player.x;
+    const half = target.half || 40;
+    const over = Math.abs(dx) <= half - 4;
+    // Over the deck and high enough to drop onto it. Releasing stops him
+    // in the air, so a full jump does not carry him past a thin ledge.
+    if (over && rise < 14) {
+      route.holdLeft = false;
+      route.holdRight = false;
+      return;
+    }
+    const dir = dx >= 0 ? 1 : -1;
+    const edge = target.x - dir * half;
+    const gap = dir * (edge - player.x);
+    // Under the deck already. Step back, then jump at the lip.
+    if (rise > 22 && gap < 36 && feetPlanted()) {
+      if (dir > 0) {
+        route.holdLeft = true;
+        route.holdRight = false;
+      } else {
+        route.holdRight = true;
+        route.holdLeft = false;
+      }
+      return;
+    }
+    steer(target.x);
+    if (!feetPlanted() || rise < 18) {
+      return;
+    }
+    if (gap > 46 && gap < 84) {
+      route.jumpTap = true;
+    }
+  }
+
+  function nextClimbTarget(spot) {
+    const feet = player.body.bottom;
+    if (spot.floorTop < GROUND_TOP - 40 && feet > spot.floorTop + 36) {
+      return { lift: true, top: spot.floorTop, x: spot.launchX };
+    }
+    const steps = spot.steps || [];
+    let best = null;
+    for (let i = 0; i < steps.length; i += 1) {
+      const step = steps[i];
+      const onIt = Math.abs(feet - step.top) < 22 && Math.abs(player.x - step.x) <= (step.half || 40);
+      if (onIt) {
+        continue;
+      }
+      if (step.top > feet - 14) {
+        continue;
+      }
+      if (!best || step.top > best.top) {
+        best = step;
+      }
+    }
+    if (best) {
+      return { lift: false, x: best.x, top: best.top, half: best.half };
+    }
+    return null;
+  }
+
   function noteRouteJump() {
     const vy = player.body.velocity.y;
     const air = player.body.bottom < GROUND_TOP - 24;
@@ -9118,10 +9650,26 @@
     if (!player || !player.body || route.done) {
       return;
     }
+    if (route.phase === "probe") {
+      return;
+    }
     noteRouteJump();
     route.timer += delta;
     if (route.jumpLock > 0) {
       route.jumpLock = Math.max(0, route.jumpLock - delta);
+    }
+    if (route.phase === "perch") {
+      route.holdLeft = false;
+      route.holdRight = false;
+      const fell = (activePerch && activePerch.state === "gone") || (kitten && kitten.state === "gone");
+      if (fell && route.timer > 400) {
+        route.done = true;
+        route.active = false;
+        route.phase = "done";
+      } else if (route.timer > 6000) {
+        failRoute("ledge did not fall");
+      }
+      return;
     }
     if (route.phase === "air") {
       route.holdLeft = false;
@@ -9226,7 +9774,7 @@
       route.lastX = player.x;
       route.lastY = player.y;
     }
-    if (route.stillMs > 8000) {
+    if (route.stillMs > 14000) {
       failRoute("stuck at " + Math.round(player.x) + " goal " + goal.kind + " " + (goal.index == null ? "" : goal.index));
       return;
     }
@@ -9282,6 +9830,58 @@
       steer(LIFT_X + 29);
       considerJump(route.holdLeft ? -1 : 1);
       return;
+    }
+    if (goal.kind === "kitten") {
+      const spot = activeFloor === 2 && f2Built ? f2Built.kittens[goal.index] : KITTEN_SPOT;
+      const onLedge = Math.abs(player.body.bottom - spot.platformTop) < 26 &&
+        Math.abs(player.x - spot.x) < 26 &&
+        (feetPlanted() || Math.abs(player.body.velocity.y) < 80);
+      if (onLedge) {
+        route.kittenHits.push({
+          index: (goal.index || 0) + 1,
+          x: Math.round(player.x),
+          top: Math.round(player.body.bottom)
+        });
+        route.holdLeft = false;
+        route.holdRight = false;
+        if (route.goals.length === 1) {
+          route.phase = "perch";
+          route.timer = 0;
+          return;
+        }
+        route.goal += 1;
+        route.stillMs = 0;
+        route.exitLift = false;
+        const next = route.goals[route.goal];
+        if (next && next.kind === "kitten") {
+          placeRouteKitten(next.index);
+        }
+        return;
+      }
+      const step = nextClimbTarget(spot);
+      if (step && step.lift) {
+        const deck = liftMoverFor(step.top, step.x);
+        if (deck) {
+          const high = deck.mid - deck.amp;
+          const atTop = deck.top - high < 10;
+          const riding = playerCanRide(deck);
+          if (player.body.bottom > GROUND_TOP - 36) {
+            route.exitLift = false;
+          }
+          if (riding && atTop) {
+            route.exitLift = true;
+          }
+          steer(route.exitLift ? step.x : deck.x);
+          if (!riding && !route.exitLift) {
+            considerJump(route.holdLeft ? -1 : 1);
+          }
+          return;
+        }
+      }
+      if (step) {
+        climbToward(step);
+        return;
+      }
     }
     const spec = goalSpec(goal);
     const onDeck = Math.abs(player.body.bottom - spec.top) < 40;
@@ -9726,7 +10326,10 @@
             x: Math.round(clueCrates[i].x),
             color: clueCrates[i].getData("color"),
             n: clueCrates[i].getData("n"),
-            label: clueCrates[i].getData("label")
+            label: clueCrates[i].getData("label"),
+            name: clueCrates[i].name,
+            solid: clueCrates[i].getData("solid") === true,
+            y: Math.round(clueCrates[i].y)
           });
         }
         const switches = [];
@@ -9797,7 +10400,7 @@
         }
         return this.puzzle();
       },
-      lookAt: function (x) {
+      lookAt: function (x, feet) {
         const scene = player && player.scene;
         if (!scene) {
           return false;
@@ -9806,8 +10409,310 @@
         cam.stopFollow();
         cam.scrollX = Math.max(0, x - VIEW_WIDTH / 2);
         const maxY = Math.max(0, WORLD_HEIGHT - VIEW_HEIGHT);
-        cam.scrollY = maxY;
+        if (feet == null) {
+          cam.scrollY = maxY;
+        } else {
+          cam.scrollY = Math.max(0, Math.min(maxY, feet - VIEW_HEIGHT * 0.72));
+        }
         return { scrollX: cam.scrollX, scrollY: cam.scrollY };
+      },
+      climbs: function () {
+        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+        return list.map(function (spot, index) {
+          return {
+            index: index,
+            id: spot.id,
+            x: spot.x,
+            top: spot.platformTop,
+            floorTop: spot.floorTop,
+            launchX: spot.launchX,
+            steps: spot.steps
+          };
+        });
+      },
+      startClimb: function (index) {
+        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+        const spot = list[index] || list[0];
+        if (activeFloor === 2) {
+          placeRouteKitten(index);
+        }
+        route.active = true;
+        route.god = false;
+        route.done = false;
+        route.fail = "";
+        route.phase = "run";
+        route.timer = 0;
+        route.tapped = 0;
+        route.impulses = 0;
+        route.jumpEvents = 0;
+        route.jumpHeld = false;
+        route.jumpTap = false;
+        route.punchTap = false;
+        route.exitLift = false;
+        route.bossDown = false;
+        route.stillMs = 0;
+        route.lastX = player ? player.x : 0;
+        route.kittenHits = [];
+        route.trace = [];
+        route.goals = [{ kind: "kitten", index: index || 0 }];
+        route.goal = 0;
+        route.profile = jumpProfile();
+        invincibleTimer = 600000;
+        const x = spot.launchX;
+        const launchY = spot.floorTop;
+        const y = launchY - PLAYER_SIZE / 2 - 4;
+        player.setPosition(x, y);
+        if (player.body) {
+          player.body.reset(x, y);
+          player.body.enable = true;
+          player.setVelocity(0, 0);
+        }
+        wasPlanted = false;
+        health = MAX_HEALTH;
+        updateHealthBar();
+        return { id: spot.id, x: x, top: launchY };
+      },
+      perchState: function () {
+        const perch = activePerch || (kitten ? perchById(kitten.perchId) : null);
+        return {
+          kitten: kitten ? kitten.state : "",
+          secret: secretScore,
+          health: health,
+          perch: perch ? perch.state : "",
+          perchY: perch ? Math.round(perch.y) : null,
+          line: kitten && kitten.line ? kitten.line : ""
+        };
+      },
+      hopOnto: function (fromX, fromTop, toX, toTop, half) {
+        const dir = toX >= fromX ? 1 : -1;
+        const edge = toX - dir * (half || 40);
+        const stand = edge - dir * 56;
+        const y = fromTop - PLAYER_SIZE / 2 - 3;
+        player.setPosition(stand, y);
+        if (player.body) {
+          player.body.reset(stand, y);
+          player.body.enable = true;
+          player.setVelocity(0, 0);
+        }
+        wasPlanted = false;
+        invincibleTimer = 600000;
+        route.active = true;
+        route.god = false;
+        route.phase = "probe";
+        route.jumpHeld = false;
+        route.jumpTap = false;
+        route.holdLeft = false;
+        route.holdRight = false;
+        route.done = false;
+        const before = health;
+        const dt = 1000 / 60;
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        let landed = false;
+        for (let i = 0; i < 90; i += 1) {
+          if (i === 8) {
+            route.jumpTap = true;
+            route.holdRight = dir > 0;
+            route.holdLeft = dir < 0;
+          }
+          const feet = player.body ? player.body.bottom : 0;
+          const over = Math.abs(player.x - toX) <= (half || 40) - 2;
+          if (over && feet < toTop + 8) {
+            route.holdLeft = false;
+            route.holdRight = false;
+          }
+          route._time += dt;
+          this.game.step(route._time, dt);
+          const nowFeet = player.body ? player.body.bottom : 0;
+          const nowOver = Math.abs(player.x - toX) <= (half || 40) - 2;
+          const planted = player.body && (player.body.blocked.down || player.body.touching.down);
+          if (i > 10 && nowOver && planted && Math.abs(nowFeet - toTop) < 16 && player.body.velocity.y > -40) {
+            landed = true;
+            break;
+          }
+        }
+        route.holdLeft = false;
+        route.holdRight = false;
+        route.active = false;
+        return {
+          landed: landed,
+          health: health,
+          dealt: before - health,
+          x: Math.round(player.x),
+          feet: player.body ? Math.round(player.body.bottom) : 0,
+          from: Math.round(stand)
+        };
+      },
+      climbRoute: function (index) {
+        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
+        const spot = list[index] || list[0];
+        if (activeFloor === 2 && f2Built) {
+          placeRouteKitten(index);
+        }
+        health = MAX_HEALTH;
+        updateHealthBar();
+        let fromX = spot.launchX;
+        let fromTop = spot.floorTop;
+        const hops = [];
+        for (let i = 0; i < spot.steps.length; i += 1) {
+          const step = spot.steps[i];
+          const hop = this.hopOnto(fromX, fromTop, step.x, step.top, step.half);
+          hops.push({ i: i, landed: hop.landed, dealt: hop.dealt, x: hop.x, feet: hop.feet, top: step.top });
+          if (!hop.landed || hop.dealt > 0) {
+            return { ok: false, id: spot.id, hops: hops, health: health };
+          }
+          fromX = step.x;
+          fromTop = step.top;
+        }
+        const end = this.finishPerch(160);
+        const fell = end.perch === "gone" || end.kitten === "gone";
+        return {
+          ok: fell && end.secret >= 500 && end.health === MAX_HEALTH,
+          id: spot.id,
+          hops: hops,
+          end: end
+        };
+      },
+      finishPerch: function (frames) {
+        route.active = false;
+        route.phase = "";
+        const dt = 1000 / 60;
+        const n = frames || 120;
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          route._time += dt;
+          this.game.step(route._time, dt);
+        }
+        return this.perchState();
+      },
+      holdJump: function (ms) {
+        route.active = true;
+        route.god = true;
+        route.phase = "probe";
+        route.jumpHeld = true;
+        route.jumpTap = false;
+        route.holdLeft = false;
+        route.holdRight = false;
+        route.done = false;
+        const peaks = [];
+        let hops = 0;
+        let peak = 0;
+        let air = false;
+        const frames = Math.max(1, Math.round(ms / (1000 / 60)));
+        const dt = 1000 / 60;
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        for (let i = 0; i < frames; i += 1) {
+          route.jumpHeld = true;
+          if (i === 2) {
+            route.jumpTap = true;
+          }
+          const vy = player.body ? player.body.velocity.y : 0;
+          route._time += dt;
+          this.game.step(route._time, dt);
+          if (player.body && player.body.velocity.y < -500 && vy > -200) {
+            hops += 1;
+            if (air) {
+              peaks.push(Math.round(peak * 10) / 10);
+            }
+            peak = 0;
+            air = true;
+          }
+          if (player.body && player.body.bottom < GROUND_TOP - 8) {
+            peak = Math.max(peak, GROUND_TOP - player.body.bottom);
+            air = true;
+          }
+        }
+        if (air && peak > 20) {
+          peaks.push(Math.round(peak * 10) / 10);
+        }
+        route.jumpHeld = false;
+        route.active = false;
+        return { hops: hops, peaks: peaks };
+      },
+      nudgeEnemy: function (kind, x, dir, groundOnly) {
+        for (let i = 0; i < rookies.length; i += 1) {
+          const rookie = rookies[i];
+          if (rookie.state !== "live") {
+            continue;
+          }
+          if (kind && rookie.kind !== kind) {
+            continue;
+          }
+          const deck = rookie.spawnY + ROOKIE_SIZE / 2 + 6;
+          if (groundOnly && Math.abs(deck - GROUND_TOP) > 8) {
+            continue;
+          }
+          const y = groundOnly ? GROUND_TOP - ROOKIE_SIZE / 2 - 6 : rookie.spawnY;
+          rookie.sprite.setPosition(x, y);
+          if (rookie.sprite.body) {
+            rookie.sprite.body.reset(x, y);
+            rookie.sprite.body.enable = true;
+            rookie.sprite.setVelocity(0, 0);
+          }
+          rookie.dir = dir < 0 ? -1 : 1;
+          rookie.mode = "patrol";
+          rookie.attack = "";
+          rookie.dashPause = 0;
+          rookie.stun = 0;
+          rookie.hitPush = 0;
+          rookie.safeHold = false;
+          return { index: i, x: x, kind: rookie.kind, feet: rookie.sprite.body ? rookie.sprite.body.bottom : 0 };
+        }
+        return null;
+      },
+      attackMove: function (kind) {
+        route.active = true;
+        route.god = true;
+        route.phase = "probe";
+        route.holdRight = true;
+        route.holdLeft = false;
+        route.jumpHeld = false;
+        route.jumpTap = false;
+        route.punchTap = false;
+        route.done = false;
+        hasGun = true;
+        ammo = Math.max(ammo, 8);
+        if (kind === "ratchet") {
+          grantRatchet();
+        }
+        const samples = [];
+        const dt = 1000 / 60;
+        if (!route._slept) {
+          this.game.loop.sleep();
+          route._slept = true;
+          route._time = route._time || 0;
+        }
+        for (let i = 0; i < 40; i += 1) {
+          if (i === 4) {
+            if (kind === "fire") {
+              touchFireHeld = true;
+            } else {
+              route.punchTap = true;
+            }
+          }
+          if (i === 8 && kind === "ratchet") {
+            route.punchTap = false;
+          }
+          route._time += dt;
+          this.game.step(route._time, dt);
+          samples.push(player.body ? Math.round(player.body.velocity.x) : 0);
+        }
+        touchFireHeld = false;
+        route.holdRight = false;
+        route.active = false;
+        const stalled = samples.filter(function (v) { return v < 40; }).length;
+        return { kind: kind, samples: samples, stalled: stalled, hasRatchet: hasRatchet };
       },
       tick: function (frames) {
         const dt = 1000 / 60;
@@ -9960,6 +10865,11 @@
         flashTimer = 0;
         return invincibleTimer;
       },
+      noteScore: function (score, ms) {
+        finalScore = Math.max(0, Math.round(score || 0));
+        finalElapsedMs = Math.max(0, Math.round(ms || 0));
+        return finalScore;
+      },
       saveName: function (name) {
         nameEntry = cleanName(name);
         if (!nameEntry) {
@@ -10036,7 +10946,13 @@
             onScreen: onScreen,
             dist: player ? Math.round(Math.abs(player.x - sx)) : 0,
             feet: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.bottom) : 0,
-            mode: rookie.mode || ""
+            mode: rookie.mode || "",
+            attack: rookie.attack || "",
+            dir: rookie.dir || 1,
+            vx: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.velocity.x) : 0,
+            dashPause: Math.round(rookie.dashPause || 0),
+            blockedL: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.left),
+            blockedR: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.right)
           });
         }
         const cps = [];
