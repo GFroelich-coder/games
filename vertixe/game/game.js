@@ -681,8 +681,11 @@
   const COIL_H = 132;
   const COIL_WARN_MS = 820;
   const COIL_ZAP_MS = 220;
-  const COIL_SWEEP_MS = 640;
-  const COIL_GAP_MS = 380;
+  // The red beam used to cross the arena in 640 ms. Twice that time is half the sweep speed.
+  const COIL_SWEEP_MS = 1280;
+  // Quiet time after a yellow zap or a red sweep finishes, before the next one starts.
+  // Those two attacks never run together: one ends, this gap elapses, then the next begins.
+  const COIL_GAP_MS = 1000;
   const COIL_DROP_MS = 460;
   const COIL_REPAIR_MS = 3000;
   const COIL_RISE_MS = 520;
@@ -3713,8 +3716,7 @@
         g.lineStyle(2, 0xffe14a, 0.95);
         g.strokeRect(zones[i].x + 8, attackTop, zones[i].w - 16, GROUND_TOP - attackTop);
       }
-    }
-    if (boss.state === "red-warn" || boss.state === "red-sweep") {
+    } else if (boss.state === "red-warn" || boss.state === "red-sweep") {
       const bottom = GROUND_TOP - 6;
       if (boss.state === "red-warn") {
         g.lineStyle(3, 0xe23d3d, 0.45);
