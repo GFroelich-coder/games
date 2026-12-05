@@ -683,8 +683,14 @@
   const COIL_GAP_MS = 380;
   const COIL_DROP_MS = 460;
   const COIL_REPAIR_MS = 3000;
-  const COIL_LASER_CHARGE_MS = 800;
   const COIL_RISE_MS = 520;
+  // Arena laser. Sweeps the floor and the shelves for the whole fight.
+  // One up-and-down pass is slow enough to jump. A shelf is safe while the
+  // beam is low, and a jump off that shelf clears the top of the sweep.
+  const COIL_LASER_THICK = 16;
+  const COIL_LASER_LOW = 16;
+  const COIL_LASER_HIGH = 110;
+  const COIL_LASER_PERIOD_MS = 4200;
   const COIL_YELLOW_DAMAGE = 15;
   const COIL_RED_DAMAGE = 25;
   const COIL_LASER_GREEN = 15;
@@ -718,6 +724,15 @@
     "Try again. Even the sparks look embarrassed."
   ];
 
+  // Hen-Fish helps only on this puzzle, and only after wrong lever pulls.
+  // {n} is the switch number (1–3). {state} is ON or OFF.
+  const HEN_HINT_EVERY = 3;
+  const HEN_HINT_LINES = [
+    "Psst. Hen-Fish here. Switch {n} wants to be {state}. Don't tell Professor Cube I helped.",
+    "Meow. Translation: switch {n} goes {state}. You're welcome.",
+    "I sat on switch {n} and it felt very {state}. Just saying."
+  ];
+
   const CORE_CAT_LINES = [
     "This generator is warm. I live here now.",
     "The sparks tickle my whiskers.",
@@ -726,32 +741,21 @@
     "Meow-lts of power."
   ];
 
-  // Bright electric loop. Short notes, a little bounce, not a scare.
-  const F3_LEVEL_BPM = 112;
+  // Power Core loop. Buzzy lead, major arpeggios, upbeat. Not a scare.
+  // The Tesla coil fight plays this same loop faster (F3_BOSS_BPM).
+  const F3_LEVEL_BPM = 120;
+  const F3_BOSS_BPM = 168;
   const F3_LEVEL_MELODY = [
-    0, 76, 79, 0, 84, 79, 76, 72,
-    0, 74, 77, 0, 81, 77, 74, 70,
-    76, 0, 84, 88, 84, 0, 79, 76,
-    74, 0, 72, 74, 76, 0, 79, 76
+    72, 76, 79, 84, 79, 76, 84, 88,
+    77, 81, 84, 89, 84, 81, 77, 72,
+    79, 83, 86, 91, 86, 83, 79, 74,
+    72, 76, 79, 84, 88, 84, 79, 72
   ];
   const F3_LEVEL_BASS = [
-    40, 0, 40, 52, 40, 0, 47, 40,
-    38, 0, 38, 50, 38, 0, 45, 38,
-    43, 0, 43, 55, 43, 0, 47, 43,
-    40, 0, 45, 40, 38, 0, 40, 47
-  ];
-  const F3_BOSS_BPM = 168;
-  const F3_BOSS_MELODY = [
-    76, 0, 79, 84, 88, 84, 79, 76,
-    74, 76, 79, 0, 84, 79, 76, 72,
-    76, 79, 84, 88, 91, 88, 84, 79,
-    76, 0, 72, 74, 76, 79, 76, 72
-  ];
-  const F3_BOSS_BASS = [
-    40, 40, 52, 40, 40, 0, 47, 40,
-    38, 38, 50, 38, 38, 0, 45, 38,
-    36, 36, 48, 36, 43, 43, 36, 0,
-    35, 35, 47, 40, 38, 0, 40, 40
+    48, 0, 48, 55, 48, 0, 52, 48,
+    41, 0, 41, 53, 41, 0, 48, 41,
+    43, 0, 43, 55, 43, 0, 50, 43,
+    48, 0, 52, 48, 55, 0, 48, 43
   ];
 
   const F3_PHASE2_X = 4400;
@@ -1148,6 +1152,8 @@
   let powerSwitches = [];
   let powerCombo = [true, false, true];
   let powerLever = null;
+  let powerWrongPulls = 0;
+  let powerRevealed = [];
   let laserButton = null;
   let arenaBeam = null;
 
@@ -3277,6 +3283,8 @@
     } while (!powerCombo[0] && !powerCombo[1] && !powerCombo[2]);
     puzzleSolved = false;
     puzzleProgress = 0;
+    powerWrongPulls = 0;
+    powerRevealed = [];
   }
 
   function paintPowerSwitch(sw) {
@@ -3397,6 +3405,26 @@
     playSound("switch");
   }
 
+  function henHintLine(index) {
+    const n = String(index + 1);
+    const state = powerCombo[index] ? "ON" : "OFF";
+    const template = HEN_HINT_LINES[Math.floor(Math.random() * HEN_HINT_LINES.length)];
+    return template.split("{n}").join(n).split("{state}").join(state);
+  }
+
+  function nextHintSwitch() {
+    const open = [];
+    for (let i = 0; i < 3; i += 1) {
+      if (powerRevealed.indexOf(i) < 0) {
+        open.push(i);
+      }
+    }
+    if (!open.length) {
+      return -1;
+    }
+    return open[Math.floor(Math.random() * open.length)];
+  }
+
   function pullPowerLever(scene) {
     if (!powerLever || puzzleSolved) {
       return;
@@ -3406,6 +3434,15 @@
       return;
     }
     playSound("buzz");
+    powerWrongPulls += 1;
+    if (powerWrongPulls % HEN_HINT_EVERY === 0) {
+      const index = nextHintSwitch();
+      if (index >= 0) {
+        powerRevealed.push(index);
+        showHenHint(scene, powerLever.x, GROUND_TOP - 96, henHintLine(index));
+        return;
+      }
+    }
     const line = POWER_WRONG_LINES[Math.floor(Math.random() * POWER_WRONG_LINES.length)];
     showSpeech(scene, powerLever.x, GROUND_TOP - 90, line, "above");
   }
@@ -3493,36 +3530,103 @@
     return true;
   }
 
-  function fireArenaLaser(scene) {
-    if (!boss || boss.laserFired) {
-      return;
-    }
-    boss.laserFired = true;
-    const blue = boss.laserColor === "blue";
-    const damage = blue ? COIL_LASER_BLUE : COIL_LASER_GREEN;
-    const color = blue ? 0x3d7fe2 : 0x3cba6a;
+  function arenaLaserCenterY(time) {
+    const period = COIL_LASER_PERIOD_MS;
+    const phase = ((time % period) + period) % period / period;
+    const wave = Math.sin(phase * Math.PI * 2);
+    const down = GROUND_TOP - COIL_LASER_LOW;
+    const up = GROUND_TOP - COIL_LASER_HIGH;
+    return down + (up - down) * (wave + 1) / 2;
+  }
+
+  function clearArenaBeam() {
     if (arenaBeam) {
       arenaBeam.destroy();
+      arenaBeam = null;
     }
-    arenaBeam = scene.add.rectangle((ARENA_LEFT + ARENA_RIGHT) / 2, GROUND_TOP - 16, ARENA_RIGHT - ARENA_LEFT, 18, color, 0.9);
-    arenaBeam.setDepth(11);
-    arenaBeam.setName("arena-laser");
-    scene.tweens.add({
-      targets: arenaBeam,
-      alpha: 0,
-      duration: 280,
-      onComplete: function () {
-        if (arenaBeam) {
-          arenaBeam.destroy();
-          arenaBeam = null;
-        }
+  }
+
+  function bandsOverlap(top, bottom, left, right, bandTop, bandBottom, bandLeft, bandRight) {
+    return right > bandLeft && left < bandRight && bottom > bandTop && top < bandBottom;
+  }
+
+  // Horizontal beam. It moves for the whole fight and hits whoever it crosses.
+  // The coil only takes that hit during the 3 second repair, one hit per pass.
+  function updateArenaLaser(scene, time) {
+    if (!boss || boss.kind !== "coil" || !boss.started || boss.beaten) {
+      clearArenaBeam();
+      return;
+    }
+    const y = arenaLaserCenterY(time);
+    const blue = boss.laserColor === "blue";
+    const color = blue ? 0x3d7fe2 : 0x3cba6a;
+    const beamW = Math.max(40, ARENA_RIGHT - ARENA_LEFT - 24);
+    const cx = (ARENA_LEFT + ARENA_RIGHT) / 2;
+    if (!arenaBeam || !arenaBeam.scene) {
+      const root = scene.add.container(cx, y);
+      root.setDepth(11);
+      root.setName("arena-laser");
+      const glow = scene.add.rectangle(0, 0, beamW, COIL_LASER_THICK + 12, color, 0.28);
+      glow.setName("arena-laser-glow");
+      const core = scene.add.rectangle(0, 0, beamW, COIL_LASER_THICK, color, 0.95);
+      core.setStrokeStyle(2, 0xf7fff8, 0.95);
+      core.setName("arena-laser-core");
+      root.add([glow, core]);
+      arenaBeam = root;
+    }
+    arenaBeam.setPosition(cx, y);
+    const glow = arenaBeam.list[0];
+    const core = arenaBeam.list[1];
+    if (glow) {
+      glow.setFillStyle(color, 0.28);
+    }
+    if (core) {
+      core.setFillStyle(color, 0.95);
+      core.setStrokeStyle(2, blue ? 0xd7e6ff : 0xf3fff4, 0.95);
+    }
+    const half = COIL_LASER_THICK / 2;
+    const bandTop = y - half;
+    const bandBottom = y + half;
+    const bandLeft = cx - beamW / 2;
+    const bandRight = cx + beamW / 2;
+    const damage = blue ? COIL_LASER_BLUE : COIL_LASER_GREEN;
+    let playerHit = false;
+    if (player && player.body) {
+      const body = player.body;
+      playerHit = bandsOverlap(body.top, body.bottom, body.left, body.right, bandTop, bandBottom, bandLeft, bandRight);
+    }
+    if (playerHit) {
+      if (!boss.laserOnPlayer) {
+        boss.laserOnPlayer = true;
+        hurt(player.x, damage, false);
       }
-    });
-    if (playerOnArenaGround()) {
-      hurt(player.x, damage, false);
+    } else {
+      boss.laserOnPlayer = false;
     }
-    applyCoilDamage(damage);
-    playSound("shot");
+    let bossHit = false;
+    if (boss.state === "repair" && boss.onGround && !boss.beaten) {
+      bossHit = bandsOverlap(
+        boss.y - COIL_H / 2,
+        boss.y + COIL_H / 2,
+        boss.x - COIL_W / 2,
+        boss.x + COIL_W / 2,
+        bandTop,
+        bandBottom,
+        bandLeft,
+        bandRight
+      );
+    }
+    if (bossHit) {
+      if (!boss.laserOnBoss) {
+        boss.laserOnBoss = true;
+        applyCoilDamage(damage);
+      }
+    } else {
+      boss.laserOnBoss = false;
+    }
+    if (boss.beaten) {
+      clearArenaBeam();
+    }
   }
 
   function pickCoilAttack() {
@@ -3581,12 +3685,6 @@
           : ARENA_RIGHT - 8 - (ARENA_RIGHT - ARENA_LEFT - 16) * t;
         g.lineBetween(x, y - 36, x, y + 10);
       }
-    }
-    if (boss.state === "repair" && !boss.laserFired) {
-      const charged = 1 - Math.max(0, boss.timer - (COIL_REPAIR_MS - COIL_LASER_CHARGE_MS)) / COIL_LASER_CHARGE_MS;
-      const blue = boss.laserColor === "blue";
-      g.fillStyle(blue ? 0x3d7fe2 : 0x3cba6a, 0.25 + 0.55 * Math.max(0, charged));
-      g.fillRect(ARENA_LEFT + 8, GROUND_TOP - 20, (ARENA_RIGHT - ARENA_LEFT - 16) * Math.max(0.05, charged), 10);
     }
   }
 
@@ -3711,7 +3809,8 @@
       attack: "",
       zoneFlags: [false, false, false, false, false],
       laserColor: "green",
-      laserFired: false,
+      laserOnBoss: false,
+      laserOnPlayer: false,
       onGround: false,
       sweepFromLeft: true,
       sweepT: 0,
@@ -3737,6 +3836,7 @@
         boss.warnGfx.clear();
       }
       layoutCoil();
+      updateArenaLaser(scene, time);
       return;
     }
     if (boss.state === "intro") {
@@ -3797,7 +3897,7 @@
         boss.onGround = true;
         boss.state = "repair";
         boss.timer = COIL_REPAIR_MS;
-        boss.laserFired = false;
+        boss.laserOnBoss = false;
         boss.laserColor = boss.laserColor === "green" ? "blue" : "green";
         paintLaserButton();
         playSound("stuck");
@@ -3806,10 +3906,6 @@
       boss.timer -= delta;
       boss.y = boss.groundY + Math.sin(time / 40) * 2;
       boss.onGround = true;
-      const elapsed = COIL_REPAIR_MS - boss.timer;
-      if (!boss.laserFired && elapsed >= COIL_LASER_CHARGE_MS) {
-        fireArenaLaser(scene);
-      }
       if (boss.timer <= 0 && !boss.beaten) {
         boss.state = "rise";
         boss.timer = COIL_RISE_MS;
@@ -3866,6 +3962,7 @@
     if (boss.state !== "pogo" && boss.state !== "rescue" && boss.state !== "banner") {
       layoutCoil();
     }
+    updateArenaLaser(scene, time);
   }
 
   function finishCoilAttack() {
@@ -5702,6 +5799,46 @@
     src.stop(when + 0.05);
   }
 
+  // Two detuned saws plus a short octave blip. Power Core only.
+  function playBuzzLead(midi, when, dur, dest, peak) {
+    if (!midi || !audioCtx || !dest || !musicOn) {
+      return;
+    }
+    const voices = [
+      { cents: -7, mul: 1, hold: dur },
+      { cents: 9, mul: 0.5, hold: dur * 0.85 }
+    ];
+    for (let v = 0; v < voices.length; v += 1) {
+      const voice = voices[v];
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      const hz = midiHz(midi) * Math.pow(2, voice.cents / 1200);
+      osc.frequency.setValueAtTime(hz, when);
+      const top = Math.max(0.0002, peak * voice.mul);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(top, when + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, voice.hold));
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(when);
+      osc.stop(when + voice.hold + 0.03);
+    }
+    const zap = audioCtx.createOscillator();
+    const zapGain = audioCtx.createGain();
+    zap.type = "square";
+    zap.frequency.setValueAtTime(midiHz(midi + 12), when);
+    zap.frequency.exponentialRampToValueAtTime(Math.max(1, midiHz(midi)), when + 0.045);
+    const zapTop = Math.max(0.0002, peak * 0.35);
+    zapGain.gain.setValueAtTime(0.0001, when);
+    zapGain.gain.exponentialRampToValueAtTime(zapTop, when + 0.004);
+    zapGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+    zap.connect(zapGain);
+    zapGain.connect(dest);
+    zap.start(when);
+    zap.stop(when + 0.06);
+  }
+
   function schedulePattern(pattern, cursor, dest, hats) {
     const eighth = 60 / pattern.bpm / 2;
     if (cursor.time < audioCtx.currentTime - 0.05) {
@@ -5713,7 +5850,11 @@
       guard += 1;
       const i = cursor.step % pattern.melody.length;
       const when = cursor.time;
-      playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", pattern.melodyPeak || 0.2);
+      if (pattern.buzz) {
+        playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
+      } else {
+        playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", pattern.melodyPeak || 0.2);
+      }
       if (pattern.bass[i]) {
         playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, pattern.bassType || "triangle", pattern.bassPeak || 0.24);
         if (pattern.bounce) {
@@ -5728,20 +5869,42 @@
     }
   }
 
+  function powerCorePattern(bpm) {
+    return {
+      bpm: bpm,
+      melody: F3_LEVEL_MELODY,
+      bass: F3_LEVEL_BASS,
+      bassPeak: 0.32,
+      bounce: true,
+      hats: true,
+      buzz: true,
+      melodyPeak: 0.12
+    };
+  }
+
+  function musicPattern(which) {
+    const boss = which === "boss";
+    if (activeFloor === 3) {
+      return powerCorePattern(boss ? F3_BOSS_BPM : F3_LEVEL_BPM);
+    }
+    if (activeFloor === 2) {
+      if (boss) {
+        return { bpm: F2_BOSS_BPM, melody: F2_BOSS_MELODY, bass: F2_BOSS_BASS, bassPeak: 0.38, hats: true };
+      }
+      return { bpm: F2_LEVEL_BPM, melody: F2_LEVEL_MELODY, bass: F2_LEVEL_BASS, bassPeak: 0.34, bounce: true, hats: true };
+    }
+    if (boss) {
+      return { bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS, hats: true };
+    }
+    return { bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS };
+  }
+
   function scheduleMusic() {
     if (!audioCtx || !musicGraph || gamePaused) {
       return;
     }
-    const levelPat = activeFloor === 3
-      ? { bpm: F3_LEVEL_BPM, melody: F3_LEVEL_MELODY, bass: F3_LEVEL_BASS, bassPeak: 0.32, bounce: true, hats: true }
-      : activeFloor === 2
-      ? { bpm: F2_LEVEL_BPM, melody: F2_LEVEL_MELODY, bass: F2_LEVEL_BASS, bassPeak: 0.34, bounce: true, hats: true }
-      : { bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS };
-    const bossPat = activeFloor === 3
-      ? { bpm: F3_BOSS_BPM, melody: F3_BOSS_MELODY, bass: F3_BOSS_BASS, bassPeak: 0.36, hats: true }
-      : activeFloor === 2
-      ? { bpm: F2_BOSS_BPM, melody: F2_BOSS_MELODY, bass: F2_BOSS_BASS, bassPeak: 0.38, hats: true }
-      : { bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS, hats: true };
+    const levelPat = musicPattern("level");
+    const bossPat = musicPattern("boss");
     schedulePattern(levelPat, levelCursor, levelGain, !!levelPat.hats);
     schedulePattern(bossPat, bossCursor, bossGain, bossPat.hats !== false);
   }
@@ -5988,6 +6151,50 @@
     speech = root;
   }
 
+  function showHenHint(scene, x, y, text) {
+    clearSpeech();
+    const iconKey = scene.textures.exists("hen-sit")
+      ? "hen-sit"
+      : (scene.textures.exists("kitten-sit") ? "kitten-sit" : "");
+    const label = scene.add.text(0, 0, text, {
+      fontFamily: FONT,
+      fontSize: "15px",
+      color: "#1c2230",
+      align: "left",
+      wordWrap: { width: 230 }
+    });
+    const pad = 10;
+    const gap = 8;
+    const iconW = iconKey === "hen-sit" ? 22 : (iconKey ? 28 : 0);
+    const iconH = iconKey === "hen-sit" ? 34 : (iconKey ? 30 : 0);
+    const w = Math.ceil(pad + iconW + (iconKey ? gap : 0) + label.width + pad);
+    const h = Math.ceil(Math.max(iconH, label.height) + pad * 2);
+    const root = scene.add.container(x, y);
+    const g = scene.add.graphics();
+    g.fillStyle(0xf7f8fb, 0.97);
+    g.fillRoundedRect(-w / 2, -h, w, h, 8);
+    g.fillTriangle(-6, 0, 6, 0, 0, 8);
+    root.add(g);
+    const midY = -h / 2;
+    if (iconKey) {
+      const icon = scene.add.image(-w / 2 + pad + iconW / 2, midY, iconKey);
+      icon.setDisplaySize(iconW, iconH);
+      icon.setName("hen-hint-icon");
+      root.add(icon);
+      label.setOrigin(0, 0.5);
+      label.setPosition(-w / 2 + pad + iconW + gap, midY);
+    } else {
+      label.setOrigin(0.5, 0.5);
+      label.setPosition(0, midY);
+    }
+    root.add(label);
+    root.setDepth(32);
+    root.setData("line", text);
+    root.setData("hen", true);
+    root.setData("icon", iconKey);
+    speech = root;
+  }
+
   function resetPlayState() {
     player = null;
     leftFist = null;
@@ -6067,6 +6274,8 @@
     panelButton = null;
     powerSwitches = [];
     powerLever = null;
+    powerWrongPulls = 0;
+    powerRevealed = [];
     laserButton = null;
     arenaBeam = null;
     ratchetCharging = false;
@@ -12643,12 +12852,25 @@
           return { on: !!sw.on, x: sw.x };
         });
         const line = speech && speech.getData ? speech.getData("line") : "";
+        let icon = false;
+        if (speech && speech.list) {
+          for (let i = 0; i < speech.list.length; i += 1) {
+            if (speech.list[i].name === "hen-hint-icon") {
+              icon = true;
+            }
+          }
+        }
         return {
           combo: powerCombo.slice(),
           switches: switches,
           solved: puzzleSolved,
           gate: !!(puzzleGate && puzzleGate.open),
-          line: line
+          line: line,
+          wrongPulls: powerWrongPulls,
+          revealed: powerRevealed.slice(),
+          hen: !!(speech && speech.getData && speech.getData("hen")),
+          icon: icon,
+          iconKey: speech && speech.getData ? (speech.getData("icon") || "") : ""
         };
       },
       setPowerSwitch: function (index, on) {
@@ -12686,9 +12908,9 @@
         boss.onGround = true;
         boss.state = "repair";
         boss.y = boss.groundY;
-        boss.laserFired = false;
-        boss.timer = COIL_REPAIR_MS - COIL_LASER_CHARGE_MS;
-        fireArenaLaser(player.scene);
+        boss.laserOnBoss = false;
+        boss.timer = COIL_REPAIR_MS;
+        updateArenaLaser(player.scene, player.scene.time.now || 0);
         return {
           before: before,
           after: boss.hp,
@@ -12730,9 +12952,97 @@
         boss.started = true;
         boss.onGround = false;
         boss.state = "intro";
-        boss.laserFired = false;
-        fireArenaLaser(player.scene);
+        boss.y = boss.floatY;
+        boss.laserOnBoss = false;
+        updateArenaLaser(player.scene, player.scene.time.now || 0);
         return { before: before, after: boss.hp, state: boss.state };
+      },
+      freshBeam: function () {
+        if (boss) {
+          boss.laserOnPlayer = false;
+        }
+        return true;
+      },
+      laserProbe: function () {
+        return {
+          y: arenaBeam ? Math.round(arenaBeam.y * 10) / 10 : null,
+          alive: !!arenaBeam,
+          color: boss && boss.laserColor ? boss.laserColor : "",
+          hp: boss ? boss.hp : 0,
+          beaten: !!(boss && boss.beaten),
+          state: boss ? boss.state : "",
+          onGround: !!(boss && boss.onGround),
+          health: health,
+          period: COIL_LASER_PERIOD_MS,
+          low: GROUND_TOP - COIL_LASER_LOW,
+          high: GROUND_TOP - COIL_LASER_HIGH,
+          ground: GROUND_TOP
+        };
+      },
+      parkCoil: function (state, color) {
+        if (!boss || boss.kind !== "coil") {
+          return null;
+        }
+        boss.started = true;
+        boss.beaten = false;
+        boss.state = state || "intro";
+        boss.timer = boss.state === "repair" ? COIL_REPAIR_MS : 60000;
+        boss.onGround = boss.state === "repair";
+        boss.y = boss.onGround ? boss.groundY : boss.floatY;
+        boss.laserOnBoss = false;
+        boss.laserOnPlayer = false;
+        if (color) {
+          boss.laserColor = color === "blue" ? "blue" : "green";
+          paintLaserButton();
+        }
+        return this.laserProbe();
+      },
+      musicProbe: function () {
+        function head(notes) {
+          const out = [];
+          const n = Math.min(8, notes.length);
+          for (let i = 0; i < n; i += 1) {
+            out.push(notes[i]);
+          }
+          return out;
+        }
+        const level = musicPattern("level");
+        const bossPat = musicPattern("boss");
+        return {
+          floor: activeFloor,
+          track: musicTrack,
+          musicOn: musicOn,
+          muted: muted,
+          levelBpm: level.bpm,
+          bossBpm: bossPat.bpm,
+          buzz: !!level.buzz,
+          bossBuzz: !!bossPat.buzz,
+          sameNotes: level.melody === bossPat.melody && level.bass === bossPat.bass,
+          levelHead: head(level.melody),
+          bossHead: head(bossPat.melody),
+          levelBass: head(level.bass),
+          bossBass: head(bossPat.bass),
+          crossfade: MUSIC_CROSSFADE_SEC,
+          volume: MUSIC_VOLUME,
+          levelGain: levelGain ? Math.round(levelGain.gain.value * 1000) / 1000 : null,
+          bossGain: bossGain ? Math.round(bossGain.gain.value * 1000) / 1000 : null,
+          master: musicMaster ? Math.round(musicMaster.gain.value * 1000) / 1000 : null,
+          audio: audioCtx ? audioCtx.state : "none"
+        };
+      },
+      wakeAudio: function () {
+        unlockAudio();
+        ensureMusicGraph();
+        applyMusicGain();
+        return this.musicProbe();
+      },
+      key: function (key) {
+        onPlayKeyDown({ key: key, repeat: false, preventDefault: function () {} });
+        return true;
+      },
+      god: function (on) {
+        route.god = !!on;
+        return route.god;
       },
       kittenSpots: function () {
         const list = f3Built ? f3Built.kittens : [];
