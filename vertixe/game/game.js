@@ -7,7 +7,7 @@
 // ROOKIES_CHANGE_LEVELS lets a later chapter hop them one level. It stays off.
 // A kitten is hiding somewhere. A mini-boss waits in a room at the end of each floor.
 // Open index.html to play. A title screen comes up first.
-// Change one number at a time, then reload.
+// Tuning numbers live in config.js. Change one number at a time, then reload.
 
 (function () {
   "use strict";
@@ -20,831 +20,335 @@
     return;
   }
 
-  // ------------------------------------------------------------
-  // Tuning knobs
-  //
-  // These numbers change how VertiXe, his punch, the gun, the Rookies,
-  // the cabinets, the kitten, the boss, the music, and the buttons feel.
-  // Try one change at a time, then reload the page.
-  // ------------------------------------------------------------
-
-  // VertiXe's speed, compared with other characters later.
-  // 1.0 is medium and easy to steer. A faster square, like Edge, would be higher.
-  const VERTIXE_SPEED = 1.0;
-
-  // Pixels per second when a speed number below is 1.0.
-  // VertiXe and the Rookies all use this same base.
-  const BASE_RUN_SPEED = 250;
-
-  // How hard the lab pulls him down. Bigger = a faster, snappier fall.
-  const GRAVITY = 1700;
-
-  // Pull once he is already falling, so the drop is quicker than the rise.
-  const FALL_GRAVITY = 2300;
-
-  // Upward speed at the moment of a jump. Negative means up.
-  const JUMP_VELOCITY = -616;
-
-  // Fastest he is allowed to fall. Stops him dropping through thin floors.
-  const MAX_FALL_SPEED = 780;
-
-  // After his feet leave a ledge, a jump still counts for this many milliseconds.
-  // Short on purpose: a second press in the air must not become another jump.
-  const COYOTE_TIME_MS = 80;
-
-  // If jump is pressed a little early, remember that press for this many milliseconds.
-  // A tap is used once. Holding jump hops again each time he lands, at this same speed.
-  const JUMP_BUFFER_MS = 110;
-
-  // Draw the invisible collision boxes. Handy while moving platforms around.
-  const SHOW_HITBOXES = false;
-
-  // Rookie chase speed, on the same scale as VERTIXE_SPEED.
-  // Was 0.75. Now 70% of that (0.75 * 0.7 = 0.525), so a chase is easier to outrun.
-  const ROOKIE_SPEED = 0.525;
-
-  // Rookie patrol speed, on that same scale. Was 0.4. Now 70% of that (0.28).
-  const ROOKIE_PATROL_SPEED = 0.28;
-
-  // How far past the screen a chasing Rookie still follows, in pixels.
-  const ROOKIE_CHASE_MARGIN = 32;
-
-  // How far ahead of its feet a Rookie looks for a ledge, in pixels.
-  const LEDGE_LOOK = 8;
-
-  // If a chasing Rookie cannot take a step toward VertiXe for this long,
-  // it gives up and patrols until the path is open again.
-  const ROOKIE_STUCK_MS = 1000;
-
-  // How close, in pixels, their feet must be for a Rookie to decide it can walk over.
-  const ROOKIE_REACH_SLACK = 20;
-
-  // Upward speed when a Rookie hops onto the platform above it. Negative means up.
-  // With GRAVITY at 1700 this rises about 120 pixels, enough for one step.
-  const ROOKIE_JUMP_VELOCITY = -640;
-
-  // Tallest rise a Rookie will jump, in pixels. One platform level, not a whole stair.
-  const ROOKIE_MAX_CLIMB = 100;
-
-  // How far ahead, in pixels, a ledge can be and still count as a hop it can land.
-  const ROOKIE_JUMP_REACH = 96;
-
-  // Deepest drop a Rookie will step off, in pixels. One level down, not a pit.
-  const ROOKIE_MAX_DROP = 180;
-
-  // After a hop or a drop, wait this long before another up-or-down chase move.
-  const ROOKIE_HOP_LOCK_MS = 320;
-
-  // Chapter 1 keeps every Rookie on its own platform.
-  // false: chase along that platform while VertiXe is in view, and patrol if
-  // it gets stuck at a ledge. It does not hop up or step off to follow him.
-  // true: a later chapter can turn the one-level climb and the one-level drop back on.
-  const ROOKIES_CHANGE_LEVELS = false;
-
-  // After a Rookie is flattened, it comes back at its original spawn this many milliseconds later.
-  // Was 10000. Fifteen seconds gives VertiXe a longer clear path.
-  const ROOKIE_RESPAWN_MS = 15000;
-
-  // Do not bring a Rookie back while VertiXe is this close to that spawn, in pixels.
-  // The timer can finish first. The Rookie then waits until he walks away.
-  const ROOKIE_RESPAWN_CLEARANCE = 150;
-
-  // Hit points on Floor 1. The bar at the top of the screen shows this.
-  // Floor 2 starts higher. applyFloor sets MAX_HEALTH before the level builds.
-  let MAX_HEALTH = 100;
-
-  // Lost when a Rookie Square touches VertiXe.
-  const ROOKIE_DAMAGE = 20;
-
-  // The bar turns warm when health is at or below this fraction of MAX_HEALTH.
-  const LOW_HEALTH_FRACTION = 0.4;
-
-  // Wait this long after a hit before health starts coming back.
-  const REGEN_DELAY_MS = 2000;
-
-  // Hit points restored per second, once the delay has passed.
-  const REGEN_PER_SECOND = 1;
-
-  // After a hit, he cannot be hurt again for this many milliseconds.
-  const INVINCIBLE_MS = 1100;
-
-  // How fast he blinks while that timer is running.
-  const FLASH_MS = 80;
-
-  // After a respawn, ignore hits for this long so he can get moving.
-  const SPAWN_GRACE_MS = 800;
-
-  // How fast a hit shoves VertiXe away, in pixels per second.
-  const KNOCKBACK_SPEED = 340;
-
-  // Upward shove on a hit. Negative means up.
-  const KNOCKBACK_LIFT = -280;
-
-  // How long left and right are ignored after a hit, so the shove can be seen.
-  const KNOCKBACK_MS = 200;
-
-  // How long the punching fist stays stretched out, in milliseconds.
-  const PUNCH_MS = 160;
-
-  // Minimum time from one punch to the next, in milliseconds.
-  const PUNCH_COOLDOWN_MS = 340;
-
-  // How many extra pixels the punching fist moves forward.
-  const PUNCH_REACH = 20;
-
-  // How far in front of VertiXe's center a punch can hit, in pixels.
-  const PUNCH_RANGE = 56;
-
-  // Vertical reach of a punch, measured up and down from his center, in pixels.
-  const PUNCH_HIT_HALF_HEIGHT = 28;
-
-  // A Rookie's hit points. Two shots or three punches flatten one.
-  const ROOKIE_MAX_HP = 30;
-
-  // Damage from one punch. 10 of 30, so three punches defeat a Rookie.
-  const PUNCH_DAMAGE = 10;
-
-  // Damage from one cube. 15 of 30, so two shots defeat a Rookie.
-  // A shot is exactly 1.5 times a punch.
-  const SHOT_DAMAGE = 15;
-
-  // How fast a punch or a shot shoves a Rookie, in pixels per second.
-  // Was 170. Twice the speed covers about twice the distance in the same time.
-  const ROOKIE_HIT_KNOCKBACK = 340;
-
-  // How long that shove lasts, in milliseconds. Kept at 130 so the extra
-  // distance comes from the higher speed, not a longer slide.
-  const ROOKIE_HIT_PUSH_MS = 130;
-
-  // After the shove, the Rookie holds still. VertiXe can hit again
-  // before it steps back in and deals contact damage.
-  const ROOKIE_HIT_STUN_MS = 360;
-
-  // Furthest a knockback may slide VertiXe in one frame, in pixels.
-  // Short enough that a shove stops on a wall instead of popping through it.
-  const KNOCKBACK_MAX_STEP = 12;
-
-  // How long a punched Rookie stays bright, in milliseconds.
-  const ROOKIE_FLASH_MS = 150;
-
-  // Color of that flash.
-  const ROOKIE_FLASH_COLOR = 0x8be9ff;
-
-  // How long the flatten-and-fade takes, in milliseconds.
-  const ROOKIE_DEFEAT_MS = 420;
-
-  // Damage numbers on VertiXe. Warm, so they read as his hurt.
-  const PLAYER_DAMAGE_COLOR = "#ff8d7a";
-
-  // Damage numbers on Rookies and the boss. Gold, so they read as his hits.
-  const ENEMY_DAMAGE_COLOR = "#ffe08a";
-
-  // File cabinet size, in pixels. Punch one to open it. Each opens once.
-  const CABINET_W = 40;
-  const CABINET_H = 52;
-
-  // A healing cabinet restores a random amount in this range, and never past MAX_HEALTH.
-  const HEAL_CABINET_MIN = 5;
-  const HEAL_CABINET_MAX = 60;
-
-  // Shots the Black Cube Gun starts with when the cabinet gives it to him.
-  // The gun's total ammo has no maximum. Cabinets and drops add on top of this.
-  const GUN_STARTING_AMMO = 16;
-
-  // If a respawn would leave the gun empty, fill it to at least this many shots.
-  const RESPAWN_MIN_AMMO = 6;
-
-  // How long VertiXe must wait between cube shots, in milliseconds.
-  // Holding E (or the Fire button) keeps firing at this pace.
-  const FIRE_COOLDOWN_MS = 240;
-
-  // The cube itself. Speed is pixels per second. Life is how long it flies.
-  // The projectile stays a small black cube. The gun he holds is the pistol icon.
-  const CUBE_SIZE = 12;
-  const CUBE_SPEED = 520;
-  const CUBE_LIFE_MS = 650;
-
-  // How big the held pistol is, compared with the HUD icon.
-  const GUN_HELD_SCALE = 1.25;
-
-  // How big the pistol looks as it pops out of the gun cabinet.
-  const GUN_POP_SCALE = 1.8;
-
-  // Chance, from 0 to 1, that a defeated Rookie drops ammo.
-  // Was 0.5. 0.75 means most Rookies leave a cube, and some still don't.
-  const ROOKIE_AMMO_DROP_CHANCE = 0.75;
-
-  // Shots in one Rookie drop. Was 4. Stays under CH1_MAX_AMMO_PICKUP.
-  const ROOKIE_AMMO_DROP_AMOUNT = 6;
-
-  // Chapter 1: one ammo pickup never grants more than this many shots.
-  // The gun cabinet's starting load is separate and is not a pickup.
-  const CH1_MAX_AMMO_PICKUP = 10;
-
-  // Shots in an ammo cabinet. Was 14. Now the chapter pickup cap.
-  const AMMO_CABINET_AMOUNT = CH1_MAX_AMMO_PICKUP;
-
-  // Size of that little ammo cube on the ground.
-  const AMMO_PICKUP_SIZE = 14;
-
-  // Secret points for finding the kitten. Added to secretScore one time.
-  const KITTEN_BONUS = 500;
-
-  // How long the kitten's speech bubble stays up, in milliseconds.
-  const KITTEN_TALK_MS = 2100;
-
-  // How fast the kitten runs off toward the lift, in pixels per second.
-  const KITTEN_RUN_SPEED = 420;
-
-  // Silly lines. The kitten says one at random. Keep them kind.
-  const KITTEN_LINES = [
-    "I'd like a treat.",
-    "Is that a laser pointer?",
-    "I knocked your cup off the table. You're welcome.",
-    "This shelf is mine. You may visit.",
-    "I was napping. Five more minutes.",
-    "Follow the lift. I'll get there first."
-  ];
-
-  // How long a floating "+23 HP" or damage number stays on screen, in milliseconds.
-  const FLOAT_TEXT_MS = 800;
-
-  // How loud the blips are, from 0 to 1. The M key mutes them without changing this.
-  const SOUND_VOLUME = 0.2;
-
-  // Music is quieter than the sound effects. 0.07 sits under SOUND_VOLUME.
-  const MUSIC_VOLUME = 0.07;
-
-  // How long a music change takes to blend, in seconds.
-  const MUSIC_CROSSFADE_SEC = 0.45;
-
-  // Beats per minute. The boss loop is faster.
-  const LEVEL_BPM = 118;
-  const BOSS_BPM = 156;
-
-  // Remember whether the on-screen touch buttons are shown. "on" or "off".
-  const TOUCH_CONTROLS_KEY = "vertixe-touch-controls";
-
-  // Points added when a Rookie Square is defeated. A respawned Rookie can score again.
-  const ROOKIE_SCORE = 25;
-
-  // Points added when the Rookie Captain is defeated.
-  const BOSS_SCORE = 1000;
-
-  // Countdown on the HUD, in milliseconds. Ten minutes.
-  // The clock stops while the game is paused. At 0:00, play continues and the time bonus is zero.
-  const TIME_LIMIT_MS = 10 * 60 * 1000;
-
-  // On Floor 1 Complete, each whole second still showing on the clock is worth this many points.
-  // The HUD and the bonus use the same second count, so the clock on screen is the clock that pays.
-  const TIME_BONUS_PER_SECOND = 10;
-
-  // Top scores on this device. Each row is a name, a total, a run time, and the date it was saved.
-  const LEADERBOARD_KEY = "vertixe-leaderboard";
-  // Which saved row is the run that just finished. The highlight uses it until the next save.
-  const LEADERBOARD_LATEST_KEY = "vertixe-leaderboard-latest";
-  const LEADERBOARD_LIMIT = 10;
-
-  // VertiXe, when the score just saved is on the podium. One line, chosen once for that save.
-  const VERTIXE_TOP3_LINES = [
-    "Top 3! Professor Cube just rage-quit his own lab.",
-    "Podium square! My corners have never been sharper.",
-    "Even Hen-Fish is impressed... and he's never impressed.",
-    "Leaderboard? More like LEADER-SQUARED.",
-    "Somebody call my brothers. Actually, I'll just rescue them myself."
-  ];
-
-  // Initials or a short name. Letters and numbers only.
-  const NAME_MAX_CHARS = 8;
-
-  // "on" or "off". The title screen Settings and the in-game buttons share these.
-  const MUSIC_KEY = "vertixe-music";
-  const SFX_KEY = "vertixe-sfx";
-
-  // On-screen buttons for tablets. Big enough for a kid's finger.
-  const TOUCH_BUTTON_SIZE = 100;
-  const TOUCH_BUTTON_ALPHA = 0.42;
-  const TOUCH_BUTTON_PRESSED_ALPHA = 0.78;
-  const TOUCH_BUTTON_GAP = 16;
-  const TOUCH_MARGIN_X = 28;
-  const TOUCH_CLUSTER_X = 16;
-  const TOUCH_BUTTON_Y = 300;
-
-  // Width and height of the health bar, in pixels.
-  const HEALTH_BAR_WIDTH = 220;
-  const HEALTH_BAR_HEIGHT = 20;
-
-  // Boss bar across the top middle, clear of the health number and the pause button.
-  const BOSS_BAR_X = 320;
-  const BOSS_BAR_Y = 36;
-  const BOSS_BAR_W = 380;
-  const BOSS_BAR_H = 16;
-
-  // Corner buttons, left to right: pause, touch controls, music, mute.
-  const CORNER_Y = 28;
-  const PAUSE_X = 796;
-  const TOUCH_TOGGLE_X = 840;
-  const MUSIC_X = 884;
-  const SPEAKER_X = 928;
-
-  // ------------------------------------------------------------
-  // Rookie Captain
-  //
-  // A big robot Rookie. Professor Cube sits in the dome.
-  // He shakes, charges, and slams a wall. Stuck hands take real damage.
-  // Five solid punches in each stuck window, and about five windows, end the fight.
-  // Stuck shots are 1.5 times a punch, so the gun finishes him in fewer windows.
-  // ------------------------------------------------------------
-
-  // Hit points. Five stuck windows of five big punches (24 each) empty this bar.
-  const BOSS_MAX_HP = 600;
-
-  // Big hits while his hands are stuck. A shot is exactly 1.5 times a punch.
-  const BOSS_STUCK_PUNCH_DAMAGE = 24;
-  const BOSS_STUCK_SHOT_DAMAGE = 36;
-
-  // How many of those big hits land in one stuck window. Later hits in that window are small.
-  const BOSS_STUCK_MAJOR_HITS = 5;
-
-  // Little hits while he is charging, winding up, or pulling free.
-  // A shot is about 1.5 times a punch. 3 * 1.5 is 4.5, which rounds to 5.
-  const BOSS_FREE_PUNCH_DAMAGE = 3;
-  const BOSS_FREE_SHOT_DAMAGE = 5;
-
-  // How long the stuck hands last, in milliseconds.
-  const BOSS_STUCK_MS = 2500;
-
-  // Shake and flash before the charge, in milliseconds.
-  const BOSS_TELEGRAPH_MS = 800;
-
-  // Pause after the door shuts, before the first wind-up.
-  const BOSS_INTRO_MS = 700;
-
-  // How long he tugs his hands free after a stuck, before the next wind-up.
-  const BOSS_RECOVER_MS = 450;
-
-  // Charge speed, in pixels per second. The room is wide enough to jump him.
-  const BOSS_CHARGE_SPEED = 420;
-
-  // Body size. Short enough that a full jump clears him. Wide, so he reads as big.
-  const BOSS_W = 120;
-  const BOSS_H = 68;
-
-  // Damage and shove when the charge clips VertiXe.
-  const BOSS_CHARGE_DAMAGE = 22;
-  const BOSS_KNOCKBACK_SPEED = 460;
-  const BOSS_KNOCKBACK_LIFT = -340;
-
-  // While the fight is running, an ammo cube lands on the arena floor
-  // after a random wait between these two times, in milliseconds.
-  // Drops stop once the Rookie Captain is defeated.
-  const BOSS_AMMO_DROP_MIN_MS = 4500;
-  const BOSS_AMMO_DROP_MAX_MS = 8000;
-
-  // Shots in one of those boss-room cubes.
-  const BOSS_AMMO_DROP_AMOUNT = 6;
-
-  // How thick and tall the arena end walls are, in pixels.
-  // Taller than a jump, and thicker than one knockback step, so VertiXe
-  // stays on the arena side.
-  const ARENA_WALL_THICK = 64;
-  const ARENA_WALL_H = 280;
-
-  // How long a hit flash lasts on the robot, in milliseconds.
-  const BOSS_FLASH_MS = 90;
-
-  // How long the robot's defeat line stays up.
-  const BOSS_DEFEAT_TALK_MS = 1400;
-
-  // How long Professor Cube's taunt stays up before he flies.
-  const CUBE_TAUNT_MS = 1200;
-
-  // How fast he rises off the screen, in pixels per second.
-  const CUBE_ESCAPE_SPEED = 420;
-
-  // How long he has to be rising before the cage breaks. Keeps the escape readable.
-  const CUBE_ESCAPE_MS = 650;
-
-  // Funny lines. The robot says one when it falls.
-  const BOSS_DEFEAT_LINES = [
-    "My warranty does NOT cover this!",
-    "I need a nap, a wrench, and a better plan.",
-    "Hands stuck. Pride stuck. Everything stuck."
-  ];
-
-  // Professor Cube, on his way out.
-  const CUBE_TAUNT = "You haven't seen the last of me, VertiXe!";
-
-  // Blockster, VertiXe's red brother. A tank: sturdy, blunt, and kind.
-  const BLOCKSTER_SIZE = 42;
-  const BLOCKSTER_TALK_MS = 1200;
-  const BLOCKSTER_LINE = "Thanks, VertiXe. I was about to punch my way out anyway.";
-  const BLOCKSTER_RESCUED_TEXT = "Blockster rescued!";
-
-  // How long the bars take to fly off the cage, in milliseconds.
-  const CAGE_BREAK_MS = 320;
-
-  // After the rescued line appears, wait this long, then the lift opens.
-  const LIFT_AFTER_RESCUE_MS = 420;
-
-  // Feet of the cage ledge. High enough that a jump and the charge cannot touch it.
-  const CAGE_FEET_Y = 842;
-
-  // How wide a checkpoint's touch area is, so a running jump still trips it.
-  const CHECKPOINT_HALF_W = 52;
-  const CHECKPOINT_HALF_H = 160;
-
-  // Only after VertiXe respawns at a checkpoint. Walking up to a lamp, or
-  // passing one, does not freeze anyone. Enemies that could reach him during
-  // this wait hold still. He sees them. They do not arrive yet.
-  // A respawn timer that finishes in the wait also holds if that spawn could reach him.
-  const CHECKPOINT_SAFE_MS = 5000;
-
-  // On a respawn, enemies already standing on that lamp are slid this far aside
-  // so he does not appear inside one. Patrols do not turn around for a lamp.
-  const CHECKPOINT_STANDOFF = 280;
-
-  // ------------------------------------------------------------
-  // Floor 2, the factory
-  //
-  // A little longer than the lobby. Spikes, gear lifts, two new enemies,
-  // the Gear Ratchet, and the Gear Boss. Weapons reset at the door.
-  // ------------------------------------------------------------
-
-  // Hit points at the start of Floor 2. Blockster's rescue raised the bar.
-  const F2_MAX_HEALTH = 150;
-
-  // Highest floor this device has reached. Floor 1 is always open.
-  const UNLOCK_KEY = "vertixe-unlocked-floor";
-
-  // Ground spikes. The first overlap hurts immediately. While he stays on
-  // them, another tick lands each SPIKE_TICK_MS.
-  const SPIKE_DAMAGE = 30;
-  const SPIKE_TICK_MS = 1500;
-  const SPIKE_H = 22;
-
-  // A lift that pins VertiXe against the ground or a ceiling.
-  // The cooldown is only for another squash. Other hits still land.
-  const LIFT_SQUASH_DAMAGE = 15;
-  const LIFT_SQUASH_COOLDOWN_MS = 1500;
-
-  // Gear Ratchet. Hold the punch key to charge, release to swing.
-  // Damage and knockback scale from the minimum up to the full-charge numbers.
-  const RATCHET_FULL_MS = 700;
-  const RATCHET_MIN_DAMAGE = 8;
-  const RATCHET_FULL_DAMAGE = 25;
-  const RATCHET_MIN_KNOCKBACK = 220;
-  const RATCHET_FULL_KNOCKBACK = 760;
-  const RATCHET_COOLDOWN_MS = 300;
-  const RATCHET_BONUS_RANGE = 24;
-  const RATCHET_BONUS_REACH = 18;
-
-  // A healing cabinet on Floor 2 restores a whole percent in this range.
-  const F2_HEAL_MIN_PCT = 25;
-  const F2_HEAL_MAX_PCT = 60;
-
-  // Gear Rookie. Same walk as a Rookie. The hit scales with its charge.
-  const GEAR_ROOKIE_SCORE = 35;
-  const GEAR_ROOKIE_MIN_DAMAGE = 16;
-  const GEAR_ROOKIE_MAX_DAMAGE = 36;
-  const GEAR_ROOKIE_CHARGE_MS = 1000;
-  const GEAR_ROOKIE_MIN_MS = 280;
-  const GEAR_ROOKIE_AGGRO = 130;
-  const GEAR_ROOKIE_HIT_RANGE = 56;
-  const GEAR_ROOKIE_COOL_MS = 640;
-  const GEAR_ROOKIE_SWING_MS = 200;
-
-  // The swing is a Gear Rookie's attack. He dashes forward for that swing,
-  // then holds still this long before he walks again.
-  const GEAR_DASH_SPEED = 440;
-  const GEAR_ROOKIE_DASH_PAUSE_MS = 500;
-
-  // Hen-Fish's ledge wobbles, then drops. The climb itself stays put.
-  const LEDGE_SHAKE_MS = 1000;
-
-  // Junior. A Rookie that is 10% faster, and a touch does this much damage.
-  const JUNIOR_SCORE = 40;
-  const JUNIOR_DAMAGE = 25;
-  const JUNIOR_SPEED_MULT = 1.1;
-
-  // Gear Boss. Part of Professor Cube's machine. Slams, then sticks every 3rd landing.
-  const GEAR_BOSS_MAX_HP = 800;
-  const GEAR_BOSS_SCORE = 1250;
-  const GEAR_BOSS_W = 136;
-  const GEAR_BOSS_H = 100;
-  const GEAR_BOSS_WINDUP_MS = 720;
-  const GEAR_BOSS_RISE_MS = 340;
-  const GEAR_BOSS_SLAM_MS = 260;
-  const GEAR_BOSS_RECOVER_MS = 420;
-  const GEAR_BOSS_STUCK_MS = 2800;
-  const GEAR_BOSS_JUMP_PX = 150;
-  const GEAR_BOSS_LAND_W = 168;
-  const GEAR_BOSS_SLAM_DAMAGE = 32;
-  const GEAR_BOSS_STUCK_PUNCH = 40;
-  const GEAR_BOSS_STUCK_SHOT = 60;
-  const GEAR_BOSS_FREE_PUNCH = 4;
-  const GEAR_BOSS_FREE_SHOT = 6;
-  const GEAR_BOSS_STUCK_HITS = 5;
-
-  // How long Edge's rescue line stays up. It is a longer joke than Blockster's.
-  const EDGE_TALK_MS = 2200;
-  const EDGE_SIZE = 40;
-
-  const EDGE_LINE = "Thanks, bro! I was going square-crazy in there... wait, I'm already square.";
-  const EDGE_RESCUED_TEXT = "Edge rescued!";
-
-  const GEAR_BOSS_LINES = [
-    "My gears... are grinding to a halt!",
-    "Looks like I've been... out-geared.",
-    "Cog-ratulations. You stripped my last nerve.",
-    "Should've oiled my knees this morning.",
-    "Professor Cube is gonna be SO torqued off."
-  ];
-
-  // Gear-lock switches. The order is shuffled once per Floor 2 run.
-  const SWITCH_DEFS = [
-    { id: "red", name: "RED", color: 0xe23d3d, css: "#e23d3d" },
-    { id: "blue", name: "BLUE", color: 0x3d7fe2, css: "#3d7fe2" },
-    { id: "green", name: "GREEN", color: 0x3cba6a, css: "#3cba6a" },
-    { id: "yellow", name: "YELLOW", color: 0xf0c14a, css: "#f0c14a" }
-  ];
-
-  const SWITCH_WRONG_LINES = [
-    "Wrong gear! Professor Cube is laughing at you... in binary.",
-    "Bzzt! That switch says: nice try, square.",
-    "Reset! Even the gears are confused."
-  ];
-
-  const FACTORY_CAT_LINES = [
-    "This conveyor belt is my new nap spot.",
-    "I knocked a gear off the shelf. On purpose.",
-    "Is that a box? I must sit in it.",
-    "Smells like oil. Needs more tuna.",
-    "Meow-chanical engineer, reporting for duty."
-  ];
-
-  // Funky robot groove. Rests on the melody, bass on the bounce.
-  const F2_LEVEL_BPM = 104;
-  const F2_LEVEL_MELODY = [
-    0, 74, 0, 77, 74, 0, 81, 77,
-    0, 79, 0, 76, 72, 0, 74, 0,
-    0, 77, 81, 0, 84, 81, 0, 77,
-    74, 0, 72, 74, 0, 77, 74, 0
-  ];
-  const F2_LEVEL_BASS = [
-    38, 0, 38, 50, 38, 0, 45, 38,
-    36, 0, 36, 48, 36, 0, 43, 36,
-    41, 0, 41, 53, 41, 0, 45, 41,
-    38, 0, 43, 38, 36, 0, 38, 43
-  ];
-
-  // Faster, heavier, still a tune. Hats stay on, same as the Floor 1 boss loop.
-  const F2_BOSS_BPM = 176;
-  const F2_BOSS_MELODY = [
-    70, 0, 74, 77, 82, 77, 74, 70,
-    68, 70, 74, 0, 77, 74, 70, 65,
-    70, 74, 77, 82, 84, 82, 77, 74,
-    70, 0, 65, 68, 70, 74, 70, 65
-  ];
-  const F2_BOSS_BASS = [
-    34, 34, 46, 34, 34, 0, 41, 34,
-    32, 32, 44, 32, 32, 0, 39, 32,
-    34, 34, 46, 34, 41, 41, 34, 0,
-    29, 29, 41, 34, 32, 0, 34, 34
-  ];
-
-  // Floor 2 is a little longer than the lobby, with the same four checkpoints.
-  const F2_PHASE2_X = 4600;
-  const F2_PHASE3_X = 10320;
-  const F2_BOSS_CP_X = 15880;
-  // The gear-lock room sits between the checkpoint and this door.
-  const F2_BOSS_DOOR_X = 17040;
-  const F2_ARENA_SPAN = 1140;
-  // Four switches, left to right: red, blue, green, yellow. The gate is past them.
-  const F2_SWITCH_X0 = 16170;
-  const F2_SWITCH_GAP = 155;
-  const F2_GATE_X = 16820;
-  const CLUE_X = [1100, 3600, 8900, 16000];
-
-  // ------------------------------------------------------------
-  // Floor 3, the Power Core
-  //
-  // The tower's energy plant. VertiXe starts with his fists. Cabinets along
-  // the path hand him the Black Cube Gun, the Gear Ratchet, then the Plasma
-  // Gun. The Plasma Gun replaces the cube gun. It does not stack.
-  // Quadra, his sister, is locked near the generators.
-  // ------------------------------------------------------------
-
-  // Hit points at the start of Floor 3. Edge's rescue raised the bar by the
-  // same 50 Blockster's rescue added between Floor 1 and Floor 2.
-  const F3_MAX_HEALTH = 200;
-
-  // Plasma Gun. Unlimited yellow bolts. Two seconds between shots.
-  // 60 is four cube-shots, so a Rookie falls in one hit.
-  const PLASMA_DAMAGE = 60;
-  const PLASMA_COOLDOWN_MS = 2000;
-  const PLASMA_SPEED = 680;
-  const PLASMA_LIFE_MS = 520;
-  const PLASMA_W = 22;
-  const PLASMA_H = 6;
-
-  // Power Rookie. Same hit points as a Junior (ROOKIE_MAX_HP).
-  // His White Cube Gun hits softer, shoves less, and flies slower than the
-  // Black Cube Gun. After a shot, the next one waits 0.5 to 2 seconds.
-  const POWER_ROOKIE_SCORE = 45;
-  const POWER_TOUCH_DAMAGE = 16;
-  const POWER_SIGHT = 340;
-  const POWER_SAFE = 200;
-  const WHITE_CUBE_DAMAGE = 8;
-  const WHITE_CUBE_SPEED = 280;
-  const WHITE_CUBE_KNOCK = 180;
-  const WHITE_CUBE_LIFT = -120;
-  const WHITE_CUBE_SIZE = 10;
-  const POWER_SHOT_MIN_MS = 500;
-  const POWER_SHOT_MAX_MS = 2000;
-
-  // Electric floor panels. Damage is per second while he stands on a live one.
-  const PANEL_TICK_MS = 1000;
-  const YELLOW_PANEL_DPS = 10;
-  const COLOR_PANEL_DPS = 50;
-  const YELLOW_ON_MS = 1100;
-  const YELLOW_OFF_MS = 1500;
-
-  // Tesla coil. Three attacks, then a 3 second repair on the ground.
-  // Weapons do nothing. A short laser sits low in the middle of the arena,
-  // on the spot where the coil lands. It fires only when the button matches
-  // its color, and the coil takes that hit only while it is down.
-  // Green is 15, blue is 30. 150 health is five blue hits or ten green hits.
-  const COIL_MAX_HP = 150;
-  const COIL_SCORE = 1500;
-  const COIL_W = 96;
-  const COIL_H = 132;
-  const COIL_WARN_MS = 820;
-  const COIL_ZAP_MS = 220;
-  // The red beam used to cross the arena in 640 ms. Twice that time is half the sweep speed.
-  const COIL_SWEEP_MS = 1280;
-  // Quiet time after a yellow zap or a red sweep finishes, before the next one starts.
-  // Those two attacks never run together: one ends, this gap elapses, then the next begins.
-  const COIL_GAP_MS = 1000;
-  const COIL_DROP_MS = 460;
-  const COIL_REPAIR_MS = 3000;
-  const COIL_RISE_MS = 520;
-  // One fixed beam. It does not sweep, and it does not move up or down.
-  // Wide enough to cover the coil's landing footprint, and low on the floor.
-  const COIL_LASER_W = 112;
-  const COIL_LASER_THICK = 16;
-  const COIL_YELLOW_DAMAGE = 15;
-  const COIL_RED_DAMAGE = 25;
-  const COIL_LASER_GREEN = 15;
-  const COIL_LASER_BLUE = 30;
-  const COIL_FLOAT_LIFT = 250;
-  const COIL_POGO_MS = 1200;
-
-  const QUADRA_TALK_MS = 2600;
-  const QUADRA_SIZE = 40;
-  const QUADRA_RESCUED_TEXT = "Quadra rescued!";
-  const QUADRA_LINES = [
-    "Took you long enough. I already alphabetized his weapons closet.",
-    "VertiXe! I knew you'd come. Also, I knew you'd forget to reload.",
-    "Professor Cube tried to make me evil. I made his coffee maker evil instead.",
-    "Thanks for the rescue. Now hand me something that shoots.",
-    "Four sides, zero quit. Let's go get the others."
-  ];
-
-  const COIL_BREAK_LINES = [
-    "Who designed this?! Oh. Me. I designed this.",
-    "Note to self: lightning plus metal chair equals ouch.",
-    "This is fine. Everything is fine. Everything is ON FIRE, but fine.",
-    "My hair! Wait, I'm a cube. I don't have hair. MY CORNERS!",
-    "You haven't seen the last of me! Mostly because my pogo stick is broken."
-  ];
-
-  const POWER_WRONG_LINES = [
-    "Nope! The toaster just filed a complaint.",
-    "Bzzt. Quadra says that combo makes cold coffee.",
-    "Wrong switches. The generators are booing.",
-    "Try again. Even the sparks look embarrassed."
-  ];
-
-  // Hen-Fish helps only on this puzzle, and only after wrong lever pulls.
-  // {n} is the switch number (1–3). {state} is ON or OFF.
-  const HEN_HINT_EVERY = 3;
-  const HEN_HINT_LINES = [
-    "Psst. Hen-Fish here. Switch {n} wants to be {state}. Don't tell Professor Cube I helped.",
-    "Meow. Translation: switch {n} goes {state}. You're welcome.",
-    "I sat on switch {n} and it felt very {state}. Just saying."
-  ];
-
-  const CORE_CAT_LINES = [
-    "This generator is warm. I live here now.",
-    "The sparks tickle my whiskers.",
-    "I unplugged nothing. On purpose.",
-    "Battery box: five stars. Would nap again.",
-    "Meow-lts of power."
-  ];
-
-  // Power Core loop. Buzzy lead, major arpeggios, upbeat. Not a scare.
-  // The Tesla coil fight plays this same loop faster (F3_BOSS_BPM).
-  const F3_LEVEL_BPM = 120;
-  const F3_BOSS_BPM = 168;
-  const F3_LEVEL_MELODY = [
-    72, 76, 79, 84, 79, 76, 84, 88,
-    77, 81, 84, 89, 84, 81, 77, 72,
-    79, 83, 86, 91, 86, 83, 79, 74,
-    72, 76, 79, 84, 88, 84, 79, 72
-  ];
-  const F3_LEVEL_BASS = [
-    48, 0, 48, 55, 48, 0, 52, 48,
-    41, 0, 41, 53, 41, 0, 48, 41,
-    43, 0, 43, 55, 43, 0, 50, 43,
-    48, 0, 52, 48, 55, 0, 48, 43
-  ];
-
-  const F3_PHASE2_X = 4400;
-  const F3_PHASE3_X = 10080;
-  const F3_BOSS_CP_X = 15000;
-  const F3_SWITCH_X0 = 15240;
-  const F3_SWITCH_GAP = 170;
-  const F3_LEVER_X = 15770;
-  const F3_GATE_X = 15960;
-  const F3_BOSS_DOOR_X = 16200;
-  const F3_ARENA_SPAN = 1180;
-
-  const CORE_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Plasma Gun waits 2 seconds     Pause: P or Esc     Mute: M     Music: N";
-
-  // ------------------------------------------------------------
-  // Level size
-  //
-  // The old lobby was 4480 pixels wide. This floor is about three times that,
-  // in three phases, plus a boss room at the end. The camera follows VertiXe.
-  // A full jump reaches about 112 pixels up. Keep a step under about 100.
-  // ------------------------------------------------------------
-
-  const VIEW_WIDTH = 960;
-  const VIEW_HEIGHT = 540;
-  const WORLD_HEIGHT = 1200;
-  const GROUND_TOP = 1020;
-
-  // Where each phase's checkpoint sits, and where the boss door is.
-  // applyFloor writes these again so a Floor 2 visit cannot leak into Floor 1.
-  let PHASE2_X = 4700;
-  let PHASE3_X = 9000;
-  let BOSS_CP_X = 13300;
-  let BOSS_DOOR_X = 13440;
-  const BOSS_DOOR_W = 26;
-  let ARENA_LEFT = BOSS_DOOR_X + BOSS_DOOR_W + 30;
-  let ARENA_RIGHT = ARENA_LEFT + 1020;
-  let LIFT_X = ARENA_RIGHT + 90;
-  let WORLD_WIDTH = LIFT_X + 150;
-
-  const PLAYER_SIZE = 36;
-  const FIST_RADIUS = 6;
-  const FIST_GAP = 3;
-  const FIST_OFFSET = PLAYER_SIZE / 2 + FIST_GAP + FIST_RADIUS;
-
-  const ROOKIE_SIZE = 34;
-  const ROOKIE_FIST_RADIUS = 5;
-  const ROOKIE_FIST_GAP = 2;
-  const ROOKIE_FIST_OFFSET = ROOKIE_SIZE / 2 + ROOKIE_FIST_GAP + ROOKIE_FIST_RADIUS;
-
-  const START_X = 160;
-  const START_Y = GROUND_TOP - PLAYER_SIZE / 2;
-
-  const FONT = 'Inter, "Liberation Sans", "DejaVu Sans", sans-serif';
-
-  const HINT_BAR_HEIGHT = 58;
-
-  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Pause: P or Esc     Mute: M     Music: N     Touch controls (T)";
-  const FACTORY_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Ratchet: hold F, release to swing\nFire: hold E     Punch opens cabinets     Pause: P or Esc     Mute: M     Music: N";
-  const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nPause: P or Esc     Mute: M     Music: N     Touch controls (T)     Keys work too";
-
-  // Level music, eighth notes. 0 is a rest. Midi numbers, C major, upbeat.
-  const LEVEL_MELODY = [
-    76, 79, 81, 79, 72, 74, 76, 79,
-    81, 84, 83, 81, 79, 76, 74, 72,
-    76, 79, 81, 79, 77, 76, 74, 77,
-    76, 72, 74, 76, 79, 77, 76, 74
-  ];
-  const LEVEL_BASS = [
-    48, 0, 48, 0, 53, 0, 53, 0,
-    55, 0, 55, 0, 48, 0, 43, 0,
-    48, 0, 48, 0, 53, 0, 45, 0,
-    55, 0, 43, 0, 48, 0, 48, 0
-  ];
-
-  // Boss music. Faster, A minor, still a tune and not a scare.
-  const BOSS_MELODY = [
-    69, 72, 76, 81, 79, 76, 72, 74,
-    76, 79, 81, 84, 83, 81, 79, 76,
-    69, 72, 76, 79, 77, 76, 74, 72,
-    74, 76, 79, 76, 72, 69, 72, 76
-  ];
-  const BOSS_BASS = [
-    45, 45, 0, 45, 40, 40, 0, 40,
-    41, 41, 0, 41, 40, 40, 45, 0,
-    45, 45, 0, 45, 43, 43, 40, 0,
-    45, 45, 40, 40, 45, 0, 45, 0
-  ];
+  // Shared modules. config.js, audio.js, textures.js, and test-hook.js load first.
+  const VX = window.VertiXe;
+  if (!VX || !VX.config || !VX.audio || !VX.textures || typeof VX.installTestHook !== "function") {
+    var missing = document.createElement("p");
+    missing.className = "miss";
+    missing.textContent = "The game files did not load. Reload the page.";
+    document.body.appendChild(missing);
+    return;
+  }
+
+  const C = VX.config;
+  const VERTIXE_SPEED = C.VERTIXE_SPEED;
+  const BASE_RUN_SPEED = C.BASE_RUN_SPEED;
+  const GRAVITY = C.GRAVITY;
+  const FALL_GRAVITY = C.FALL_GRAVITY;
+  const JUMP_VELOCITY = C.JUMP_VELOCITY;
+  const MAX_FALL_SPEED = C.MAX_FALL_SPEED;
+  const COYOTE_TIME_MS = C.COYOTE_TIME_MS;
+  const JUMP_BUFFER_MS = C.JUMP_BUFFER_MS;
+  const SHOW_HITBOXES = C.SHOW_HITBOXES;
+  const ROOKIE_SPEED = C.ROOKIE_SPEED;
+  const ROOKIE_PATROL_SPEED = C.ROOKIE_PATROL_SPEED;
+  const ROOKIE_CHASE_MARGIN = C.ROOKIE_CHASE_MARGIN;
+  const LEDGE_LOOK = C.LEDGE_LOOK;
+  const ROOKIE_STUCK_MS = C.ROOKIE_STUCK_MS;
+  const ROOKIE_REACH_SLACK = C.ROOKIE_REACH_SLACK;
+  const ROOKIE_JUMP_VELOCITY = C.ROOKIE_JUMP_VELOCITY;
+  const ROOKIE_MAX_CLIMB = C.ROOKIE_MAX_CLIMB;
+  const ROOKIE_JUMP_REACH = C.ROOKIE_JUMP_REACH;
+  const ROOKIE_MAX_DROP = C.ROOKIE_MAX_DROP;
+  const ROOKIE_HOP_LOCK_MS = C.ROOKIE_HOP_LOCK_MS;
+  const ROOKIES_CHANGE_LEVELS = C.ROOKIES_CHANGE_LEVELS;
+  const ROOKIE_RESPAWN_MS = C.ROOKIE_RESPAWN_MS;
+  const ROOKIE_RESPAWN_CLEARANCE = C.ROOKIE_RESPAWN_CLEARANCE;
+  let MAX_HEALTH = C.MAX_HEALTH;
+  const ROOKIE_DAMAGE = C.ROOKIE_DAMAGE;
+  const LOW_HEALTH_FRACTION = C.LOW_HEALTH_FRACTION;
+  const REGEN_DELAY_MS = C.REGEN_DELAY_MS;
+  const REGEN_PER_SECOND = C.REGEN_PER_SECOND;
+  const INVINCIBLE_MS = C.INVINCIBLE_MS;
+  const FLASH_MS = C.FLASH_MS;
+  const SPAWN_GRACE_MS = C.SPAWN_GRACE_MS;
+  const KNOCKBACK_SPEED = C.KNOCKBACK_SPEED;
+  const KNOCKBACK_LIFT = C.KNOCKBACK_LIFT;
+  const KNOCKBACK_MS = C.KNOCKBACK_MS;
+  const PUNCH_MS = C.PUNCH_MS;
+  const PUNCH_COOLDOWN_MS = C.PUNCH_COOLDOWN_MS;
+  const PUNCH_REACH = C.PUNCH_REACH;
+  const PUNCH_RANGE = C.PUNCH_RANGE;
+  const PUNCH_HIT_HALF_HEIGHT = C.PUNCH_HIT_HALF_HEIGHT;
+  const ROOKIE_MAX_HP = C.ROOKIE_MAX_HP;
+  const PUNCH_DAMAGE = C.PUNCH_DAMAGE;
+  const SHOT_DAMAGE = C.SHOT_DAMAGE;
+  const ROOKIE_HIT_KNOCKBACK = C.ROOKIE_HIT_KNOCKBACK;
+  const ROOKIE_HIT_PUSH_MS = C.ROOKIE_HIT_PUSH_MS;
+  const ROOKIE_HIT_STUN_MS = C.ROOKIE_HIT_STUN_MS;
+  const KNOCKBACK_MAX_STEP = C.KNOCKBACK_MAX_STEP;
+  const ROOKIE_FLASH_MS = C.ROOKIE_FLASH_MS;
+  const ROOKIE_FLASH_COLOR = C.ROOKIE_FLASH_COLOR;
+  const ROOKIE_DEFEAT_MS = C.ROOKIE_DEFEAT_MS;
+  const PLAYER_DAMAGE_COLOR = C.PLAYER_DAMAGE_COLOR;
+  const ENEMY_DAMAGE_COLOR = C.ENEMY_DAMAGE_COLOR;
+  const CABINET_W = C.CABINET_W;
+  const CABINET_H = C.CABINET_H;
+  const HEAL_CABINET_MIN = C.HEAL_CABINET_MIN;
+  const HEAL_CABINET_MAX = C.HEAL_CABINET_MAX;
+  const GUN_STARTING_AMMO = C.GUN_STARTING_AMMO;
+  const RESPAWN_MIN_AMMO = C.RESPAWN_MIN_AMMO;
+  const FIRE_COOLDOWN_MS = C.FIRE_COOLDOWN_MS;
+  const CUBE_SIZE = C.CUBE_SIZE;
+  const CUBE_SPEED = C.CUBE_SPEED;
+  const CUBE_LIFE_MS = C.CUBE_LIFE_MS;
+  const GUN_HELD_SCALE = C.GUN_HELD_SCALE;
+  const GUN_POP_SCALE = C.GUN_POP_SCALE;
+  const ROOKIE_AMMO_DROP_CHANCE = C.ROOKIE_AMMO_DROP_CHANCE;
+  const ROOKIE_AMMO_DROP_AMOUNT = C.ROOKIE_AMMO_DROP_AMOUNT;
+  const CH1_MAX_AMMO_PICKUP = C.CH1_MAX_AMMO_PICKUP;
+  const AMMO_CABINET_AMOUNT = C.AMMO_CABINET_AMOUNT;
+  const AMMO_PICKUP_SIZE = C.AMMO_PICKUP_SIZE;
+  const KITTEN_BONUS = C.KITTEN_BONUS;
+  const KITTEN_TALK_MS = C.KITTEN_TALK_MS;
+  const KITTEN_RUN_SPEED = C.KITTEN_RUN_SPEED;
+  const KITTEN_LINES = C.KITTEN_LINES;
+  const FLOAT_TEXT_MS = C.FLOAT_TEXT_MS;
+  const SOUND_VOLUME = C.SOUND_VOLUME;
+  const MUSIC_VOLUME = C.MUSIC_VOLUME;
+  const MUSIC_CROSSFADE_SEC = C.MUSIC_CROSSFADE_SEC;
+  const TOUCH_CONTROLS_KEY = C.TOUCH_CONTROLS_KEY;
+  const ROOKIE_SCORE = C.ROOKIE_SCORE;
+  const BOSS_SCORE = C.BOSS_SCORE;
+  const TIME_LIMIT_MS = C.TIME_LIMIT_MS;
+  const TIME_BONUS_PER_SECOND = C.TIME_BONUS_PER_SECOND;
+  const LEADERBOARD_KEY = C.LEADERBOARD_KEY;
+  const LEADERBOARD_LATEST_KEY = C.LEADERBOARD_LATEST_KEY;
+  const LEADERBOARD_LIMIT = C.LEADERBOARD_LIMIT;
+  const VERTIXE_TOP3_LINES = C.VERTIXE_TOP3_LINES;
+  const NAME_MAX_CHARS = C.NAME_MAX_CHARS;
+  const MUSIC_KEY = C.MUSIC_KEY;
+  const SFX_KEY = C.SFX_KEY;
+  const TOUCH_BUTTON_SIZE = C.TOUCH_BUTTON_SIZE;
+  const TOUCH_BUTTON_ALPHA = C.TOUCH_BUTTON_ALPHA;
+  const TOUCH_BUTTON_PRESSED_ALPHA = C.TOUCH_BUTTON_PRESSED_ALPHA;
+  const TOUCH_BUTTON_GAP = C.TOUCH_BUTTON_GAP;
+  const TOUCH_MARGIN_X = C.TOUCH_MARGIN_X;
+  const TOUCH_CLUSTER_X = C.TOUCH_CLUSTER_X;
+  const TOUCH_BUTTON_Y = C.TOUCH_BUTTON_Y;
+  const HEALTH_BAR_WIDTH = C.HEALTH_BAR_WIDTH;
+  const HEALTH_BAR_HEIGHT = C.HEALTH_BAR_HEIGHT;
+  const BOSS_BAR_X = C.BOSS_BAR_X;
+  const BOSS_BAR_Y = C.BOSS_BAR_Y;
+  const BOSS_BAR_W = C.BOSS_BAR_W;
+  const BOSS_BAR_H = C.BOSS_BAR_H;
+  const CORNER_Y = C.CORNER_Y;
+  const PAUSE_X = C.PAUSE_X;
+  const TOUCH_TOGGLE_X = C.TOUCH_TOGGLE_X;
+  const MUSIC_X = C.MUSIC_X;
+  const SPEAKER_X = C.SPEAKER_X;
+  const BOSS_MAX_HP = C.BOSS_MAX_HP;
+  const BOSS_STUCK_PUNCH_DAMAGE = C.BOSS_STUCK_PUNCH_DAMAGE;
+  const BOSS_STUCK_SHOT_DAMAGE = C.BOSS_STUCK_SHOT_DAMAGE;
+  const BOSS_STUCK_MAJOR_HITS = C.BOSS_STUCK_MAJOR_HITS;
+  const BOSS_FREE_PUNCH_DAMAGE = C.BOSS_FREE_PUNCH_DAMAGE;
+  const BOSS_FREE_SHOT_DAMAGE = C.BOSS_FREE_SHOT_DAMAGE;
+  const BOSS_STUCK_MS = C.BOSS_STUCK_MS;
+  const BOSS_TELEGRAPH_MS = C.BOSS_TELEGRAPH_MS;
+  const BOSS_INTRO_MS = C.BOSS_INTRO_MS;
+  const BOSS_RECOVER_MS = C.BOSS_RECOVER_MS;
+  const BOSS_CHARGE_SPEED = C.BOSS_CHARGE_SPEED;
+  const BOSS_W = C.BOSS_W;
+  const BOSS_H = C.BOSS_H;
+  const BOSS_CHARGE_DAMAGE = C.BOSS_CHARGE_DAMAGE;
+  const BOSS_KNOCKBACK_SPEED = C.BOSS_KNOCKBACK_SPEED;
+  const BOSS_KNOCKBACK_LIFT = C.BOSS_KNOCKBACK_LIFT;
+  const BOSS_AMMO_DROP_MIN_MS = C.BOSS_AMMO_DROP_MIN_MS;
+  const BOSS_AMMO_DROP_MAX_MS = C.BOSS_AMMO_DROP_MAX_MS;
+  const BOSS_AMMO_DROP_AMOUNT = C.BOSS_AMMO_DROP_AMOUNT;
+  const ARENA_WALL_THICK = C.ARENA_WALL_THICK;
+  const ARENA_WALL_H = C.ARENA_WALL_H;
+  const BOSS_FLASH_MS = C.BOSS_FLASH_MS;
+  const BOSS_DEFEAT_TALK_MS = C.BOSS_DEFEAT_TALK_MS;
+  const CUBE_TAUNT_MS = C.CUBE_TAUNT_MS;
+  const CUBE_ESCAPE_SPEED = C.CUBE_ESCAPE_SPEED;
+  const CUBE_ESCAPE_MS = C.CUBE_ESCAPE_MS;
+  const BOSS_DEFEAT_LINES = C.BOSS_DEFEAT_LINES;
+  const CUBE_TAUNT = C.CUBE_TAUNT;
+  const BLOCKSTER_SIZE = C.BLOCKSTER_SIZE;
+  const BLOCKSTER_TALK_MS = C.BLOCKSTER_TALK_MS;
+  const BLOCKSTER_LINE = C.BLOCKSTER_LINE;
+  const BLOCKSTER_RESCUED_TEXT = C.BLOCKSTER_RESCUED_TEXT;
+  const CAGE_BREAK_MS = C.CAGE_BREAK_MS;
+  const LIFT_AFTER_RESCUE_MS = C.LIFT_AFTER_RESCUE_MS;
+  const CAGE_FEET_Y = C.CAGE_FEET_Y;
+  const CHECKPOINT_HALF_W = C.CHECKPOINT_HALF_W;
+  const CHECKPOINT_HALF_H = C.CHECKPOINT_HALF_H;
+  const CHECKPOINT_SAFE_MS = C.CHECKPOINT_SAFE_MS;
+  const CHECKPOINT_STANDOFF = C.CHECKPOINT_STANDOFF;
+  const F2_MAX_HEALTH = C.F2_MAX_HEALTH;
+  const UNLOCK_KEY = C.UNLOCK_KEY;
+  const SPIKE_DAMAGE = C.SPIKE_DAMAGE;
+  const SPIKE_TICK_MS = C.SPIKE_TICK_MS;
+  const SPIKE_H = C.SPIKE_H;
+  const LIFT_SQUASH_DAMAGE = C.LIFT_SQUASH_DAMAGE;
+  const LIFT_SQUASH_COOLDOWN_MS = C.LIFT_SQUASH_COOLDOWN_MS;
+  const RATCHET_FULL_MS = C.RATCHET_FULL_MS;
+  const RATCHET_MIN_DAMAGE = C.RATCHET_MIN_DAMAGE;
+  const RATCHET_FULL_DAMAGE = C.RATCHET_FULL_DAMAGE;
+  const RATCHET_MIN_KNOCKBACK = C.RATCHET_MIN_KNOCKBACK;
+  const RATCHET_FULL_KNOCKBACK = C.RATCHET_FULL_KNOCKBACK;
+  const RATCHET_COOLDOWN_MS = C.RATCHET_COOLDOWN_MS;
+  const RATCHET_BONUS_RANGE = C.RATCHET_BONUS_RANGE;
+  const RATCHET_BONUS_REACH = C.RATCHET_BONUS_REACH;
+  const F2_HEAL_MIN_PCT = C.F2_HEAL_MIN_PCT;
+  const F2_HEAL_MAX_PCT = C.F2_HEAL_MAX_PCT;
+  const GEAR_ROOKIE_SCORE = C.GEAR_ROOKIE_SCORE;
+  const GEAR_ROOKIE_MIN_DAMAGE = C.GEAR_ROOKIE_MIN_DAMAGE;
+  const GEAR_ROOKIE_MAX_DAMAGE = C.GEAR_ROOKIE_MAX_DAMAGE;
+  const GEAR_ROOKIE_CHARGE_MS = C.GEAR_ROOKIE_CHARGE_MS;
+  const GEAR_ROOKIE_MIN_MS = C.GEAR_ROOKIE_MIN_MS;
+  const GEAR_ROOKIE_AGGRO = C.GEAR_ROOKIE_AGGRO;
+  const GEAR_ROOKIE_HIT_RANGE = C.GEAR_ROOKIE_HIT_RANGE;
+  const GEAR_ROOKIE_COOL_MS = C.GEAR_ROOKIE_COOL_MS;
+  const GEAR_ROOKIE_SWING_MS = C.GEAR_ROOKIE_SWING_MS;
+  const GEAR_DASH_SPEED = C.GEAR_DASH_SPEED;
+  const GEAR_ROOKIE_DASH_PAUSE_MS = C.GEAR_ROOKIE_DASH_PAUSE_MS;
+  const LEDGE_SHAKE_MS = C.LEDGE_SHAKE_MS;
+  const JUNIOR_SCORE = C.JUNIOR_SCORE;
+  const JUNIOR_DAMAGE = C.JUNIOR_DAMAGE;
+  const JUNIOR_SPEED_MULT = C.JUNIOR_SPEED_MULT;
+  const GEAR_BOSS_MAX_HP = C.GEAR_BOSS_MAX_HP;
+  const GEAR_BOSS_SCORE = C.GEAR_BOSS_SCORE;
+  const GEAR_BOSS_W = C.GEAR_BOSS_W;
+  const GEAR_BOSS_H = C.GEAR_BOSS_H;
+  const GEAR_BOSS_WINDUP_MS = C.GEAR_BOSS_WINDUP_MS;
+  const GEAR_BOSS_RISE_MS = C.GEAR_BOSS_RISE_MS;
+  const GEAR_BOSS_SLAM_MS = C.GEAR_BOSS_SLAM_MS;
+  const GEAR_BOSS_RECOVER_MS = C.GEAR_BOSS_RECOVER_MS;
+  const GEAR_BOSS_STUCK_MS = C.GEAR_BOSS_STUCK_MS;
+  const GEAR_BOSS_JUMP_PX = C.GEAR_BOSS_JUMP_PX;
+  const GEAR_BOSS_LAND_W = C.GEAR_BOSS_LAND_W;
+  const GEAR_BOSS_SLAM_DAMAGE = C.GEAR_BOSS_SLAM_DAMAGE;
+  const GEAR_BOSS_STUCK_PUNCH = C.GEAR_BOSS_STUCK_PUNCH;
+  const GEAR_BOSS_STUCK_SHOT = C.GEAR_BOSS_STUCK_SHOT;
+  const GEAR_BOSS_FREE_PUNCH = C.GEAR_BOSS_FREE_PUNCH;
+  const GEAR_BOSS_FREE_SHOT = C.GEAR_BOSS_FREE_SHOT;
+  const GEAR_BOSS_STUCK_HITS = C.GEAR_BOSS_STUCK_HITS;
+  const EDGE_TALK_MS = C.EDGE_TALK_MS;
+  const EDGE_SIZE = C.EDGE_SIZE;
+  const EDGE_LINE = C.EDGE_LINE;
+  const EDGE_RESCUED_TEXT = C.EDGE_RESCUED_TEXT;
+  const GEAR_BOSS_LINES = C.GEAR_BOSS_LINES;
+  const SWITCH_DEFS = C.SWITCH_DEFS;
+  const SWITCH_WRONG_LINES = C.SWITCH_WRONG_LINES;
+  const FACTORY_CAT_LINES = C.FACTORY_CAT_LINES;
+  const F2_PHASE2_X = C.F2_PHASE2_X;
+  const F2_PHASE3_X = C.F2_PHASE3_X;
+  const F2_BOSS_CP_X = C.F2_BOSS_CP_X;
+  const F2_BOSS_DOOR_X = C.F2_BOSS_DOOR_X;
+  const F2_ARENA_SPAN = C.F2_ARENA_SPAN;
+  const F2_SWITCH_X0 = C.F2_SWITCH_X0;
+  const F2_SWITCH_GAP = C.F2_SWITCH_GAP;
+  const F2_GATE_X = C.F2_GATE_X;
+  const CLUE_X = C.CLUE_X;
+  const F3_MAX_HEALTH = C.F3_MAX_HEALTH;
+  const PLASMA_DAMAGE = C.PLASMA_DAMAGE;
+  const PLASMA_COOLDOWN_MS = C.PLASMA_COOLDOWN_MS;
+  const PLASMA_SPEED = C.PLASMA_SPEED;
+  const PLASMA_LIFE_MS = C.PLASMA_LIFE_MS;
+  const PLASMA_W = C.PLASMA_W;
+  const PLASMA_H = C.PLASMA_H;
+  const POWER_ROOKIE_SCORE = C.POWER_ROOKIE_SCORE;
+  const POWER_TOUCH_DAMAGE = C.POWER_TOUCH_DAMAGE;
+  const POWER_SIGHT = C.POWER_SIGHT;
+  const POWER_SAFE = C.POWER_SAFE;
+  const WHITE_CUBE_DAMAGE = C.WHITE_CUBE_DAMAGE;
+  const WHITE_CUBE_SPEED = C.WHITE_CUBE_SPEED;
+  const WHITE_CUBE_KNOCK = C.WHITE_CUBE_KNOCK;
+  const WHITE_CUBE_LIFT = C.WHITE_CUBE_LIFT;
+  const WHITE_CUBE_SIZE = C.WHITE_CUBE_SIZE;
+  const POWER_SHOT_MIN_MS = C.POWER_SHOT_MIN_MS;
+  const POWER_SHOT_MAX_MS = C.POWER_SHOT_MAX_MS;
+  const PANEL_TICK_MS = C.PANEL_TICK_MS;
+  const YELLOW_PANEL_DPS = C.YELLOW_PANEL_DPS;
+  const COLOR_PANEL_DPS = C.COLOR_PANEL_DPS;
+  const YELLOW_ON_MS = C.YELLOW_ON_MS;
+  const YELLOW_OFF_MS = C.YELLOW_OFF_MS;
+  const COIL_MAX_HP = C.COIL_MAX_HP;
+  const COIL_SCORE = C.COIL_SCORE;
+  const COIL_W = C.COIL_W;
+  const COIL_H = C.COIL_H;
+  const COIL_WARN_MS = C.COIL_WARN_MS;
+  const COIL_ZAP_MS = C.COIL_ZAP_MS;
+  const COIL_SWEEP_MS = C.COIL_SWEEP_MS;
+  const COIL_GAP_MS = C.COIL_GAP_MS;
+  const COIL_DROP_MS = C.COIL_DROP_MS;
+  const COIL_REPAIR_MS = C.COIL_REPAIR_MS;
+  const COIL_RISE_MS = C.COIL_RISE_MS;
+  const COIL_LASER_W = C.COIL_LASER_W;
+  const COIL_LASER_THICK = C.COIL_LASER_THICK;
+  const COIL_YELLOW_DAMAGE = C.COIL_YELLOW_DAMAGE;
+  const COIL_RED_DAMAGE = C.COIL_RED_DAMAGE;
+  const COIL_LASER_GREEN = C.COIL_LASER_GREEN;
+  const COIL_LASER_BLUE = C.COIL_LASER_BLUE;
+  const COIL_FLOAT_LIFT = C.COIL_FLOAT_LIFT;
+  const COIL_POGO_MS = C.COIL_POGO_MS;
+  const QUADRA_TALK_MS = C.QUADRA_TALK_MS;
+  const QUADRA_SIZE = C.QUADRA_SIZE;
+  const QUADRA_RESCUED_TEXT = C.QUADRA_RESCUED_TEXT;
+  const QUADRA_LINES = C.QUADRA_LINES;
+  const COIL_BREAK_LINES = C.COIL_BREAK_LINES;
+  const POWER_WRONG_LINES = C.POWER_WRONG_LINES;
+  const HEN_HINT_EVERY = C.HEN_HINT_EVERY;
+  const HEN_HINT_LINES = C.HEN_HINT_LINES;
+  const CORE_CAT_LINES = C.CORE_CAT_LINES;
+  const F3_PHASE2_X = C.F3_PHASE2_X;
+  const F3_PHASE3_X = C.F3_PHASE3_X;
+  const F3_BOSS_CP_X = C.F3_BOSS_CP_X;
+  const F3_SWITCH_X0 = C.F3_SWITCH_X0;
+  const F3_SWITCH_GAP = C.F3_SWITCH_GAP;
+  const F3_LEVER_X = C.F3_LEVER_X;
+  const F3_GATE_X = C.F3_GATE_X;
+  const F3_BOSS_DOOR_X = C.F3_BOSS_DOOR_X;
+  const F3_ARENA_SPAN = C.F3_ARENA_SPAN;
+  const CORE_HINT = C.CORE_HINT;
+  const VIEW_WIDTH = C.VIEW_WIDTH;
+  const VIEW_HEIGHT = C.VIEW_HEIGHT;
+  const WORLD_HEIGHT = C.WORLD_HEIGHT;
+  const GROUND_TOP = C.GROUND_TOP;
+  let PHASE2_X = C.PHASE2_X;
+  let PHASE3_X = C.PHASE3_X;
+  let BOSS_CP_X = C.BOSS_CP_X;
+  let BOSS_DOOR_X = C.BOSS_DOOR_X;
+  const BOSS_DOOR_W = C.BOSS_DOOR_W;
+  let ARENA_LEFT = C.ARENA_LEFT;
+  let ARENA_RIGHT = C.ARENA_RIGHT;
+  let LIFT_X = C.LIFT_X;
+  let WORLD_WIDTH = C.WORLD_WIDTH;
+  const PLAYER_SIZE = C.PLAYER_SIZE;
+  const FIST_RADIUS = C.FIST_RADIUS;
+  const FIST_GAP = C.FIST_GAP;
+  const FIST_OFFSET = C.FIST_OFFSET;
+  const ROOKIE_SIZE = C.ROOKIE_SIZE;
+  const ROOKIE_FIST_RADIUS = C.ROOKIE_FIST_RADIUS;
+  const ROOKIE_FIST_GAP = C.ROOKIE_FIST_GAP;
+  const ROOKIE_FIST_OFFSET = C.ROOKIE_FIST_OFFSET;
+  const START_X = C.START_X;
+  const START_Y = C.START_Y;
+  const FONT = C.FONT;
+  const HINT_BAR_HEIGHT = C.HINT_BAR_HEIGHT;
+  const KEYBOARD_HINT = C.KEYBOARD_HINT;
+  const FACTORY_HINT = C.FACTORY_HINT;
+  const TOUCH_HINT = C.TOUCH_HINT;
+
+  const textureFor = VX.textures.textureFor;
+  const arrowTexture = VX.textures.arrowTexture;
+  const makeGunIcon = VX.textures.makeGunIcon;
+  const makeRookieTexture = VX.textures.makeRookieTexture;
+  const makeGearRookieTexture = VX.textures.makeGearRookieTexture;
+  const makePowerRookieTexture = VX.textures.makePowerRookieTexture;
+  const makePlasmaTexture = VX.textures.makePlasmaTexture;
+  const makeJuniorTexture = VX.textures.makeJuniorTexture;
+  const makeRatchetTexture = VX.textures.makeRatchetTexture;
+  const makeEdgeTexture = VX.textures.makeEdgeTexture;
+  const makeBlocksterTexture = VX.textures.makeBlocksterTexture;
+  const makeProfessorTexture = VX.textures.makeProfessorTexture;
+  const makeCabinetTextures = VX.textures.makeCabinetTextures;
+  const makeShapeKitten = VX.textures.makeShapeKitten;
+  const makeGearTexture = VX.textures.makeGearTexture;
+  const makeQuadraTexture = VX.textures.makeQuadraTexture;
+  const makePlayerTexture = VX.textures.makePlayerTexture;
 
   function ground(x, w, arena) {
     return {
@@ -1697,19 +1201,6 @@
     return String(Math.round(n));
   }
 
-  function textureFor(scene, color) {
-    const key = "solid-" + color.toString(16);
-    if (scene.textures.exists(key)) {
-      return key;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(color, 1);
-    g.fillRect(0, 0, 8, 8);
-    g.generateTexture(key, 8, 8);
-    g.destroy();
-    return key;
-  }
-
   function preload() {
     if (!this.textures.exists("hen-sit")) {
       this.load.image("hen-sit", "../assets/henfish-sitting.webp");
@@ -2285,22 +1776,6 @@
     updateHealthBar();
   }
 
-  function makeGunIcon(scene) {
-    if (scene.textures.exists("gun-icon")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xd5deea, 1);
-    g.fillRect(1, 5, 20, 6);
-    g.fillRect(5, 10, 5, 7);
-    g.fillStyle(0x141820, 1);
-    g.fillRect(15, 7, 4, 2);
-    g.fillStyle(0x8be9ff, 1);
-    g.fillRect(3, 7, 3, 2);
-    g.generateTexture("gun-icon", 24, 18);
-    g.destroy();
-  }
-
   function addAmmoHud(scene) {
     makeGunIcon(scene);
     gunIcon = scene.add.image(16, 74, "gun-icon");
@@ -2396,224 +1871,6 @@
     return addAmmo(startAmmo);
   }
 
-  function makeRookieTexture(scene) {
-    if (scene.textures.exists("rookie")) {
-      return;
-    }
-    const s = ROOKIE_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x9aa3b5, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0x5c6778, 1);
-    g.fillRect(3, 3, s - 6, s - 6);
-    g.fillStyle(0x2c3340, 1);
-    g.fillRect(3, 3, s - 6, 8);
-    g.fillStyle(0x8be9ff, 1);
-    g.fillRect(8, s - 8, s - 16, 3);
-    g.generateTexture("rookie", s, s);
-    g.destroy();
-  }
-
-  function makeGearRookieTexture(scene) {
-    if (scene.textures.exists("gear-rookie")) {
-      return;
-    }
-    const s = ROOKIE_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x6a7380, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0x3e4650, 1);
-    g.fillRect(3, 3, s - 6, s - 6);
-    g.fillStyle(0xf0c14a, 1);
-    g.fillCircle(s / 2, s / 2 + 2, 8);
-    g.fillStyle(0x2a2418, 1);
-    g.fillCircle(s / 2, s / 2 + 2, 3);
-    g.fillStyle(0xf0c14a, 1);
-    g.fillRect(s / 2 - 2, 6, 4, 6);
-    g.fillRect(s / 2 - 2, s - 12, 4, 6);
-    g.generateTexture("gear-rookie", s, s);
-    g.destroy();
-  }
-
-  function makePowerRookieTexture(scene) {
-    if (scene.textures.exists("power-rookie")) {
-      return;
-    }
-    const s = ROOKIE_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x1a3c4a, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0x12303c, 1);
-    g.fillRect(3, 3, s - 6, s - 6);
-    g.fillStyle(0xf5e27a, 1);
-    g.fillTriangle(s / 2, 6, s / 2 - 7, s / 2 + 1, s / 2 + 2, s / 2 - 1);
-    g.fillTriangle(s / 2, s - 6, s / 2 + 7, s / 2 - 1, s / 2 - 2, s / 2 + 1);
-    g.fillStyle(0xf7f8fb, 1);
-    g.fillRect(s - 10, s / 2 - 3, 8, 6);
-    g.fillStyle(0x8be9ff, 1);
-    g.fillRect(4, s - 7, s - 14, 3);
-    g.generateTexture("power-rookie", s, s);
-    g.destroy();
-  }
-
-  function makePlasmaTexture(scene) {
-    if (scene.textures.exists("plasma-icon")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xf5e27a, 1);
-    g.fillRoundedRect(1, 6, 20, 7, 2);
-    g.fillRect(6, 12, 5, 6);
-    g.fillStyle(0xfff6c2, 1);
-    g.fillRect(14, 8, 8, 3);
-    g.fillStyle(0x49e0c2, 1);
-    g.fillRect(3, 8, 4, 3);
-    g.generateTexture("plasma-icon", 24, 18);
-    g.destroy();
-  }
-
-  function makeJuniorTexture(scene) {
-    if (scene.textures.exists("junior")) {
-      return;
-    }
-    const s = ROOKIE_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x3d7ea3, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0x16384a, 1);
-    g.fillRect(3, 3, s - 6, s - 6);
-    g.fillStyle(0xb7ecff, 1);
-    g.fillRect(6, 8, s - 12, 4);
-    g.fillTriangle(8, s - 8, s / 2, s - 16, s - 8, s - 8);
-    g.generateTexture("junior", s, s);
-    g.destroy();
-  }
-
-  function makeRatchetTexture(scene) {
-    if (scene.textures.exists("ratchet")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xd7dde6, 1);
-    g.fillRoundedRect(2, 10, 28, 8, 2);
-    g.fillStyle(0xf0c14a, 1);
-    g.fillCircle(8, 14, 7);
-    g.fillStyle(0x1c2230, 1);
-    g.fillCircle(8, 14, 3);
-    g.fillStyle(0xf0c14a, 1);
-    g.fillRect(24, 8, 8, 12);
-    g.generateTexture("ratchet", 34, 28);
-    g.destroy();
-  }
-
-  function makeEdgeTexture(scene) {
-    if (scene.textures.exists("edge")) {
-      return;
-    }
-    const s = EDGE_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x8a6a12, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0xf5d90a, 1);
-    g.fillRect(4, 4, s - 8, s - 8);
-    g.fillStyle(0xfff3a0, 1);
-    g.fillRect(4, 4, s - 8, 6);
-    g.fillStyle(0x6a5010, 1);
-    g.fillRect(6, s - 12, s - 12, 4);
-    g.generateTexture("edge", s, s);
-    g.destroy();
-  }
-
-  function makeBlocksterTexture(scene) {
-    if (scene.textures.exists("blockster")) {
-      return;
-    }
-    const s = BLOCKSTER_SIZE;
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0x7a1418, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0xe23b3b, 1);
-    g.fillRect(4, 4, s - 8, s - 8);
-    g.fillStyle(0xff8d86, 1);
-    g.fillRect(4, 4, s - 8, 7);
-    g.fillStyle(0x6e1212, 1);
-    g.fillRect(4, s - 14, s - 8, 8);
-    g.fillStyle(0xffd0c9, 1);
-    g.fillRect(8, s - 12, s - 16, 3);
-    g.generateTexture("blockster", s, s);
-    g.destroy();
-  }
-
-  function makeProfessorTexture(scene) {
-    if (scene.textures.exists("professor")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xd8d0c4, 1);
-    g.fillRect(2, 12, 22, 14);
-    g.fillStyle(0x8d97a8, 1);
-    g.fillRect(6, 2, 14, 14);
-    g.fillStyle(0x16343a, 1);
-    g.fillRect(7, 7, 12, 4);
-    g.fillStyle(0x37d6c5, 1);
-    g.fillRect(8, 8, 4, 2);
-    g.fillRect(14, 8, 4, 2);
-    g.generateTexture("professor", 26, 26);
-    g.destroy();
-  }
-
-  function makeCabinetTextures(scene) {
-    if (scene.textures.exists("cabinet")) {
-      return;
-    }
-    const w = CABINET_W;
-    const h = CABINET_H;
-    const closed = scene.make.graphics({ x: 0, y: 0, add: false });
-    paintCabinet(closed, 0, w, h, false);
-    closed.generateTexture("cabinet", w, h);
-    closed.destroy();
-    const opened = scene.make.graphics({ x: 0, y: 0, add: false });
-    paintCabinet(opened, 14, w, h, true);
-    opened.generateTexture("cabinet-open", w, h + 14);
-    opened.destroy();
-  }
-
-  function paintCabinet(g, topPad, w, h, open) {
-    const y0 = topPad;
-    g.fillStyle(0x3c4658, 1);
-    g.fillRect(0, y0, w, h);
-    g.fillStyle(0x6e788c, 1);
-    g.fillRect(2, y0 + 2, w - 4, h - 6);
-    g.fillStyle(0xd5deea, 1);
-    g.fillRect(2, y0 + 2, w - 4, 4);
-    const drawerTop = y0 + 10;
-    const dh = 12;
-    for (let i = 0; i < 3; i += 1) {
-      const y = drawerTop + i * (dh + 2);
-      const pull = open && i === 0 ? -8 : 0;
-      if (open && i === 0) {
-        g.fillStyle(0x1c2230, 1);
-        g.fillRect(6, y, w - 12, dh);
-      }
-      g.fillStyle(i === 1 ? 0x8d98ab : 0x9aa6b8, 1);
-      g.fillRect(5, y + pull, w - 10, dh);
-      g.fillStyle(0x2c3548, 1);
-      g.fillRect(5, y + pull, w - 10, 1);
-      g.fillStyle(0x8be9ff, 1);
-      g.fillRect(w / 2 - 5, y + pull + 5, 10, 3);
-    }
-    if (open) {
-      g.fillStyle(0xf4f6fb, 1);
-      g.fillRect(10, 1, 16, 16);
-      g.fillStyle(0x8be9ff, 1);
-      g.fillRect(12, 5, 10, 2);
-      g.fillRect(12, 9, 7, 2);
-    }
-    g.fillStyle(0x1c2230, 1);
-    g.fillRect(4, y0 + h - 4, 6, 4);
-    g.fillRect(w - 10, y0 + h - 4, 6, 4);
-  }
-
   function spawnCabinet(scene, spec) {
     const sprite = scene.add.image(spec.x, spec.platformTop, "cabinet");
     sprite.setOrigin(0.5, 1);
@@ -2623,31 +1880,6 @@
     sprite.setData("ammo", spec.ammo || 0);
     sprite.setData("opened", false);
     cabinets.push(sprite);
-  }
-
-  function makeShapeKitten(scene) {
-    if (scene.textures.exists("kitten-sit")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xf4f6fb, 1);
-    g.fillRoundedRect(8, 22, 28, 22, 8);
-    g.fillCircle(14, 40, 5);
-    g.fillCircle(30, 40, 5);
-    g.fillStyle(0x1c2230, 1);
-    g.fillCircle(22, 16, 12);
-    g.fillTriangle(10, 10, 16, 2, 18, 14);
-    g.fillTriangle(26, 14, 28, 2, 34, 10);
-    g.fillStyle(0xf2b6c6, 1);
-    g.fillTriangle(12, 10, 16, 5, 17, 12);
-    g.fillTriangle(27, 12, 28, 5, 32, 10);
-    g.fillStyle(0x37d67a, 1);
-    g.fillCircle(18, 16, 2);
-    g.fillCircle(26, 16, 2);
-    g.fillStyle(0xf4a6b8, 1);
-    g.fillCircle(22, 20, 1.5);
-    g.generateTexture("kitten-sit", 44, 48);
-    g.destroy();
   }
 
   function addKitten(scene) {
@@ -4047,20 +3279,7 @@
     lip.setDepth(2);
     const back = scene.add.rectangle(x, feet - 46, 78, 70, 0x10141c, 0.92);
     back.setDepth(3);
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    const s = QUADRA_SIZE;
-    g.fillStyle(0x14683a, 1);
-    g.fillRect(0, 0, s, s);
-    g.fillStyle(0x3cba6a, 1);
-    g.fillRect(4, 4, s - 8, s - 8);
-    g.fillStyle(0xc8f8dc, 1);
-    g.fillRect(4, 4, s - 8, 6);
-    g.fillStyle(0x0e3d24, 1);
-    g.fillRect(6, s - 12, s - 12, 4);
-    if (!scene.textures.exists("quadra")) {
-      g.generateTexture("quadra", s, s);
-    }
-    g.destroy();
+    makeQuadraTexture(scene);
     const sprite = scene.add.image(x, feet, "quadra");
     sprite.setOrigin(0.5, 1);
     sprite.setDepth(4);
@@ -5321,23 +4540,6 @@
     applyTouchSetting(!touchOn);
   }
 
-  function arrowTexture(scene, dir) {
-    const key = dir < 0 ? "arrow-left" : "arrow-right";
-    if (scene.textures.exists(key)) {
-      return key;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xf4f6fb, 1);
-    if (dir < 0) {
-      g.fillTriangle(36, 6, 36, 42, 8, 24);
-    } else {
-      g.fillTriangle(8, 6, 8, 42, 36, 24);
-    }
-    g.generateTexture(key, 44, 48);
-    g.destroy();
-    return key;
-  }
-
   function makeTouchButton(scene, x, y, kind) {
     const radius = TOUCH_BUTTON_SIZE / 2;
     const circle = scene.add.circle(x, y, radius, 0x10141c, TOUCH_BUTTON_ALPHA);
@@ -5768,361 +4970,39 @@
   }
 
   function unlockAudio() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) {
-      return;
-    }
-    if (!audioCtx) {
-      try {
-        audioCtx = new AC();
-      } catch (err) {
-        audioCtx = null;
-        return;
-      }
-    }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
-    }
-  }
-
-  function midiHz(midi) {
-    return 440 * Math.pow(2, (midi - 69) / 12);
-  }
-
-  function playMusicNote(midi, when, dur, dest, type, peak) {
-    if (!midi || !audioCtx || !dest || !musicOn) {
-      return;
-    }
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(midiHz(midi), when);
-    const top = Math.max(0.0002, peak);
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(top, when + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur));
-    osc.connect(gain);
-    gain.connect(dest);
-    osc.start(when);
-    osc.stop(when + dur + 0.03);
-  }
-
-  function ensureNoise() {
-    if (noiseBuf || !audioCtx) {
-      return;
-    }
-    const len = Math.floor(audioCtx.sampleRate * 0.04);
-    noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < len; i += 1) {
-      data[i] = Math.random() * 2 - 1;
-    }
-  }
-
-  function playHat(when, dest) {
-    if (!musicOn || !audioCtx) {
-      return;
-    }
-    ensureNoise();
-    if (!noiseBuf) {
-      return;
-    }
-    const src = audioCtx.createBufferSource();
-    src.buffer = noiseBuf;
-    const filter = audioCtx.createBiquadFilter();
-    filter.type = "highpass";
-    filter.frequency.value = 1800;
-    const gain = audioCtx.createGain();
-    gain.gain.setValueAtTime(0.0001, when);
-    gain.gain.exponentialRampToValueAtTime(0.08, when + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.04);
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    src.start(when);
-    src.stop(when + 0.05);
-  }
-
-  // Two detuned saws plus a short octave blip. Power Core only.
-  function playBuzzLead(midi, when, dur, dest, peak) {
-    if (!midi || !audioCtx || !dest || !musicOn) {
-      return;
-    }
-    const voices = [
-      { cents: -7, mul: 1, hold: dur },
-      { cents: 9, mul: 0.5, hold: dur * 0.85 }
-    ];
-    for (let v = 0; v < voices.length; v += 1) {
-      const voice = voices[v];
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sawtooth";
-      const hz = midiHz(midi) * Math.pow(2, voice.cents / 1200);
-      osc.frequency.setValueAtTime(hz, when);
-      const top = Math.max(0.0002, peak * voice.mul);
-      gain.gain.setValueAtTime(0.0001, when);
-      gain.gain.exponentialRampToValueAtTime(top, when + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, voice.hold));
-      osc.connect(gain);
-      gain.connect(dest);
-      osc.start(when);
-      osc.stop(when + voice.hold + 0.03);
-    }
-    const zap = audioCtx.createOscillator();
-    const zapGain = audioCtx.createGain();
-    zap.type = "square";
-    zap.frequency.setValueAtTime(midiHz(midi + 12), when);
-    zap.frequency.exponentialRampToValueAtTime(Math.max(1, midiHz(midi)), when + 0.045);
-    const zapTop = Math.max(0.0002, peak * 0.35);
-    zapGain.gain.setValueAtTime(0.0001, when);
-    zapGain.gain.exponentialRampToValueAtTime(zapTop, when + 0.004);
-    zapGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
-    zap.connect(zapGain);
-    zapGain.connect(dest);
-    zap.start(when);
-    zap.stop(when + 0.06);
-  }
-
-  function schedulePattern(pattern, cursor, dest, hats) {
-    const eighth = 60 / pattern.bpm / 2;
-    if (cursor.time < audioCtx.currentTime - 0.05) {
-      cursor.time = audioCtx.currentTime;
-    }
-    const horizon = audioCtx.currentTime + 0.28;
-    let guard = 0;
-    while (cursor.time < horizon && guard < 8) {
-      guard += 1;
-      const i = cursor.step % pattern.melody.length;
-      const when = cursor.time;
-      if (pattern.buzz) {
-        playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
-      } else {
-        playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", pattern.melodyPeak || 0.2);
-      }
-      if (pattern.bass[i]) {
-        playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, pattern.bassType || "triangle", pattern.bassPeak || 0.24);
-        if (pattern.bounce) {
-          playMusicNote(pattern.bass[i] + 12, when, eighth * 0.42, dest, "square", 0.07);
-        }
-      }
-      if (hats && i % 2 === 1) {
-        playHat(when, dest);
-      }
-      cursor.time += eighth;
-      cursor.step += 1;
-    }
-  }
-
-  function powerCorePattern(bpm) {
-    return {
-      bpm: bpm,
-      melody: F3_LEVEL_MELODY,
-      bass: F3_LEVEL_BASS,
-      bassPeak: 0.32,
-      bounce: true,
-      hats: true,
-      buzz: true,
-      melodyPeak: 0.12
-    };
-  }
-
-  function musicPattern(which) {
-    const boss = which === "boss";
-    if (activeFloor === 3) {
-      return powerCorePattern(boss ? F3_BOSS_BPM : F3_LEVEL_BPM);
-    }
-    if (activeFloor === 2) {
-      if (boss) {
-        return { bpm: F2_BOSS_BPM, melody: F2_BOSS_MELODY, bass: F2_BOSS_BASS, bassPeak: 0.38, hats: true };
-      }
-      return { bpm: F2_LEVEL_BPM, melody: F2_LEVEL_MELODY, bass: F2_LEVEL_BASS, bassPeak: 0.34, bounce: true, hats: true };
-    }
-    if (boss) {
-      return { bpm: BOSS_BPM, melody: BOSS_MELODY, bass: BOSS_BASS, hats: true };
-    }
-    return { bpm: LEVEL_BPM, melody: LEVEL_MELODY, bass: LEVEL_BASS };
-  }
-
-  function scheduleMusic() {
-    if (!audioCtx || !musicGraph || gamePaused) {
-      return;
-    }
-    const levelPat = musicPattern("level");
-    const bossPat = musicPattern("boss");
-    schedulePattern(levelPat, levelCursor, levelGain, !!levelPat.hats);
-    schedulePattern(bossPat, bossCursor, bossGain, bossPat.hats !== false);
+    VX.audio.unlockAudio();
   }
 
   function stopMusicLoop() {
-    if (musicTimer) {
-      window.clearInterval(musicTimer);
-      musicTimer = null;
-    }
-    if (audioCtx && musicMaster) {
-      const now = audioCtx.currentTime;
-      musicMaster.gain.cancelScheduledValues(now);
-      musicMaster.gain.setValueAtTime(0, now);
-    }
+    VX.audio.stopMusicLoop();
   }
 
   function ensureMusicGraph() {
-    if (!audioCtx) {
-      return;
-    }
-    if (!musicGraph) {
-      musicGraph = true;
-      musicMaster = audioCtx.createGain();
-      musicMaster.gain.value = 0;
-      musicMaster.connect(audioCtx.destination);
-      levelGain = audioCtx.createGain();
-      bossGain = audioCtx.createGain();
-      levelGain.gain.value = musicTrack === "boss" ? 0 : 1;
-      bossGain.gain.value = musicTrack === "boss" ? 1 : 0;
-      levelGain.connect(musicMaster);
-      bossGain.connect(musicMaster);
-    }
-    if (!musicTimer) {
-      const now = audioCtx.currentTime + 0.06;
-      levelCursor.time = now;
-      bossCursor.time = now;
-      levelCursor.step = 0;
-      bossCursor.step = 0;
-      musicTimer = window.setInterval(scheduleMusic, 70);
-      scheduleMusic();
-      applyMusicGain();
-    }
+    VX.audio.ensureMusicGraph();
   }
 
   function applyMusicGain() {
-    if (!audioCtx || !musicMaster) {
-      return;
-    }
-    const now = audioCtx.currentTime;
-    const target = musicOn && !gamePaused ? MUSIC_VOLUME : 0;
-    musicMaster.gain.cancelScheduledValues(now);
-    musicMaster.gain.setValueAtTime(musicMaster.gain.value, now);
-    // A pause cuts the loop immediately. Turning music on or off still blends.
-    if (gamePaused) {
-      musicMaster.gain.setValueAtTime(0, now);
-      return;
-    }
-    musicMaster.gain.linearRampToValueAtTime(target, now + 0.12);
+    VX.audio.applyMusicGain();
   }
 
   function applyMusicSetting(on) {
-    musicOn = !!on;
-    writeStoredFlag(MUSIC_KEY, musicOn);
-    drawMusicIcon();
-    applyMusicGain();
+    VX.audio.applyMusicSetting(on);
   }
 
   function toggleMusic() {
-    applyMusicSetting(!musicOn);
+    VX.audio.toggleMusic();
   }
 
   function setMusicTrack(which) {
-    musicTrack = which === "boss" ? "boss" : "level";
-    if (!audioCtx || !levelGain || !bossGain) {
-      return;
-    }
-    const now = audioCtx.currentTime;
-    const t = now + MUSIC_CROSSFADE_SEC;
-    levelGain.gain.cancelScheduledValues(now);
-    bossGain.gain.cancelScheduledValues(now);
-    levelGain.gain.setValueAtTime(levelGain.gain.value, now);
-    bossGain.gain.setValueAtTime(bossGain.gain.value, now);
-    levelGain.gain.linearRampToValueAtTime(musicTrack === "level" ? 1 : 0, t);
-    bossGain.gain.linearRampToValueAtTime(musicTrack === "boss" ? 1 : 0, t);
-  }
-
-  function tone(opts) {
-    if (muted || !audioCtx) {
-      return;
-    }
-    try {
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-      }
-      const t0 = audioCtx.currentTime + (opts.delay || 0);
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = opts.type || "square";
-      const from = Math.max(1, opts.from);
-      osc.frequency.setValueAtTime(from, t0);
-      if (opts.to && opts.to !== opts.from) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(1, opts.to), t0 + opts.dur);
-      }
-      const peak = Math.max(0.0002, opts.vol);
-      gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(t0);
-      osc.stop(t0 + opts.dur + 0.03);
-    } catch (err) {
-      // A browser can refuse a blip. The game keeps going.
-    }
+    VX.audio.setMusicTrack(which);
   }
 
   function playSound(name) {
-    const v = SOUND_VOLUME;
-    if (name === "jump") {
-      tone({ type: "square", from: 300, to: 540, dur: 0.1, vol: v * 0.55 });
-    } else if (name === "punch") {
-      tone({ type: "square", from: 150, to: 60, dur: 0.09, vol: v * 0.7 });
-    } else if (name === "shot") {
-      tone({ type: "square", from: 880, to: 210, dur: 0.05, vol: v * 0.45 });
-    } else if (name === "defeat") {
-      tone({ type: "square", from: 420, to: 90, dur: 0.26, vol: v * 0.6 });
-    } else if (name === "cabinet") {
-      tone({ type: "sine", from: 523, to: 523, dur: 0.08, vol: v * 0.5 });
-      tone({ type: "sine", from: 784, to: 784, dur: 0.12, vol: v * 0.5, delay: 0.07 });
-    } else if (name === "pickup") {
-      tone({ type: "sine", from: 660, to: 990, dur: 0.12, vol: v * 0.55 });
-    } else if (name === "hurt") {
-      tone({ type: "sawtooth", from: 180, to: 50, dur: 0.16, vol: v * 0.4 });
-    } else if (name === "kitten") {
-      tone({ type: "sine", from: 523, to: 523, dur: 0.1, vol: v * 0.45 });
-      tone({ type: "sine", from: 659, to: 659, dur: 0.1, vol: v * 0.45, delay: 0.09 });
-      tone({ type: "sine", from: 784, to: 784, dur: 0.12, vol: v * 0.45, delay: 0.18 });
-      tone({ type: "sine", from: 1046, to: 1046, dur: 0.16, vol: v * 0.4, delay: 0.28 });
-    } else if (name === "checkpoint") {
-      tone({ type: "square", from: 523, to: 523, dur: 0.08, vol: v * 0.4 });
-      tone({ type: "square", from: 659, to: 659, dur: 0.08, vol: v * 0.4, delay: 0.08 });
-      tone({ type: "square", from: 784, to: 784, dur: 0.12, vol: v * 0.45, delay: 0.16 });
-    } else if (name === "telegraph") {
-      tone({ type: "square", from: 220, to: 180, dur: 0.12, vol: v * 0.35 });
-    } else if (name === "stuck") {
-      tone({ type: "square", from: 90, to: 40, dur: 0.18, vol: v * 0.65 });
-      tone({ type: "square", from: 180, to: 70, dur: 0.1, vol: v * 0.35, delay: 0.06 });
-    } else if (name === "bossDown") {
-      tone({ type: "square", from: 330, to: 90, dur: 0.28, vol: v * 0.55 });
-      tone({ type: "square", from: 220, to: 60, dur: 0.22, vol: v * 0.4, delay: 0.12 });
-    } else if (name === "escape") {
-      tone({ type: "square", from: 440, to: 880, dur: 0.18, vol: v * 0.4 });
-    } else if (name === "break") {
-      tone({ type: "square", from: 180, to: 70, dur: 0.12, vol: v * 0.5 });
-      tone({ type: "square", from: 90, to: 40, dur: 0.16, vol: v * 0.4, delay: 0.05 });
-    } else if (name === "rescue") {
-      tone({ type: "sine", from: 523, to: 523, dur: 0.1, vol: v * 0.45 });
-      tone({ type: "sine", from: 659, to: 659, dur: 0.1, vol: v * 0.45, delay: 0.08 });
-      tone({ type: "sine", from: 784, to: 784, dur: 0.14, vol: v * 0.4, delay: 0.16 });
-    } else if (name === "lift") {
-      tone({ type: "sine", from: 392, to: 523, dur: 0.16, vol: v * 0.45 });
-    } else if (name === "slam") {
-      tone({ type: "square", from: 90, to: 40, dur: 0.14, vol: v * 0.7 });
-      tone({ type: "sawtooth", from: 140, to: 50, dur: 0.1, vol: v * 0.35, delay: 0.02 });
-    } else if (name === "switch") {
-      tone({ type: "square", from: 520, to: 780, dur: 0.09, vol: v * 0.5 });
-    } else if (name === "buzz") {
-      tone({ type: "sawtooth", from: 150, to: 70, dur: 0.14, vol: v * 0.4 });
-    } else if (name === "solved") {
-      tone({ type: "square", from: 523, to: 523, dur: 0.09, vol: v * 0.45 });
-      tone({ type: "square", from: 659, to: 659, dur: 0.09, vol: v * 0.45, delay: 0.08 });
-      tone({ type: "square", from: 784, to: 784, dur: 0.1, vol: v * 0.5, delay: 0.16 });
-      tone({ type: "square", from: 1046, to: 1046, dur: 0.16, vol: v * 0.45, delay: 0.26 });
-    }
+    VX.audio.playSound(name);
+  }
+
+  function musicPattern(which) {
+    return VX.audio.musicPattern(which);
   }
 
   function floatText(scene, x, y, message, color, size) {
@@ -6476,11 +5356,7 @@
     }
     activateCheckpoint(checkpoints[0], true);
 
-    const body = scene.make.graphics({ x: 0, y: 0, add: false });
-    body.fillStyle(0xf4f6fb, 1);
-    body.fillRect(0, 0, PLAYER_SIZE, PLAYER_SIZE);
-    body.generateTexture("vertixe", PLAYER_SIZE, PLAYER_SIZE);
-    body.destroy();
+    makePlayerTexture(scene);
 
     player = scene.physics.add.sprite(START_X, START_Y, "vertixe");
     player.setName("player");
@@ -9021,25 +7897,6 @@
       }
       hurt(player.x + (facing || 1) * 8, SPIKE_DAMAGE, true);
     }
-  }
-
-  function makeGearTexture(scene) {
-    if (scene.textures.exists("gear")) {
-      return;
-    }
-    const g = scene.make.graphics({ x: 0, y: 0, add: false });
-    g.fillStyle(0xf0c14a, 1);
-    g.fillCircle(24, 24, 14);
-    for (let i = 0; i < 8; i += 1) {
-      const a = (Math.PI * 2 * i) / 8;
-      const cx = 24 + Math.cos(a) * 16;
-      const cy = 24 + Math.sin(a) * 16;
-      g.fillRect(cx - 4, cy - 4, 8, 8);
-    }
-    g.fillStyle(0x2a2418, 1);
-    g.fillCircle(24, 24, 5);
-    g.generateTexture("gear", 48, 48);
-    g.destroy();
   }
 
   function addSpikes(scene) {
@@ -11803,1348 +10660,203 @@
     };
   }
 
-  function installTestHook() {
-    let enabled = false;
-    try {
-      enabled = new URLSearchParams(window.location.search).get("test") === "1";
-    } catch (err) {
-      enabled = false;
-    }
-    if (!enabled) {
-      return;
-    }
-    window.VertiXeTest = {
-      awardRookie: function () {
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (rookies[i].state === "live") {
-            beginDefeat(rookies[i]);
-            return true;
-          }
-        }
-        return false;
-      },
-      awardBoss: function () {
-        beginBossDefeat(this.game.scene.getScene("Play"));
-        return bossDefeated;
-      },
-      awardSecret: function () {
-        startKitten(this.game.scene.getScene("Play"));
-        return secretScore;
-      },
-      setTimeLeft: function (ms) {
-        timeLeftMs = Math.max(0, Number(ms) || 0);
-        updateTimerHud();
-        return timeLeftMs;
-      },
-      pause: function () {
-        pauseGame(this.game.scene.getScene("Play"));
-      },
-      resume: function () {
-        resumeGame(this.game.scene.getScene("Play"));
-      },
-      finish: function () {
-        showEnding(this.game.scene.getScene("Play"));
-      },
-      state: function () {
-        return {
-          score: pointsEarned(),
-          total: displayedScore(),
-          rookiePoints: rookiePoints,
-          bossPoints: bossPoints,
-          secret: secretScore,
-          rookiesDefeated: rookiesDefeated,
-          bossDefeated: bossDefeated,
-          timeLeftMs: timeLeftMs,
-          secondsLeft: wholeSecondsRemaining(),
-          timeBonus: timeBonusPoints(),
-          elapsedMs: runElapsedMs,
-          paused: gamePaused,
-          ended: ended,
-          naming: naming,
-          nameEntry: nameEntry,
-          nameSaved: nameSaved,
-          musicOn: musicOn,
-          muted: muted,
-          touchOn: touchOn,
-          hud: scoreText ? scoreText.text : "",
-          timer: timerText ? timerText.text : "",
-          finalScore: finalScore,
-          floor: activeFloor,
-          maxHealth: MAX_HEALTH,
-          health: health,
-          hasGun: hasGun,
-          hasPlasma: hasPlasma,
-          hasRatchet: hasRatchet,
-          ammo: ammo,
-          panelMode: panelMode,
-          laserColor: boss && boss.laserColor ? boss.laserColor : "",
-          buttonColor: boss && boss.buttonColor ? boss.buttonColor : "",
-          unlocked: readUnlocked(),
-          worldWidth: WORLD_WIDTH,
-          checkpoints: checkpoints.length,
-          kittenLine: kitten && kitten.line ? kitten.line : "",
-          bossLine: boss && boss.lastLine ? boss.lastLine : "",
-          bossState: boss ? boss.state : "",
-          bossLandings: boss && boss.landings ? boss.landings : 0,
-          marker: !!(boss && boss.marker && boss.marker.visible),
-          edge: blockster ? blockster.state : "",
-          liftOpen: !!(lift && lift.open)
-        };
-      },
-      startFloor: function (id) {
-        activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
-        const running = this.game.scene.getScene("Play");
-        if (running && running.scene.isActive()) {
-          stopMusicLoop();
-        }
-        this.game.scene.start("Play");
-      },
-      goTitle: function () {
-        const scene = this.game.scene.getScene("Play");
-        if (scene && scene.scene.isActive()) {
-          leaveToTitle(scene);
-          return;
-        }
-        this.game.scene.start("Title");
-      },
-      openLevels: function () {
-        const scene = this.game.scene.getScene("Title");
-        if (scene) {
-          showTitleMode(scene, "levels");
-        }
-      },
-      levelLabel: function () {
-        if (!titleUi || !titleUi.levelChoices || !titleUi.levelChoices[1]) {
-          return "";
-        }
-        return titleUi.levelChoices[1].text.text;
-      },
-      cabinets: function () {
-        return cabinets.map(function (cab) {
-          return { kind: cab.getData("kind"), x: Math.round(cab.x), opened: !!cab.getData("opened") };
-        });
-      },
-      openCabinetAt: function (index) {
-        const cab = cabinets[index];
-        if (!cab) {
-          return null;
-        }
-        const before = health;
-        openCabinet(cab);
-        return {
-          kind: cab.getData("kind"),
-          hasGun: hasGun,
-          hasPlasma: hasPlasma,
-          hasRatchet: hasRatchet,
-          ammo: ammo,
-          health: health,
-          gained: health - before
-        };
-      },
-      setHealth: function (n) {
-        health = Math.max(0, Math.min(MAX_HEALTH, Math.round(n)));
-        updateHealthBar();
-        return health;
-      },
-      rollHeal: function () {
-        return rollFactoryHeal();
-      },
-      giveRatchet: function () {
-        grantRatchet();
-        return hasRatchet;
-      },
-      swingRatchet: function (ratio) {
-        let target = null;
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (rookies[i].state === "live" && rookies[i].hp >= ROOKIE_MAX_HP) {
-            target = rookies[i];
-            break;
-          }
-        }
-        if (!target) {
-          for (let i = 0; i < rookies.length; i += 1) {
-            if (rookies[i].state === "live") {
-              target = rookies[i];
-              break;
-            }
-          }
-        }
-        if (!target) {
-          return null;
-        }
-        const before = target.hp;
-        facing = 1;
-        const x = target.sprite.x - 30;
-        const y = target.sprite.y;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-        }
-        invincibleTimer = 0;
-        startRatchetSwing(ratio);
-        return {
-          before: before,
-          after: target.hp,
-          dealt: before - target.hp,
-          knock: target.knockSpeed
-        };
-      },
-      spikeProbe: function (delta, on) {
-        const scene = this.game.scene.getScene("Play");
-        if (!scene || !spikeStrips.length) {
-          return null;
-        }
-        if (on) {
-          const spike = spikeStrips[0];
-          const x = spike.x + Math.min(20, spike.w / 2);
-          const y = GROUND_TOP - PLAYER_SIZE / 2 - 1;
-          player.setPosition(x, y);
-          if (player.body) {
-            player.body.reset(x, y);
-          }
-        } else {
-          player.setPosition(200, GROUND_TOP - 400);
-          if (player.body) {
-            player.body.reset(200, GROUND_TOP - 400);
-          }
-        }
-        invincibleTimer = 0;
-        const before = health;
-        updateSpikes(delta);
-        return { before: before, health: health, dealt: before - health, touching: spikeTouching, tick: spikeTickMs };
-      },
-      juniorHit: function () {
-        let junior = null;
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (rookies[i].kind === "junior" && rookies[i].state === "live") {
-            junior = rookies[i];
-            break;
-          }
-        }
-        if (!junior) {
-          return null;
-        }
-        const x = junior.sprite.x;
-        const y = junior.sprite.y;
-        player.setPosition(x, y);
-        invincibleTimer = 0;
-        junior.hitPush = 0;
-        junior.stun = 0;
-        const hit = squaresTouch();
-        const before = health;
-        if (hit) {
-          hurt(hit.x, hit.damage);
-        }
-        return { damage: hit ? hit.damage : 0, dealt: before - health, health: health };
-      },
-      speedRatio: function () {
-        let junior = null;
-        let gear = null;
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (!junior && rookies[i].kind === "junior") {
-            junior = rookies[i];
-          }
-          if (!gear && rookies[i].kind === "gear") {
-            gear = rookies[i];
-          }
-        }
-        if (!junior || !gear) {
-          return null;
-        }
-        junior.mode = "patrol";
-        gear.mode = "patrol";
-        return {
-          junior: rookieMoveSpeed(junior),
-          gear: rookieMoveSpeed(gear),
-          ratio: rookieMoveSpeed(junior) / rookieMoveSpeed(gear),
-          levels: ROOKIES_CHANGE_LEVELS
-        };
-      },
-      defeatKind: function (kind) {
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (rookies[i].state === "live" && rookies[i].kind === kind) {
-            const pts = rookies[i].points;
-            beginDefeat(rookies[i]);
-            return pts;
-          }
-        }
-        return 0;
-      },
-      bossProbe: function () {
-        if (!boss) {
-          return null;
-        }
-        return {
-          state: boss.state,
-          hp: boss.hp,
-          maxHp: boss.maxHp || BOSS_MAX_HP,
-          landings: boss.landings || 0,
-          marker: !!(boss.marker && boss.marker.visible),
-          y: Math.round(boss.y),
-          line: boss.lastLine || "",
-          kind: boss.kind || "captain",
-          attack: boss.attack || "",
-          zoneFlags: boss.zoneFlags ? boss.zoneFlags.slice() : [],
-          sweepT: boss.sweepT || 0,
-          laser: boss.laserColor || "",
-          button: boss.buttonColor || "",
-          arenaLeft: ARENA_LEFT,
-          arenaRight: ARENA_RIGHT
-        };
-      },
-      beginBoss: function () {
-        const scene = this.game.scene.getScene("Play");
-        const x = ARENA_LEFT + 120;
-        const y = GROUND_TOP - PLAYER_SIZE / 2 - 8;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-        }
-        tryStartBoss(scene);
-        return this.bossProbe();
-      },
-      stepBoss: function (ms) {
-        const scene = this.game.scene.getScene("Play");
-        updateBoss(scene, ms, scene.time.now || 0);
-        return this.bossProbe();
-      },
-      rescueProbe: function () {
-        return {
-          edge: blockster ? blockster.state : "",
-          who: blockster ? blockster.who || "blockster" : "",
-          line: speech && speech.getData ? speech.getData("line") : "",
-          liftOpen: !!(lift && lift.open),
-          cageName: blockster && blockster.sprite ? blockster.sprite.name : ""
-        };
-      },
-      stepRescue: function (ms) {
-        const scene = this.game.scene.getScene("Play");
-        updateBoss(scene, ms, scene.time.now || 0);
-        return this.rescueProbe();
-      },
-      place: function (x, feet) {
-        const y = (feet == null ? GROUND_TOP : feet) - PLAYER_SIZE / 2 - 2;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-          player.body.setVelocity(0, 0);
-        }
-        return { x: player.x, bottom: player.body ? player.body.bottom : 0 };
-      },
-      standInLift: function () {
-        if (!lift) {
-          return false;
-        }
-        const x = LIFT_X + 29;
-        const y = GROUND_TOP - PLAYER_SIZE / 2 - 4;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-          player.body.enable = true;
-        }
-        return playerInLift();
-      },
-      completeIfInLift: function () {
-        const scene = this.game.scene.getScene("Play");
-        if (playerInLift()) {
-          showEnding(scene);
-        }
-        return ended;
-      },
-      continueFloor2: function () {
-        const scene = this.game.scene.getScene("Play");
-        continueToFloor2(scene);
-      },
-      puzzle: function () {
-        const crates = [];
-        for (let i = 0; i < clueCrates.length; i += 1) {
-          crates.push({
-            x: Math.round(clueCrates[i].x),
-            color: clueCrates[i].getData("color"),
-            n: clueCrates[i].getData("n"),
-            label: clueCrates[i].getData("label"),
-            name: clueCrates[i].name,
-            solid: clueCrates[i].getData("solid") === true,
-            y: Math.round(clueCrates[i].y)
-          });
-        }
-        const switches = [];
-        for (let i = 0; i < gearSwitches.length; i += 1) {
-          switches.push({
-            id: gearSwitches[i].id,
-            x: gearSwitches[i].x,
-            lit: gearSwitches[i].lit
-          });
-        }
-        const line = speech && speech.getData ? speech.getData("line") : "";
-        return {
-          order: puzzleOrder.slice(),
-          colors: crateColors.slice(),
-          progress: puzzleProgress,
-          solved: puzzleSolved,
-          gate: !!(puzzleGate && puzzleGate.open),
-          line: line,
-          crates: crates,
-          switches: switches
-        };
-      },
-      layout: function () {
-        const spikes = spikeStrips.map(function (spike) {
-          return { x: spike.x, w: spike.w };
-        });
-        return {
-          spikes: spikes,
-          door: BOSS_DOOR_X,
-          gate: F2_GATE_X,
-          cabinets: CABINETS.length,
-          kittens: f2Built ? f2Built.kittens.length : 0
-        };
-      },
-      lifts: function () {
-        const view = player && player.scene ? player.scene.cameras.main.worldView : null;
-        return movers.map(function (mover, index) {
-          const body = mover.block.body;
-          const onScreen = !view || (
-            mover.x + mover.w / 2 > view.x &&
-            mover.x - mover.w / 2 < view.right &&
-            mover.top + mover.h > view.y &&
-            mover.top < view.bottom
-          );
-          return {
-            index: index,
-            x: Math.round(mover.x * 10) / 10,
-            top: Math.round(mover.top * 10) / 10,
-            prevTop: Math.round(mover.prevTop * 10) / 10,
-            sprite: Math.round(mover.block.y * 10) / 10,
-            bodyTop: body ? Math.round(body.top * 10) / 10 : null,
-            visible: mover.block.visible && mover.lip.visible && mover.gear.visible,
-            active: mover.block.active,
-            enabled: body ? body.enable : false,
-            onScreen: onScreen
-          };
-        });
-      },
-      strikeSwitch: function (id) {
-        let sw = null;
-        for (let i = 0; i < gearSwitches.length; i += 1) {
-          if (gearSwitches[i].id === id) {
-            sw = gearSwitches[i];
-          }
-        }
-        if (sw) {
-          resolveSwitch(sw);
-        }
-        return this.puzzle();
-      },
-      lookAt: function (x, feet) {
-        const scene = player && player.scene;
-        if (!scene) {
-          return false;
-        }
-        const cam = scene.cameras.main;
-        cam.stopFollow();
-        cam.scrollX = Math.max(0, x - VIEW_WIDTH / 2);
-        const maxY = Math.max(0, WORLD_HEIGHT - VIEW_HEIGHT);
-        if (feet == null) {
-          cam.scrollY = maxY;
-        } else {
-          cam.scrollY = Math.max(0, Math.min(maxY, feet - VIEW_HEIGHT * 0.72));
-        }
-        return { scrollX: cam.scrollX, scrollY: cam.scrollY };
-      },
-      climbs: function () {
-        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
-        return list.map(function (spot, index) {
-          return {
-            index: index,
-            id: spot.id,
-            x: spot.x,
-            top: spot.platformTop,
-            floorTop: spot.floorTop,
-            launchX: spot.launchX,
-            steps: spot.steps
-          };
-        });
-      },
-      startClimb: function (index) {
-        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
-        const spot = list[index] || list[0];
-        if (activeFloor === 2) {
-          placeRouteKitten(index);
-        }
-        route.active = true;
-        route.god = false;
-        route.done = false;
-        route.fail = "";
-        route.phase = "run";
-        route.timer = 0;
-        route.tapped = 0;
-        route.impulses = 0;
-        route.jumpEvents = 0;
-        route.jumpHeld = false;
-        route.jumpTap = false;
-        route.punchTap = false;
-        route.exitLift = false;
-        route.bossDown = false;
-        route.stillMs = 0;
-        route.lastX = player ? player.x : 0;
-        route.kittenHits = [];
-        route.trace = [];
-        route.goals = [{ kind: "kitten", index: index || 0 }];
-        route.goal = 0;
-        route.profile = jumpProfile();
-        invincibleTimer = 600000;
-        const x = spot.launchX;
-        const launchY = spot.floorTop;
-        const y = launchY - PLAYER_SIZE / 2 - 4;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-          player.body.enable = true;
-          player.setVelocity(0, 0);
-        }
-        wasPlanted = false;
-        health = MAX_HEALTH;
-        updateHealthBar();
-        return { id: spot.id, x: x, top: launchY };
-      },
-      perchState: function () {
-        const perch = activePerch || (kitten ? perchById(kitten.perchId) : null);
-        return {
-          kitten: kitten ? kitten.state : "",
-          secret: secretScore,
-          health: health,
-          perch: perch ? perch.state : "",
-          perchY: perch ? Math.round(perch.y) : null,
-          line: kitten && kitten.line ? kitten.line : ""
-        };
-      },
-      hopOnto: function (fromX, fromTop, toX, toTop, half) {
-        const dir = toX >= fromX ? 1 : -1;
-        const edge = toX - dir * (half || 40);
-        const stand = edge - dir * 56;
-        const y = fromTop - PLAYER_SIZE / 2 - 3;
-        player.setPosition(stand, y);
-        if (player.body) {
-          player.body.reset(stand, y);
-          player.body.enable = true;
-          player.setVelocity(0, 0);
-        }
-        wasPlanted = false;
-        invincibleTimer = 600000;
-        route.active = true;
-        route.god = false;
-        route.phase = "probe";
-        route.jumpHeld = false;
-        route.jumpTap = false;
-        route.holdLeft = false;
-        route.holdRight = false;
-        route.done = false;
-        const before = health;
-        const dt = 1000 / 60;
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        let landed = false;
-        for (let i = 0; i < 90; i += 1) {
-          if (i === 8) {
-            route.jumpTap = true;
-            route.holdRight = dir > 0;
-            route.holdLeft = dir < 0;
-          }
-          const feet = player.body ? player.body.bottom : 0;
-          const over = Math.abs(player.x - toX) <= (half || 40) - 2;
-          if (over && feet < toTop + 8) {
-            route.holdLeft = false;
-            route.holdRight = false;
-          }
-          route._time += dt;
-          this.game.step(route._time, dt);
-          const nowFeet = player.body ? player.body.bottom : 0;
-          const nowOver = Math.abs(player.x - toX) <= (half || 40) - 2;
-          const planted = player.body && (player.body.blocked.down || player.body.touching.down);
-          if (i > 10 && nowOver && planted && Math.abs(nowFeet - toTop) < 16 && player.body.velocity.y > -40) {
-            landed = true;
-            break;
-          }
-        }
-        route.holdLeft = false;
-        route.holdRight = false;
-        route.active = false;
-        return {
-          landed: landed,
-          health: health,
-          dealt: before - health,
-          x: Math.round(player.x),
-          feet: player.body ? Math.round(player.body.bottom) : 0,
-          from: Math.round(stand)
-        };
-      },
-      climbRoute: function (index) {
-        const list = activeFloor === 2 && f2Built ? f2Built.kittens : [KITTEN_SPOT];
-        const spot = list[index] || list[0];
-        if (activeFloor === 2 && f2Built) {
-          placeRouteKitten(index);
-        }
-        health = MAX_HEALTH;
-        updateHealthBar();
-        let fromX = spot.launchX;
-        let fromTop = spot.floorTop;
-        const hops = [];
-        for (let i = 0; i < spot.steps.length; i += 1) {
-          const step = spot.steps[i];
-          const hop = this.hopOnto(fromX, fromTop, step.x, step.top, step.half);
-          hops.push({ i: i, landed: hop.landed, dealt: hop.dealt, x: hop.x, feet: hop.feet, top: step.top });
-          if (!hop.landed || hop.dealt > 0) {
-            return { ok: false, id: spot.id, hops: hops, health: health };
-          }
-          fromX = step.x;
-          fromTop = step.top;
-        }
-        const end = this.finishPerch(160);
-        const fell = end.perch === "gone" || end.kitten === "gone";
-        return {
-          ok: fell && end.secret >= 500 && end.health === MAX_HEALTH,
-          id: spot.id,
-          hops: hops,
-          end: end
-        };
-      },
-      finishPerch: function (frames) {
-        route.active = false;
-        route.phase = "";
-        const dt = 1000 / 60;
-        const n = frames || 120;
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        for (let i = 0; i < n; i += 1) {
-          route._time += dt;
-          this.game.step(route._time, dt);
-        }
-        return this.perchState();
-      },
-      holdJump: function (ms) {
-        route.active = true;
-        route.god = true;
-        route.phase = "probe";
-        route.jumpHeld = true;
-        route.jumpTap = false;
-        route.holdLeft = false;
-        route.holdRight = false;
-        route.done = false;
-        const peaks = [];
-        let hops = 0;
-        let peak = 0;
-        let air = false;
-        const frames = Math.max(1, Math.round(ms / (1000 / 60)));
-        const dt = 1000 / 60;
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        for (let i = 0; i < frames; i += 1) {
-          route.jumpHeld = true;
-          if (i === 2) {
-            route.jumpTap = true;
-          }
-          const vy = player.body ? player.body.velocity.y : 0;
-          route._time += dt;
-          this.game.step(route._time, dt);
-          if (player.body && player.body.velocity.y < -500 && vy > -200) {
-            hops += 1;
-            if (air) {
-              peaks.push(Math.round(peak * 10) / 10);
-            }
-            peak = 0;
-            air = true;
-          }
-          if (player.body && player.body.bottom < GROUND_TOP - 8) {
-            peak = Math.max(peak, GROUND_TOP - player.body.bottom);
-            air = true;
-          }
-        }
-        if (air && peak > 20) {
-          peaks.push(Math.round(peak * 10) / 10);
-        }
-        route.jumpHeld = false;
-        route.active = false;
-        return { hops: hops, peaks: peaks };
-      },
-      nudgeEnemy: function (kind, x, dir, groundOnly) {
-        for (let i = 0; i < rookies.length; i += 1) {
-          const rookie = rookies[i];
-          if (rookie.state !== "live") {
-            continue;
-          }
-          if (kind && rookie.kind !== kind) {
-            continue;
-          }
-          const deck = rookie.spawnY + ROOKIE_SIZE / 2 + 6;
-          if (groundOnly && Math.abs(deck - GROUND_TOP) > 8) {
-            continue;
-          }
-          const y = groundOnly ? GROUND_TOP - ROOKIE_SIZE / 2 - 6 : rookie.spawnY;
-          rookie.sprite.setPosition(x, y);
-          if (rookie.sprite.body) {
-            rookie.sprite.body.reset(x, y);
-            rookie.sprite.body.enable = true;
-            rookie.sprite.setVelocity(0, 0);
-          }
-          rookie.dir = dir < 0 ? -1 : 1;
-          rookie.mode = "patrol";
-          rookie.attack = "";
-          rookie.dashPause = 0;
-          rookie.stun = 0;
-          rookie.hitPush = 0;
-          rookie.safeHold = false;
-          return { index: i, x: x, kind: rookie.kind, feet: rookie.sprite.body ? rookie.sprite.body.bottom : 0 };
-        }
-        return null;
-      },
-      attackMove: function (kind) {
-        route.active = true;
-        route.god = true;
-        route.phase = "probe";
-        route.holdRight = true;
-        route.holdLeft = false;
-        route.jumpHeld = false;
-        route.jumpTap = false;
-        route.punchTap = false;
-        route.done = false;
-        hasGun = true;
-        ammo = Math.max(ammo, 8);
-        if (kind === "ratchet") {
-          grantRatchet();
-        }
-        const samples = [];
-        const dt = 1000 / 60;
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        for (let i = 0; i < 40; i += 1) {
-          if (i === 4) {
-            if (kind === "fire") {
-              touchFireHeld = true;
-            } else {
-              route.punchTap = true;
-            }
-          }
-          if (i === 8 && kind === "ratchet") {
-            route.punchTap = false;
-          }
-          route._time += dt;
-          this.game.step(route._time, dt);
-          samples.push(player.body ? Math.round(player.body.velocity.x) : 0);
-        }
-        touchFireHeld = false;
-        route.holdRight = false;
-        route.active = false;
-        const stalled = samples.filter(function (v) { return v < 40; }).length;
-        return { kind: kind, samples: samples, stalled: stalled, hasRatchet: hasRatchet };
-      },
-      tick: function (frames) {
-        const dt = 1000 / 60;
-        const n = Math.max(1, frames || 1);
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        for (let i = 0; i < n; i += 1) {
-          route._time += dt;
-          this.game.step(route._time, dt);
-        }
-        return route._time;
-      },
-      respawnNow: function () {
-        respawnPlayer();
-        return { x: player.x, health: health, order: puzzleOrder.slice(), progress: puzzleProgress, solved: puzzleSolved };
-      },
-      forceCrush: function () {
-        const mover = movers[0];
-        if (!mover) {
-          return null;
-        }
-        mover.prevTop = 988;
-        mover.top = 996;
-        mover.block.setPosition(mover.x, mover.top);
-        if (mover.block.body) {
-          mover.block.body.updateFromGameObject();
-        }
-        const x = mover.x;
-        const y = GROUND_TOP - PLAYER_SIZE / 2 - 1;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-          player.body.velocity.set(0, 0);
-        }
-        health = F2_MAX_HEALTH;
-        squashCooldown = 0;
-        invincibleTimer = 0;
-        updateHealthBar();
-        updateLiftCrush();
-        const first = { health: health, x: Math.round(player.x), cooldown: squashCooldown };
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-          player.body.velocity.set(0, 0);
-        }
-        updateLiftCrush();
-        return {
-          first: first,
-          second: { health: health, x: Math.round(player.x), cooldown: squashCooldown },
-          liftX: mover.x,
-          half: mover.w / 2
-        };
-      },
-      textNamed: function (name) {
-        const scene = this.game.scene.getScene("Play") || this.game.scene.getScene("Title");
-        if (!scene) {
-          return "";
-        }
-        const node = scene.children.getByName(name);
-        return node && node.text ? node.text : "";
-      },
-      audit: function () {
-        return auditActiveLevel();
-      },
-      bootFloor: function (id) {
-        route.active = false;
-        this.startFloor(id);
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = 0;
-        }
-        const dt = 1000 / 60;
-        for (let i = 0; i < 40 && !player; i += 1) {
-          route._time += dt;
-          this.game.step(route._time, dt);
-        }
-        return !!player;
-      },
-      startRoute: function () {
-        route.active = true;
-        route.god = true;
-        route.done = false;
-        route.fail = "";
-        route.phase = "air";
-        route.timer = 0;
-        route.tapped = 0;
-        route.impulses = 0;
-        route.watching = false;
-        route.second = false;
-        route.prevVy = 0;
-        route.peak = 0;
-        route.wasAir = false;
-        route.airImpulses = 0;
-        route.airSecond = false;
-        route.airPeak = 0;
-        route.jumpEvents = 0;
-        route.jumpLock = 0;
-        route.exitLift = false;
-        route.holdImpulses = 0;
-        route.jumpHeld = false;
-        route.jumpTap = false;
-        route.punchTap = false;
-        route.punchWait = false;
-        route.bossDown = false;
-        route.waitMs = 0;
-        route.stillMs = 0;
-        route.lastX = player ? player.x : 0;
-        route.rideRise = 0;
-        route.rideGap = 0;
-        route.rideGapLate = 0;
-        route.rideBase = null;
-        route.shotLift = false;
-        route._shotNoted = false;
-        route.kittenHits = [];
-        route.trace = [];
-        route.goals = buildRouteGoals();
-        route.goal = 0;
-        route.profile = jumpProfile();
-        return true;
-      },
-      advance: function (frames) {
-        const dt = 1000 / 60;
-        const n = Math.max(1, frames || 1);
-        if (!route._slept) {
-          this.game.loop.sleep();
-          route._slept = true;
-          route._time = route._time || 0;
-        }
-        for (let i = 0; i < n; i += 1) {
-          route._time += dt;
-          this.game.step(route._time, dt);
-          if (route.shotLift && !route._shotNoted) {
-            route._shotNoted = true;
-            return { pause: "lift", report: routeReport() };
-          }
-          if (route.done || ended) {
-            route.done = true;
-            route.active = false;
-            return { pause: "done", report: routeReport() };
-          }
-        }
-        return { pause: "", report: routeReport() };
-      },
-      clearGrace: function () {
-        invincibleTimer = 0;
-        flashTimer = 0;
-        return invincibleTimer;
-      },
-      noteScore: function (score, ms) {
-        finalScore = Math.max(0, Math.round(score || 0));
-        finalElapsedMs = Math.max(0, Math.round(ms || 0));
-        return finalScore;
-      },
-      saveName: function (name) {
-        nameEntry = cleanName(name);
-        if (!nameEntry) {
-          return [];
-        }
-        naming = true;
-        nameSaved = false;
-        submitName();
-        return readLeaderboard();
-      },
-      openResultsBoard: function () {
-        const scene = this.game.scene.getScene("Play");
-        if (scene) {
-          openResultsBoard(scene);
-        }
-        return true;
-      },
-      openTitleBoard: function () {
-        const scene = this.game.scene.getScene("Title");
-        if (scene) {
-          showTitleMode(scene, "board");
-        }
-        return true;
-      },
-      defeatNear: function (x) {
-        let best = null;
-        let bestD = 1e9;
-        for (let i = 0; i < rookies.length; i += 1) {
-          const rookie = rookies[i];
-          if (rookie.state !== "live") {
-            continue;
-          }
-          const d = Math.abs(rookie.spawnX - x);
-          if (d < bestD) {
-            bestD = d;
-            best = rookie;
-          }
-        }
-        if (!best) {
-          return null;
-        }
-        beginDefeat(best);
-        hideRookie(best);
-        return { spawnX: best.spawnX, kind: best.kind, wait: best.wait };
-      },
-      setWait: function (ms) {
-        const n = Math.max(0, Number(ms) || 0);
-        let count = 0;
-        for (let i = 0; i < rookies.length; i += 1) {
-          if (rookies[i].state === "wait") {
-            rookies[i].wait = n;
-            count += 1;
-          }
-        }
-        return count;
-      },
-      safety: function () {
-        const view = player && player.scene ? player.scene.cameras.main.worldView : null;
-        const enemies = [];
-        for (let i = 0; i < rookies.length; i += 1) {
-          const rookie = rookies[i];
-          const sx = rookie.sprite ? rookie.sprite.x : rookie.spawnX;
-          const sy = rookie.sprite ? rookie.sprite.y : rookie.spawnY;
-          const onScreen = !!(view && sx >= view.x && sx <= view.right && sy >= view.y && sy <= view.bottom);
-          enemies.push({
-            x: Math.round(sx),
-            y: Math.round(sy),
-            spawnX: rookie.spawnX,
-            state: rookie.state,
-            kind: rookie.kind,
-            held: !!rookie.safeHold,
-            wait: Math.round(rookie.wait || 0),
-            visible: !!(rookie.sprite && rookie.sprite.visible),
-            onScreen: onScreen,
-            dist: player ? Math.round(Math.abs(player.x - sx)) : 0,
-            feet: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.bottom) : 0,
-            mode: rookie.mode || "",
-            attack: rookie.attack || "",
-            dir: rookie.dir || 1,
-            vx: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.velocity.x) : 0,
-            dashPause: Math.round(rookie.dashPause || 0),
-            blockedL: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.left),
-            blockedR: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.right)
-          });
-        }
-        const cps = [];
-        for (let c = 0; c < checkpoints.length; c += 1) {
-          cps.push({
-            index: checkpoints[c].index,
-            x: checkpoints[c].x,
-            top: checkpoints[c].platformTop
-          });
-        }
-        return {
-          safeMs: Math.round(checkpointSafeMs),
-          health: health,
-          maxHealth: MAX_HEALTH,
-          playerX: player ? Math.round(player.x) : 0,
-          respawnX: respawnX,
-          checkpoints: cps,
-          enemies: enemies,
-          spikes: spikeStrips.map(function (spike) {
-            return { x: spike.x, w: spike.w, center: spike.x + spike.w / 2 };
-          }),
-          standoff: CHECKPOINT_STANDOFF,
-          safeConstant: CHECKPOINT_SAFE_MS
-        };
-      },
-      continueFloor3: function () {
-        const scene = this.game.scene.getScene("Play");
-        continueToFloor3(scene);
-      },
-      powerProbe: function () {
-        const list = [];
-        for (let i = 0; i < rookies.length; i += 1) {
-          const rookie = rookies[i];
-          if (rookie.kind !== "power") {
-            continue;
-          }
-          list.push({
-            x: Math.round(rookie.sprite.x),
-            mode: rookie.mode,
-            hp: rookie.hp,
-            wait: Math.round(rookie.shotWait || 0),
-            dir: rookie.dir
-          });
-        }
-        const foeShots = shots.filter(function (shot) {
-          return !!shot.foe;
-        });
-        const foe = foeShots[0];
-        return {
-          count: list.length,
-          foes: foeShots.length,
-          foeDamage: foe ? foe.damage : 0,
-          foeSpeed: foe ? Math.abs(foe.vx) : 0,
-          foeKnock: foe ? foe.knock : 0,
-          sample: list[0] || null
-        };
-      },
-      stepPower: function (frames) {
-        this.tick(frames || 1);
-        return this.powerProbe();
-      },
-      panelState: function () {
-        const now = player && player.scene ? player.scene.time.now : 0;
-        const rows = f3Built ? f3Built.panels.map(function (panel) {
-          return { x: panel.x, w: panel.w, kind: panel.kind, live: panelIsLive(panel, now) };
-        }) : [];
-        return { mode: panelMode, rows: rows, yellowOn: yellowPanelsLive(now) };
-      },
-      togglePanelButton: function () {
-        if (!panelButton) {
-          return this.panelState();
-        }
-        panelMode = panelMode === "green" ? "blue" : "green";
-        paintPanelButton();
-        return this.panelState();
-      },
-      standOnPanel: function (kind) {
-        if (!f3Built) {
-          return null;
-        }
-        const now = player.scene.time.now;
-        let panel = null;
-        for (let i = 0; i < f3Built.panels.length; i += 1) {
-          if (f3Built.panels[i].kind === kind && panelIsLive(f3Built.panels[i], now)) {
-            panel = f3Built.panels[i];
-            break;
-          }
-        }
-        if (!panel) {
-          for (let i = 0; i < f3Built.panels.length; i += 1) {
-            if (f3Built.panels[i].kind === kind) {
-              panel = f3Built.panels[i];
-              break;
-            }
-          }
-        }
-        if (!panel) {
-          return null;
-        }
-        const x = panel.x + panel.w / 2;
-        const y = panel.top - PLAYER_SIZE / 2 - 1;
-        player.setPosition(x, y);
-        if (player.body) {
-          player.body.reset(x, y);
-        }
-        invincibleTimer = 0;
-        panelContact = false;
-        health = MAX_HEALTH;
-        updateHealthBar();
-        const before = health;
-        updatePanels(player.scene, 16);
-        return { kind: kind, before: before, health: health, dealt: before - health, live: panelIsLive(panel, player.scene.time.now) };
-      },
-      corePuzzle: function () {
-        const switches = powerSwitches.map(function (sw) {
-          return { on: !!sw.on, x: sw.x };
-        });
-        const line = speech && speech.getData ? speech.getData("line") : "";
-        let icon = false;
-        if (speech && speech.list) {
-          for (let i = 0; i < speech.list.length; i += 1) {
-            if (speech.list[i].name === "hen-hint-icon") {
-              icon = true;
-            }
-          }
-        }
-        return {
-          combo: powerCombo.slice(),
-          switches: switches,
-          solved: puzzleSolved,
-          gate: !!(puzzleGate && puzzleGate.open),
-          line: line,
-          wrongPulls: powerWrongPulls,
-          revealed: powerRevealed.slice(),
-          hen: !!(speech && speech.getData && speech.getData("hen")),
-          icon: icon,
-          iconKey: speech && speech.getData ? (speech.getData("icon") || "") : ""
-        };
-      },
-      setPowerSwitch: function (index, on) {
-        const sw = powerSwitches[index];
-        if (sw) {
-          sw.on = !!on;
-          paintPowerSwitch(sw);
-        }
-        return this.corePuzzle();
-      },
-      pullLever: function () {
-        pullPowerLever(player.scene);
-        return this.corePuzzle();
-      },
-      weaponOnBoss: function () {
-        if (!boss) {
-          return null;
-        }
-        const before = boss.hp;
-        const scene = player.scene;
-        facing = 1;
-        player.setPosition(boss.x - 40, boss.y);
-        damageBoss("punch");
-        damageBoss("shot");
-        tryFire(scene);
-        return { before: before, after: boss.hp, kind: boss.kind, state: boss.state };
-      },
-      chargeLaser: function () {
-        if (!boss || boss.kind !== "coil") {
-          return null;
-        }
-        const before = boss.hp;
-        boss.started = true;
-        boss.beaten = false;
-        boss.onGround = true;
-        boss.state = "repair";
-        boss.y = boss.groundY;
-        boss.laserStruck = false;
-        boss.repairEnding = false;
-        boss.timer = COIL_REPAIR_MS;
-        updateArenaLaser();
-        return {
-          before: before,
-          after: boss.hp,
-          dealt: before - boss.hp,
-          color: boss.laserColor,
-          button: boss.buttonColor,
-          state: boss.state,
-          beaten: boss.beaten
-        };
-      },
-      setLaser: function (color) {
-        if (boss) {
-          boss.laserColor = color === "blue" ? "blue" : "green";
-          paintArenaLaser();
-        }
-        return boss ? boss.laserColor : "";
-      },
-      setLaserButton: function (color) {
-        if (boss) {
-          boss.buttonColor = color === "blue" ? "blue" : "green";
-          paintLaserButton();
-          paintArenaLaser();
-        }
-        return boss ? boss.buttonColor : "";
-      },
-      setBossHp: function (n) {
-        if (!boss) {
-          return 0;
-        }
-        boss.hp = Math.max(0, n);
-        updateBossBar();
-        return boss.hp;
-      },
-      fire: function () {
-        tryFire(player.scene);
-        return shots.map(function (shot) {
-          return { name: shot.sprite ? shot.sprite.name : "", foe: !!shot.foe, damage: shot.damage || 0, life: shot.life };
-        });
-      },
-      cooldown: function () {
-        return fireCooldown;
-      },
-      laserWhileUp: function () {
-        if (!boss) {
-          return null;
-        }
-        const before = boss.hp;
-        boss.started = true;
-        boss.onGround = false;
-        boss.state = "intro";
-        boss.y = boss.floatY;
-        boss.laserStruck = false;
-        boss.repairEnding = false;
-        updateArenaLaser();
-        return { before: before, after: boss.hp, state: boss.state };
-      },
-      freshBeam: function () {
-        if (boss) {
-          boss.laserOnPlayer = false;
-        }
-        return true;
-      },
-      laserProbe: function () {
-        const rect = arenaLaserRect();
-        return {
-          x: arenaBeam ? Math.round(arenaBeam.x * 10) / 10 : rect.x,
-          y: arenaBeam ? Math.round(arenaBeam.y * 10) / 10 : rect.y,
-          w: arenaBeam ? arenaBeam.width : rect.w,
-          alive: !!(arenaBeam && arenaBeam.visible),
-          emitter: !!arenaEmitter,
-          emitterAlpha: arenaEmitter ? Math.round(arenaEmitter.fillAlpha * 100) / 100 : 0,
-          color: boss && boss.laserColor ? boss.laserColor : "",
-          button: boss && boss.buttonColor ? boss.buttonColor : "",
-          hp: boss ? boss.hp : 0,
-          beaten: !!(boss && boss.beaten),
-          state: boss ? boss.state : "",
-          onGround: !!(boss && boss.onGround),
-          health: health,
-          ground: GROUND_TOP,
-          homeX: boss ? boss.homeX : rect.x
-        };
-      },
-      parkCoil: function (state, color) {
-        if (!boss || boss.kind !== "coil") {
-          return null;
-        }
-        boss.started = true;
-        boss.beaten = false;
-        boss.state = state || "intro";
-        boss.timer = boss.state === "repair" ? COIL_REPAIR_MS : 60000;
-        boss.onGround = boss.state === "repair";
-        boss.y = boss.onGround ? boss.groundY : boss.floatY;
-        boss.laserStruck = false;
-        boss.laserOnPlayer = false;
-        boss.repairEnding = false;
-        if (color) {
-          boss.laserColor = color === "blue" ? "blue" : "green";
-        }
-        paintArenaLaser();
-        return this.laserProbe();
-      },
-      musicProbe: function () {
-        function head(notes) {
-          const out = [];
-          const n = Math.min(8, notes.length);
-          for (let i = 0; i < n; i += 1) {
-            out.push(notes[i]);
-          }
-          return out;
-        }
-        const level = musicPattern("level");
-        const bossPat = musicPattern("boss");
-        return {
-          floor: activeFloor,
-          track: musicTrack,
-          musicOn: musicOn,
-          muted: muted,
-          levelBpm: level.bpm,
-          bossBpm: bossPat.bpm,
-          buzz: !!level.buzz,
-          bossBuzz: !!bossPat.buzz,
-          sameNotes: level.melody === bossPat.melody && level.bass === bossPat.bass,
-          levelHead: head(level.melody),
-          bossHead: head(bossPat.melody),
-          levelBass: head(level.bass),
-          bossBass: head(bossPat.bass),
-          crossfade: MUSIC_CROSSFADE_SEC,
-          volume: MUSIC_VOLUME,
-          levelGain: levelGain ? Math.round(levelGain.gain.value * 1000) / 1000 : null,
-          bossGain: bossGain ? Math.round(bossGain.gain.value * 1000) / 1000 : null,
-          master: musicMaster ? Math.round(musicMaster.gain.value * 1000) / 1000 : null,
-          audio: audioCtx ? audioCtx.state : "none"
-        };
-      },
-      wakeAudio: function () {
-        unlockAudio();
-        ensureMusicGraph();
-        applyMusicGain();
-        return this.musicProbe();
-      },
-      key: function (key) {
-        onPlayKeyDown({ key: key, repeat: false, preventDefault: function () {} });
-        return true;
-      },
-      god: function (on) {
-        route.god = !!on;
-        return route.god;
-      },
-      kittenSpots: function () {
-        const list = f3Built ? f3Built.kittens : [];
-        return list.map(function (spot) {
-          return { x: spot.x, top: spot.platformTop, id: spot.id || "", spot: spot.spot || "" };
-        });
-      },
-      boardNodes: function () {
-        const scenes = [this.game.scene.getScene("Play"), this.game.scene.getScene("Title")];
-        const out = [];
-        for (let s = 0; s < scenes.length; s += 1) {
-          const scene = scenes[s];
-          if (!scene || !scene.scene.isActive()) {
-            continue;
-          }
-          const kids = scene.children.list;
-          for (let i = 0; i < kids.length; i += 1) {
-            const node = kids[i];
-            if (!node.name || String(node.name).indexOf("board-") !== 0) {
-              continue;
-            }
-            out.push({
-              name: node.name,
-              text: node.text || "",
-              visible: node.visible !== false
-            });
-          }
-        }
-        return out;
-      }
+  function buildTestApi() {
+    const read = {
+      ARENA_LEFT: function () { return ARENA_LEFT; },
+      ARENA_RIGHT: function () { return ARENA_RIGHT; },
+      BOSS_DOOR_X: function () { return BOSS_DOOR_X; },
+      BOSS_MAX_HP: function () { return BOSS_MAX_HP; },
+      CABINETS: function () { return CABINETS; },
+      CHECKPOINT_SAFE_MS: function () { return CHECKPOINT_SAFE_MS; },
+      CHECKPOINT_STANDOFF: function () { return CHECKPOINT_STANDOFF; },
+      COIL_REPAIR_MS: function () { return COIL_REPAIR_MS; },
+      F2_GATE_X: function () { return F2_GATE_X; },
+      F2_MAX_HEALTH: function () { return F2_MAX_HEALTH; },
+      GROUND_TOP: function () { return GROUND_TOP; },
+      KITTEN_SPOT: function () { return KITTEN_SPOT; },
+      LIFT_X: function () { return LIFT_X; },
+      MAX_HEALTH: function () { return MAX_HEALTH; },
+      MUSIC_CROSSFADE_SEC: function () { return MUSIC_CROSSFADE_SEC; },
+      MUSIC_VOLUME: function () { return MUSIC_VOLUME; },
+      PLAYER_SIZE: function () { return PLAYER_SIZE; },
+      ROOKIES_CHANGE_LEVELS: function () { return ROOKIES_CHANGE_LEVELS; },
+      ROOKIE_MAX_HP: function () { return ROOKIE_MAX_HP; },
+      ROOKIE_SIZE: function () { return ROOKIE_SIZE; },
+      VIEW_HEIGHT: function () { return VIEW_HEIGHT; },
+      VIEW_WIDTH: function () { return VIEW_WIDTH; },
+      WORLD_HEIGHT: function () { return WORLD_HEIGHT; },
+      WORLD_WIDTH: function () { return WORLD_WIDTH; },
+      activeFloor: function () { return activeFloor; },
+      activePerch: function () { return activePerch; },
+      ammo: function () { return ammo; },
+      applyMusicGain: function () { return applyMusicGain; },
+      arenaBeam: function () { return arenaBeam; },
+      arenaEmitter: function () { return arenaEmitter; },
+      arenaLaserRect: function () { return arenaLaserRect; },
+      audioCtx: function () { return audioCtx; },
+      auditActiveLevel: function () { return auditActiveLevel; },
+      beginBossDefeat: function () { return beginBossDefeat; },
+      beginDefeat: function () { return beginDefeat; },
+      blockster: function () { return blockster; },
+      boss: function () { return boss; },
+      bossDefeated: function () { return bossDefeated; },
+      bossGain: function () { return bossGain; },
+      bossPoints: function () { return bossPoints; },
+      buildRouteGoals: function () { return buildRouteGoals; },
+      cabinets: function () { return cabinets; },
+      checkpointSafeMs: function () { return checkpointSafeMs; },
+      checkpoints: function () { return checkpoints; },
+      cleanName: function () { return cleanName; },
+      clueCrates: function () { return clueCrates; },
+      continueToFloor2: function () { return continueToFloor2; },
+      continueToFloor3: function () { return continueToFloor3; },
+      crateColors: function () { return crateColors; },
+      damageBoss: function () { return damageBoss; },
+      displayedScore: function () { return displayedScore; },
+      ended: function () { return ended; },
+      ensureMusicGraph: function () { return ensureMusicGraph; },
+      f2Built: function () { return f2Built; },
+      f3Built: function () { return f3Built; },
+      facing: function () { return facing; },
+      finalElapsedMs: function () { return finalElapsedMs; },
+      finalScore: function () { return finalScore; },
+      fireCooldown: function () { return fireCooldown; },
+      flashTimer: function () { return flashTimer; },
+      gamePaused: function () { return gamePaused; },
+      gearSwitches: function () { return gearSwitches; },
+      grantRatchet: function () { return grantRatchet; },
+      hasGun: function () { return hasGun; },
+      hasPlasma: function () { return hasPlasma; },
+      hasRatchet: function () { return hasRatchet; },
+      health: function () { return health; },
+      hideRookie: function () { return hideRookie; },
+      hurt: function () { return hurt; },
+      invincibleTimer: function () { return invincibleTimer; },
+      jumpProfile: function () { return jumpProfile; },
+      kitten: function () { return kitten; },
+      leaveToTitle: function () { return leaveToTitle; },
+      levelGain: function () { return levelGain; },
+      lift: function () { return lift; },
+      movers: function () { return movers; },
+      musicMaster: function () { return musicMaster; },
+      musicOn: function () { return musicOn; },
+      musicPattern: function () { return musicPattern; },
+      musicTrack: function () { return musicTrack; },
+      muted: function () { return muted; },
+      nameEntry: function () { return nameEntry; },
+      nameSaved: function () { return nameSaved; },
+      naming: function () { return naming; },
+      onPlayKeyDown: function () { return onPlayKeyDown; },
+      openCabinet: function () { return openCabinet; },
+      openResultsBoard: function () { return openResultsBoard; },
+      paintArenaLaser: function () { return paintArenaLaser; },
+      paintLaserButton: function () { return paintLaserButton; },
+      paintPanelButton: function () { return paintPanelButton; },
+      paintPowerSwitch: function () { return paintPowerSwitch; },
+      panelButton: function () { return panelButton; },
+      panelContact: function () { return panelContact; },
+      panelIsLive: function () { return panelIsLive; },
+      panelMode: function () { return panelMode; },
+      pauseGame: function () { return pauseGame; },
+      perchById: function () { return perchById; },
+      placeRouteKitten: function () { return placeRouteKitten; },
+      player: function () { return player; },
+      playerInLift: function () { return playerInLift; },
+      pointsEarned: function () { return pointsEarned; },
+      powerCombo: function () { return powerCombo; },
+      powerRevealed: function () { return powerRevealed; },
+      powerSwitches: function () { return powerSwitches; },
+      powerWrongPulls: function () { return powerWrongPulls; },
+      pullPowerLever: function () { return pullPowerLever; },
+      puzzleGate: function () { return puzzleGate; },
+      puzzleOrder: function () { return puzzleOrder; },
+      puzzleProgress: function () { return puzzleProgress; },
+      puzzleSolved: function () { return puzzleSolved; },
+      readLeaderboard: function () { return readLeaderboard; },
+      readUnlocked: function () { return readUnlocked; },
+      resolveSwitch: function () { return resolveSwitch; },
+      respawnPlayer: function () { return respawnPlayer; },
+      respawnX: function () { return respawnX; },
+      resumeGame: function () { return resumeGame; },
+      rollFactoryHeal: function () { return rollFactoryHeal; },
+      rookieMoveSpeed: function () { return rookieMoveSpeed; },
+      rookiePoints: function () { return rookiePoints; },
+      rookies: function () { return rookies; },
+      rookiesDefeated: function () { return rookiesDefeated; },
+      route: function () { return route; },
+      routeReport: function () { return routeReport; },
+      runElapsedMs: function () { return runElapsedMs; },
+      scoreText: function () { return scoreText; },
+      secretScore: function () { return secretScore; },
+      shots: function () { return shots; },
+      showEnding: function () { return showEnding; },
+      showTitleMode: function () { return showTitleMode; },
+      speech: function () { return speech; },
+      spikeStrips: function () { return spikeStrips; },
+      spikeTickMs: function () { return spikeTickMs; },
+      spikeTouching: function () { return spikeTouching; },
+      squaresTouch: function () { return squaresTouch; },
+      squashCooldown: function () { return squashCooldown; },
+      startKitten: function () { return startKitten; },
+      startRatchetSwing: function () { return startRatchetSwing; },
+      stopMusicLoop: function () { return stopMusicLoop; },
+      submitName: function () { return submitName; },
+      timeBonusPoints: function () { return timeBonusPoints; },
+      timeLeftMs: function () { return timeLeftMs; },
+      timerText: function () { return timerText; },
+      titleUi: function () { return titleUi; },
+      touchFireHeld: function () { return touchFireHeld; },
+      touchOn: function () { return touchOn; },
+      tryFire: function () { return tryFire; },
+      tryStartBoss: function () { return tryStartBoss; },
+      unlockAudio: function () { return unlockAudio; },
+      updateArenaLaser: function () { return updateArenaLaser; },
+      updateBoss: function () { return updateBoss; },
+      updateBossBar: function () { return updateBossBar; },
+      updateHealthBar: function () { return updateHealthBar; },
+      updateLiftCrush: function () { return updateLiftCrush; },
+      updatePanels: function () { return updatePanels; },
+      updateSpikes: function () { return updateSpikes; },
+      updateTimerHud: function () { return updateTimerHud; },
+      wasPlanted: function () { return wasPlanted; },
+      wholeSecondsRemaining: function () { return wholeSecondsRemaining; },
+      yellowPanelsLive: function () { return yellowPanelsLive; }
     };
+    const write = {
+      activeFloor: function (value) { activeFloor = value; },
+      ammo: function (value) { ammo = value; },
+      facing: function (value) { facing = value; },
+      finalElapsedMs: function (value) { finalElapsedMs = value; },
+      finalScore: function (value) { finalScore = value; },
+      flashTimer: function (value) { flashTimer = value; },
+      hasGun: function (value) { hasGun = value; },
+      health: function (value) { health = value; },
+      invincibleTimer: function (value) { invincibleTimer = value; },
+      nameEntry: function (value) { nameEntry = value; },
+      nameSaved: function (value) { nameSaved = value; },
+      naming: function (value) { naming = value; },
+      panelContact: function (value) { panelContact = value; },
+      panelMode: function (value) { panelMode = value; },
+      squashCooldown: function (value) { squashCooldown = value; },
+      timeLeftMs: function (value) { timeLeftMs = value; },
+      touchFireHeld: function (value) { touchFireHeld = value; },
+      wasPlanted: function (value) { wasPlanted = value; }
+    };
+    const api = {};
+    const names = Object.keys(read);
+    for (let i = 0; i < names.length; i += 1) {
+      const name = names[i];
+      const desc = { enumerable: true, configurable: true, get: read[name] };
+      if (write[name]) {
+        desc.set = write[name];
+      }
+      Object.defineProperty(api, name, desc);
+    }
+    return api;
+  }
+
+  function installTestHook() {
+    VX.installTestHook(buildTestApi());
   }
 
   const config = {
@@ -13181,6 +10893,34 @@
       }
     ]
   };
+
+  VX.audio.install({
+    get audioCtx() { return audioCtx; },
+    set audioCtx(value) { audioCtx = value; },
+    get muted() { return muted; },
+    get musicOn() { return musicOn; },
+    set musicOn(value) { musicOn = value; },
+    get musicTrack() { return musicTrack; },
+    set musicTrack(value) { musicTrack = value; },
+    get musicGraph() { return musicGraph; },
+    set musicGraph(value) { musicGraph = value; },
+    get musicMaster() { return musicMaster; },
+    set musicMaster(value) { musicMaster = value; },
+    get levelGain() { return levelGain; },
+    set levelGain(value) { levelGain = value; },
+    get bossGain() { return bossGain; },
+    set bossGain(value) { bossGain = value; },
+    get musicTimer() { return musicTimer; },
+    set musicTimer(value) { musicTimer = value; },
+    get noiseBuf() { return noiseBuf; },
+    set noiseBuf(value) { noiseBuf = value; },
+    get levelCursor() { return levelCursor; },
+    get bossCursor() { return bossCursor; },
+    get gamePaused() { return gamePaused; },
+    get activeFloor() { return activeFloor; },
+    writeStoredFlag: writeStoredFlag,
+    drawMusicIcon: drawMusicIcon
+  });
 
   installTestHook();
   const game = new Phaser.Game(config);
