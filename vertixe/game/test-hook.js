@@ -1,0 +1,1351 @@
+// Headless checks open the game with ?test=1. Players do not see this.
+// game.js passes a live view of its state as the api argument.
+(function () {
+  "use strict";
+
+  var VX = window.VertiXe = window.VertiXe || {};
+
+  VX.installTestHook = function (api) {
+    let enabled = false;
+    try {
+      enabled = new URLSearchParams(window.location.search).get("test") === "1";
+    } catch (err) {
+      enabled = false;
+    }
+    if (!enabled) {
+      return;
+    }
+    window.VertiXeTest = {
+      awardRookie: function () {
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (api.rookies[i].state === "live") {
+            api.beginDefeat(api.rookies[i]);
+            return true;
+          }
+        }
+        return false;
+      },
+      awardBoss: function () {
+        api.beginBossDefeat(this.game.scene.getScene("Play"));
+        return api.bossDefeated;
+      },
+      awardSecret: function () {
+        api.startKitten(this.game.scene.getScene("Play"));
+        return api.secretScore;
+      },
+      setTimeLeft: function (ms) {
+        api.timeLeftMs = Math.max(0, Number(ms) || 0);
+        api.updateTimerHud();
+        return api.timeLeftMs;
+      },
+      pause: function () {
+        api.pauseGame(this.game.scene.getScene("Play"));
+      },
+      resume: function () {
+        api.resumeGame(this.game.scene.getScene("Play"));
+      },
+      finish: function () {
+        api.showEnding(this.game.scene.getScene("Play"));
+      },
+      state: function () {
+        return {
+          score: api.pointsEarned(),
+          total: api.displayedScore(),
+          rookiePoints: api.rookiePoints,
+          bossPoints: api.bossPoints,
+          secret: api.secretScore,
+          rookiesDefeated: api.rookiesDefeated,
+          bossDefeated: api.bossDefeated,
+          timeLeftMs: api.timeLeftMs,
+          secondsLeft: api.wholeSecondsRemaining(),
+          timeBonus: api.timeBonusPoints(),
+          elapsedMs: api.runElapsedMs,
+          paused: api.gamePaused,
+          ended: api.ended,
+          naming: api.naming,
+          nameEntry: api.nameEntry,
+          nameSaved: api.nameSaved,
+          musicOn: api.musicOn,
+          muted: api.muted,
+          touchOn: api.touchOn,
+          hud: api.scoreText ? api.scoreText.text : "",
+          timer: api.timerText ? api.timerText.text : "",
+          finalScore: api.finalScore,
+          floor: api.activeFloor,
+          maxHealth: api.MAX_HEALTH,
+          health: api.health,
+          hasGun: api.hasGun,
+          hasPlasma: api.hasPlasma,
+          hasRatchet: api.hasRatchet,
+          ammo: api.ammo,
+          panelMode: api.panelMode,
+          laserColor: api.boss && api.boss.laserColor ? api.boss.laserColor : "",
+          buttonColor: api.boss && api.boss.buttonColor ? api.boss.buttonColor : "",
+          unlocked: api.readUnlocked(),
+          worldWidth: api.WORLD_WIDTH,
+          checkpoints: api.checkpoints.length,
+          kittenLine: api.kitten && api.kitten.line ? api.kitten.line : "",
+          bossLine: api.boss && api.boss.lastLine ? api.boss.lastLine : "",
+          bossState: api.boss ? api.boss.state : "",
+          bossLandings: api.boss && api.boss.landings ? api.boss.landings : 0,
+          marker: !!(api.boss && api.boss.marker && api.boss.marker.visible),
+          edge: api.blockster ? api.blockster.state : "",
+          liftOpen: !!(api.lift && api.lift.open)
+        };
+      },
+      startFloor: function (id) {
+        api.activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
+        const running = this.game.scene.getScene("Play");
+        if (running && running.scene.isActive()) {
+          api.stopMusicLoop();
+        }
+        this.game.scene.start("Play");
+      },
+      goTitle: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (scene && scene.scene.isActive()) {
+          api.leaveToTitle(scene);
+          return;
+        }
+        this.game.scene.start("Title");
+      },
+      openLevels: function () {
+        const scene = this.game.scene.getScene("Title");
+        if (scene) {
+          api.showTitleMode(scene, "levels");
+        }
+      },
+      levelLabel: function () {
+        if (!api.titleUi || !api.titleUi.levelChoices || !api.titleUi.levelChoices[1]) {
+          return "";
+        }
+        return api.titleUi.levelChoices[1].text.text;
+      },
+      cabinets: function () {
+        return api.cabinets.map(function (cab) {
+          return { kind: cab.getData("kind"), x: Math.round(cab.x), opened: !!cab.getData("opened") };
+        });
+      },
+      openCabinetAt: function (index) {
+        const cab = api.cabinets[index];
+        if (!cab) {
+          return null;
+        }
+        const before = api.health;
+        api.openCabinet(cab);
+        return {
+          kind: cab.getData("kind"),
+          hasGun: api.hasGun,
+          hasPlasma: api.hasPlasma,
+          hasRatchet: api.hasRatchet,
+          ammo: api.ammo,
+          health: api.health,
+          gained: api.health - before
+        };
+      },
+      setHealth: function (n) {
+        api.health = Math.max(0, Math.min(api.MAX_HEALTH, Math.round(n)));
+        api.updateHealthBar();
+        return api.health;
+      },
+      rollHeal: function () {
+        return api.rollFactoryHeal();
+      },
+      giveRatchet: function () {
+        api.grantRatchet();
+        return api.hasRatchet;
+      },
+      swingRatchet: function (ratio) {
+        let target = null;
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (api.rookies[i].state === "live" && api.rookies[i].hp >= api.ROOKIE_MAX_HP) {
+            target = api.rookies[i];
+            break;
+          }
+        }
+        if (!target) {
+          for (let i = 0; i < api.rookies.length; i += 1) {
+            if (api.rookies[i].state === "live") {
+              target = api.rookies[i];
+              break;
+            }
+          }
+        }
+        if (!target) {
+          return null;
+        }
+        const before = target.hp;
+        api.facing = 1;
+        const x = target.sprite.x - 30;
+        const y = target.sprite.y;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+        }
+        api.invincibleTimer = 0;
+        api.startRatchetSwing(ratio);
+        return {
+          before: before,
+          after: target.hp,
+          dealt: before - target.hp,
+          knock: target.knockSpeed
+        };
+      },
+      spikeProbe: function (delta, on) {
+        const scene = this.game.scene.getScene("Play");
+        if (!scene || !api.spikeStrips.length) {
+          return null;
+        }
+        if (on) {
+          const spike = api.spikeStrips[0];
+          const x = spike.x + Math.min(20, spike.w / 2);
+          const y = api.GROUND_TOP - api.PLAYER_SIZE / 2 - 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+          }
+        } else {
+          api.player.setPosition(200, api.GROUND_TOP - 400);
+          if (api.player.body) {
+            api.player.body.reset(200, api.GROUND_TOP - 400);
+          }
+        }
+        api.invincibleTimer = 0;
+        const before = api.health;
+        api.updateSpikes(delta);
+        return { before: before, health: api.health, dealt: before - api.health, touching: api.spikeTouching, tick: api.spikeTickMs };
+      },
+      juniorHit: function () {
+        let junior = null;
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (api.rookies[i].kind === "junior" && api.rookies[i].state === "live") {
+            junior = api.rookies[i];
+            break;
+          }
+        }
+        if (!junior) {
+          return null;
+        }
+        const x = junior.sprite.x;
+        const y = junior.sprite.y;
+        api.player.setPosition(x, y);
+        api.invincibleTimer = 0;
+        junior.hitPush = 0;
+        junior.stun = 0;
+        const hit = api.squaresTouch();
+        const before = api.health;
+        if (hit) {
+          api.hurt(hit.x, hit.damage);
+        }
+        return { damage: hit ? hit.damage : 0, dealt: before - api.health, health: api.health };
+      },
+      speedRatio: function () {
+        let junior = null;
+        let gear = null;
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (!junior && api.rookies[i].kind === "junior") {
+            junior = api.rookies[i];
+          }
+          if (!gear && api.rookies[i].kind === "gear") {
+            gear = api.rookies[i];
+          }
+        }
+        if (!junior || !gear) {
+          return null;
+        }
+        junior.mode = "patrol";
+        gear.mode = "patrol";
+        return {
+          junior: api.rookieMoveSpeed(junior),
+          gear: api.rookieMoveSpeed(gear),
+          ratio: api.rookieMoveSpeed(junior) / api.rookieMoveSpeed(gear),
+          levels: api.ROOKIES_CHANGE_LEVELS
+        };
+      },
+      defeatKind: function (kind) {
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (api.rookies[i].state === "live" && api.rookies[i].kind === kind) {
+            const pts = api.rookies[i].points;
+            api.beginDefeat(api.rookies[i]);
+            return pts;
+          }
+        }
+        return 0;
+      },
+      bossProbe: function () {
+        if (!api.boss) {
+          return null;
+        }
+        return {
+          state: api.boss.state,
+          hp: api.boss.hp,
+          maxHp: api.boss.maxHp || api.BOSS_MAX_HP,
+          landings: api.boss.landings || 0,
+          marker: !!(api.boss.marker && api.boss.marker.visible),
+          y: Math.round(api.boss.y),
+          line: api.boss.lastLine || "",
+          kind: api.boss.kind || "captain",
+          attack: api.boss.attack || "",
+          zoneFlags: api.boss.zoneFlags ? api.boss.zoneFlags.slice() : [],
+          sweepT: api.boss.sweepT || 0,
+          laser: api.boss.laserColor || "",
+          button: api.boss.buttonColor || "",
+          arenaLeft: api.ARENA_LEFT,
+          arenaRight: api.ARENA_RIGHT
+        };
+      },
+      beginBoss: function () {
+        const scene = this.game.scene.getScene("Play");
+        const x = api.ARENA_LEFT + 120;
+        const y = api.GROUND_TOP - api.PLAYER_SIZE / 2 - 8;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+        }
+        api.tryStartBoss(scene);
+        return this.bossProbe();
+      },
+      stepBoss: function (ms) {
+        const scene = this.game.scene.getScene("Play");
+        api.updateBoss(scene, ms, scene.time.now || 0);
+        return this.bossProbe();
+      },
+      rescueProbe: function () {
+        return {
+          edge: api.blockster ? api.blockster.state : "",
+          who: api.blockster ? api.blockster.who || "blockster" : "",
+          line: api.speech && api.speech.getData ? api.speech.getData("line") : "",
+          liftOpen: !!(api.lift && api.lift.open),
+          cageName: api.blockster && api.blockster.sprite ? api.blockster.sprite.name : ""
+        };
+      },
+      stepRescue: function (ms) {
+        const scene = this.game.scene.getScene("Play");
+        api.updateBoss(scene, ms, scene.time.now || 0);
+        return this.rescueProbe();
+      },
+      place: function (x, feet) {
+        const y = (feet == null ? api.GROUND_TOP : feet) - api.PLAYER_SIZE / 2 - 2;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+          api.player.body.setVelocity(0, 0);
+        }
+        return { x: api.player.x, bottom: api.player.body ? api.player.body.bottom : 0 };
+      },
+      standInLift: function () {
+        if (!api.lift) {
+          return false;
+        }
+        const x = api.LIFT_X + 29;
+        const y = api.GROUND_TOP - api.PLAYER_SIZE / 2 - 4;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+          api.player.body.enable = true;
+        }
+        return api.playerInLift();
+      },
+      completeIfInLift: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (api.playerInLift()) {
+          api.showEnding(scene);
+        }
+        return api.ended;
+      },
+      continueFloor2: function () {
+        const scene = this.game.scene.getScene("Play");
+        api.continueToFloor2(scene);
+      },
+      puzzle: function () {
+        const crates = [];
+        for (let i = 0; i < api.clueCrates.length; i += 1) {
+          crates.push({
+            x: Math.round(api.clueCrates[i].x),
+            color: api.clueCrates[i].getData("color"),
+            n: api.clueCrates[i].getData("n"),
+            label: api.clueCrates[i].getData("label"),
+            name: api.clueCrates[i].name,
+            solid: api.clueCrates[i].getData("solid") === true,
+            y: Math.round(api.clueCrates[i].y)
+          });
+        }
+        const switches = [];
+        for (let i = 0; i < api.gearSwitches.length; i += 1) {
+          switches.push({
+            id: api.gearSwitches[i].id,
+            x: api.gearSwitches[i].x,
+            lit: api.gearSwitches[i].lit
+          });
+        }
+        const line = api.speech && api.speech.getData ? api.speech.getData("line") : "";
+        return {
+          order: api.puzzleOrder.slice(),
+          colors: api.crateColors.slice(),
+          progress: api.puzzleProgress,
+          solved: api.puzzleSolved,
+          gate: !!(api.puzzleGate && api.puzzleGate.open),
+          line: line,
+          crates: crates,
+          switches: switches
+        };
+      },
+      layout: function () {
+        const spikes = api.spikeStrips.map(function (spike) {
+          return { x: spike.x, w: spike.w };
+        });
+        return {
+          spikes: spikes,
+          door: api.BOSS_DOOR_X,
+          gate: api.F2_GATE_X,
+          cabinets: api.CABINETS.length,
+          kittens: api.f2Built ? api.f2Built.kittens.length : 0
+        };
+      },
+      lifts: function () {
+        const view = api.player && api.player.scene ? api.player.scene.cameras.main.worldView : null;
+        return api.movers.map(function (mover, index) {
+          const body = mover.block.body;
+          const onScreen = !view || (
+            mover.x + mover.w / 2 > view.x &&
+            mover.x - mover.w / 2 < view.right &&
+            mover.top + mover.h > view.y &&
+            mover.top < view.bottom
+          );
+          return {
+            index: index,
+            x: Math.round(mover.x * 10) / 10,
+            top: Math.round(mover.top * 10) / 10,
+            prevTop: Math.round(mover.prevTop * 10) / 10,
+            sprite: Math.round(mover.block.y * 10) / 10,
+            bodyTop: body ? Math.round(body.top * 10) / 10 : null,
+            visible: mover.block.visible && mover.lip.visible && mover.gear.visible,
+            active: mover.block.active,
+            enabled: body ? body.enable : false,
+            onScreen: onScreen
+          };
+        });
+      },
+      strikeSwitch: function (id) {
+        let sw = null;
+        for (let i = 0; i < api.gearSwitches.length; i += 1) {
+          if (api.gearSwitches[i].id === id) {
+            sw = api.gearSwitches[i];
+          }
+        }
+        if (sw) {
+          api.resolveSwitch(sw);
+        }
+        return this.puzzle();
+      },
+      lookAt: function (x, feet) {
+        const scene = api.player && api.player.scene;
+        if (!scene) {
+          return false;
+        }
+        const cam = scene.cameras.main;
+        cam.stopFollow();
+        cam.scrollX = Math.max(0, x - api.VIEW_WIDTH / 2);
+        const maxY = Math.max(0, api.WORLD_HEIGHT - api.VIEW_HEIGHT);
+        if (feet == null) {
+          cam.scrollY = maxY;
+        } else {
+          cam.scrollY = Math.max(0, Math.min(maxY, feet - api.VIEW_HEIGHT * 0.72));
+        }
+        return { scrollX: cam.scrollX, scrollY: cam.scrollY };
+      },
+      climbs: function () {
+        const list = api.activeFloor === 2 && api.f2Built ? api.f2Built.kittens : [api.KITTEN_SPOT];
+        return list.map(function (spot, index) {
+          return {
+            index: index,
+            id: spot.id,
+            x: spot.x,
+            top: spot.platformTop,
+            floorTop: spot.floorTop,
+            launchX: spot.launchX,
+            steps: spot.steps
+          };
+        });
+      },
+      startClimb: function (index) {
+        const list = api.activeFloor === 2 && api.f2Built ? api.f2Built.kittens : [api.KITTEN_SPOT];
+        const spot = list[index] || list[0];
+        if (api.activeFloor === 2) {
+          api.placeRouteKitten(index);
+        }
+        api.route.active = true;
+        api.route.god = false;
+        api.route.done = false;
+        api.route.fail = "";
+        api.route.phase = "run";
+        api.route.timer = 0;
+        api.route.tapped = 0;
+        api.route.impulses = 0;
+        api.route.jumpEvents = 0;
+        api.route.jumpHeld = false;
+        api.route.jumpTap = false;
+        api.route.punchTap = false;
+        api.route.exitLift = false;
+        api.route.bossDown = false;
+        api.route.stillMs = 0;
+        api.route.lastX = api.player ? api.player.x : 0;
+        api.route.kittenHits = [];
+        api.route.trace = [];
+        api.route.goals = [{ kind: "kitten", index: index || 0 }];
+        api.route.goal = 0;
+        api.route.profile = api.jumpProfile();
+        api.invincibleTimer = 600000;
+        const x = spot.launchX;
+        const launchY = spot.floorTop;
+        const y = launchY - api.PLAYER_SIZE / 2 - 4;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+          api.player.body.enable = true;
+          api.player.setVelocity(0, 0);
+        }
+        api.wasPlanted = false;
+        api.health = api.MAX_HEALTH;
+        api.updateHealthBar();
+        return { id: spot.id, x: x, top: launchY };
+      },
+      perchState: function () {
+        const perch = api.activePerch || (api.kitten ? api.perchById(api.kitten.perchId) : null);
+        return {
+          kitten: api.kitten ? api.kitten.state : "",
+          secret: api.secretScore,
+          health: api.health,
+          perch: perch ? perch.state : "",
+          perchY: perch ? Math.round(perch.y) : null,
+          line: api.kitten && api.kitten.line ? api.kitten.line : ""
+        };
+      },
+      hopOnto: function (fromX, fromTop, toX, toTop, half) {
+        const dir = toX >= fromX ? 1 : -1;
+        const edge = toX - dir * (half || 40);
+        const stand = edge - dir * 56;
+        const y = fromTop - api.PLAYER_SIZE / 2 - 3;
+        api.player.setPosition(stand, y);
+        if (api.player.body) {
+          api.player.body.reset(stand, y);
+          api.player.body.enable = true;
+          api.player.setVelocity(0, 0);
+        }
+        api.wasPlanted = false;
+        api.invincibleTimer = 600000;
+        api.route.active = true;
+        api.route.god = false;
+        api.route.phase = "probe";
+        api.route.jumpHeld = false;
+        api.route.jumpTap = false;
+        api.route.holdLeft = false;
+        api.route.holdRight = false;
+        api.route.done = false;
+        const before = api.health;
+        const dt = 1000 / 60;
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        let landed = false;
+        for (let i = 0; i < 90; i += 1) {
+          if (i === 8) {
+            api.route.jumpTap = true;
+            api.route.holdRight = dir > 0;
+            api.route.holdLeft = dir < 0;
+          }
+          const feet = api.player.body ? api.player.body.bottom : 0;
+          const over = Math.abs(api.player.x - toX) <= (half || 40) - 2;
+          if (over && feet < toTop + 8) {
+            api.route.holdLeft = false;
+            api.route.holdRight = false;
+          }
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+          const nowFeet = api.player.body ? api.player.body.bottom : 0;
+          const nowOver = Math.abs(api.player.x - toX) <= (half || 40) - 2;
+          const planted = api.player.body && (api.player.body.blocked.down || api.player.body.touching.down);
+          if (i > 10 && nowOver && planted && Math.abs(nowFeet - toTop) < 16 && api.player.body.velocity.y > -40) {
+            landed = true;
+            break;
+          }
+        }
+        api.route.holdLeft = false;
+        api.route.holdRight = false;
+        api.route.active = false;
+        return {
+          landed: landed,
+          health: api.health,
+          dealt: before - api.health,
+          x: Math.round(api.player.x),
+          feet: api.player.body ? Math.round(api.player.body.bottom) : 0,
+          from: Math.round(stand)
+        };
+      },
+      climbRoute: function (index) {
+        const list = api.activeFloor === 2 && api.f2Built ? api.f2Built.kittens : [api.KITTEN_SPOT];
+        const spot = list[index] || list[0];
+        if (api.activeFloor === 2 && api.f2Built) {
+          api.placeRouteKitten(index);
+        }
+        api.health = api.MAX_HEALTH;
+        api.updateHealthBar();
+        let fromX = spot.launchX;
+        let fromTop = spot.floorTop;
+        const hops = [];
+        for (let i = 0; i < spot.steps.length; i += 1) {
+          const step = spot.steps[i];
+          const hop = this.hopOnto(fromX, fromTop, step.x, step.top, step.half);
+          hops.push({ i: i, landed: hop.landed, dealt: hop.dealt, x: hop.x, feet: hop.feet, top: step.top });
+          if (!hop.landed || hop.dealt > 0) {
+            return { ok: false, id: spot.id, hops: hops, health: api.health };
+          }
+          fromX = step.x;
+          fromTop = step.top;
+        }
+        const end = this.finishPerch(160);
+        const fell = end.perch === "gone" || end.kitten === "gone";
+        return {
+          ok: fell && end.secret >= 500 && end.health === api.MAX_HEALTH,
+          id: spot.id,
+          hops: hops,
+          end: end
+        };
+      },
+      finishPerch: function (frames) {
+        api.route.active = false;
+        api.route.phase = "";
+        const dt = 1000 / 60;
+        const n = frames || 120;
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+        }
+        return this.perchState();
+      },
+      holdJump: function (ms) {
+        api.route.active = true;
+        api.route.god = true;
+        api.route.phase = "probe";
+        api.route.jumpHeld = true;
+        api.route.jumpTap = false;
+        api.route.holdLeft = false;
+        api.route.holdRight = false;
+        api.route.done = false;
+        const peaks = [];
+        let hops = 0;
+        let peak = 0;
+        let air = false;
+        const frames = Math.max(1, Math.round(ms / (1000 / 60)));
+        const dt = 1000 / 60;
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        for (let i = 0; i < frames; i += 1) {
+          api.route.jumpHeld = true;
+          if (i === 2) {
+            api.route.jumpTap = true;
+          }
+          const vy = api.player.body ? api.player.body.velocity.y : 0;
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+          if (api.player.body && api.player.body.velocity.y < -500 && vy > -200) {
+            hops += 1;
+            if (air) {
+              peaks.push(Math.round(peak * 10) / 10);
+            }
+            peak = 0;
+            air = true;
+          }
+          if (api.player.body && api.player.body.bottom < api.GROUND_TOP - 8) {
+            peak = Math.max(peak, api.GROUND_TOP - api.player.body.bottom);
+            air = true;
+          }
+        }
+        if (air && peak > 20) {
+          peaks.push(Math.round(peak * 10) / 10);
+        }
+        api.route.jumpHeld = false;
+        api.route.active = false;
+        return { hops: hops, peaks: peaks };
+      },
+      nudgeEnemy: function (kind, x, dir, groundOnly) {
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          const rookie = api.rookies[i];
+          if (rookie.state !== "live") {
+            continue;
+          }
+          if (kind && rookie.kind !== kind) {
+            continue;
+          }
+          const deck = rookie.spawnY + api.ROOKIE_SIZE / 2 + 6;
+          if (groundOnly && Math.abs(deck - api.GROUND_TOP) > 8) {
+            continue;
+          }
+          const y = groundOnly ? api.GROUND_TOP - api.ROOKIE_SIZE / 2 - 6 : rookie.spawnY;
+          rookie.sprite.setPosition(x, y);
+          if (rookie.sprite.body) {
+            rookie.sprite.body.reset(x, y);
+            rookie.sprite.body.enable = true;
+            rookie.sprite.setVelocity(0, 0);
+          }
+          rookie.dir = dir < 0 ? -1 : 1;
+          rookie.mode = "patrol";
+          rookie.attack = "";
+          rookie.dashPause = 0;
+          rookie.stun = 0;
+          rookie.hitPush = 0;
+          rookie.safeHold = false;
+          return { index: i, x: x, kind: rookie.kind, feet: rookie.sprite.body ? rookie.sprite.body.bottom : 0 };
+        }
+        return null;
+      },
+      attackMove: function (kind) {
+        api.route.active = true;
+        api.route.god = true;
+        api.route.phase = "probe";
+        api.route.holdRight = true;
+        api.route.holdLeft = false;
+        api.route.jumpHeld = false;
+        api.route.jumpTap = false;
+        api.route.punchTap = false;
+        api.route.done = false;
+        api.hasGun = true;
+        api.ammo = Math.max(api.ammo, 8);
+        if (kind === "ratchet") {
+          api.grantRatchet();
+        }
+        const samples = [];
+        const dt = 1000 / 60;
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        for (let i = 0; i < 40; i += 1) {
+          if (i === 4) {
+            if (kind === "fire") {
+              api.touchFireHeld = true;
+            } else {
+              api.route.punchTap = true;
+            }
+          }
+          if (i === 8 && kind === "ratchet") {
+            api.route.punchTap = false;
+          }
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+          samples.push(api.player.body ? Math.round(api.player.body.velocity.x) : 0);
+        }
+        api.touchFireHeld = false;
+        api.route.holdRight = false;
+        api.route.active = false;
+        const stalled = samples.filter(function (v) { return v < 40; }).length;
+        return { kind: kind, samples: samples, stalled: stalled, hasRatchet: api.hasRatchet };
+      },
+      tick: function (frames) {
+        const dt = 1000 / 60;
+        const n = Math.max(1, frames || 1);
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+        }
+        return api.route._time;
+      },
+      respawnNow: function () {
+        api.respawnPlayer();
+        return { x: api.player.x, health: api.health, order: api.puzzleOrder.slice(), progress: api.puzzleProgress, solved: api.puzzleSolved };
+      },
+      forceCrush: function () {
+        const mover = api.movers[0];
+        if (!mover) {
+          return null;
+        }
+        mover.prevTop = 988;
+        mover.top = 996;
+        mover.block.setPosition(mover.x, mover.top);
+        if (mover.block.body) {
+          mover.block.body.updateFromGameObject();
+        }
+        const x = mover.x;
+        const y = api.GROUND_TOP - api.PLAYER_SIZE / 2 - 1;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+          api.player.body.velocity.set(0, 0);
+        }
+        api.health = api.F2_MAX_HEALTH;
+        api.squashCooldown = 0;
+        api.invincibleTimer = 0;
+        api.updateHealthBar();
+        api.updateLiftCrush();
+        const first = { health: api.health, x: Math.round(api.player.x), cooldown: api.squashCooldown };
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+          api.player.body.velocity.set(0, 0);
+        }
+        api.updateLiftCrush();
+        return {
+          first: first,
+          second: { health: api.health, x: Math.round(api.player.x), cooldown: api.squashCooldown },
+          liftX: mover.x,
+          half: mover.w / 2
+        };
+      },
+      textNamed: function (name) {
+        const scene = this.game.scene.getScene("Play") || this.game.scene.getScene("Title");
+        if (!scene) {
+          return "";
+        }
+        const node = scene.children.getByName(name);
+        return node && node.text ? node.text : "";
+      },
+      audit: function () {
+        return api.auditActiveLevel();
+      },
+      bootFloor: function (id) {
+        api.route.active = false;
+        this.startFloor(id);
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = 0;
+        }
+        const dt = 1000 / 60;
+        for (let i = 0; i < 40 && !api.player; i += 1) {
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+        }
+        return !!api.player;
+      },
+      startRoute: function () {
+        api.route.active = true;
+        api.route.god = true;
+        api.route.done = false;
+        api.route.fail = "";
+        api.route.phase = "air";
+        api.route.timer = 0;
+        api.route.tapped = 0;
+        api.route.impulses = 0;
+        api.route.watching = false;
+        api.route.second = false;
+        api.route.prevVy = 0;
+        api.route.peak = 0;
+        api.route.wasAir = false;
+        api.route.airImpulses = 0;
+        api.route.airSecond = false;
+        api.route.airPeak = 0;
+        api.route.jumpEvents = 0;
+        api.route.jumpLock = 0;
+        api.route.exitLift = false;
+        api.route.holdImpulses = 0;
+        api.route.jumpHeld = false;
+        api.route.jumpTap = false;
+        api.route.punchTap = false;
+        api.route.punchWait = false;
+        api.route.bossDown = false;
+        api.route.waitMs = 0;
+        api.route.stillMs = 0;
+        api.route.lastX = api.player ? api.player.x : 0;
+        api.route.rideRise = 0;
+        api.route.rideGap = 0;
+        api.route.rideGapLate = 0;
+        api.route.rideBase = null;
+        api.route.shotLift = false;
+        api.route._shotNoted = false;
+        api.route.kittenHits = [];
+        api.route.trace = [];
+        api.route.goals = api.buildRouteGoals();
+        api.route.goal = 0;
+        api.route.profile = api.jumpProfile();
+        return true;
+      },
+      advance: function (frames) {
+        const dt = 1000 / 60;
+        const n = Math.max(1, frames || 1);
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        for (let i = 0; i < n; i += 1) {
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+          if (api.route.shotLift && !api.route._shotNoted) {
+            api.route._shotNoted = true;
+            return { pause: "lift", report: api.routeReport() };
+          }
+          if (api.route.done || api.ended) {
+            api.route.done = true;
+            api.route.active = false;
+            return { pause: "done", report: api.routeReport() };
+          }
+        }
+        return { pause: "", report: api.routeReport() };
+      },
+      clearGrace: function () {
+        api.invincibleTimer = 0;
+        api.flashTimer = 0;
+        return api.invincibleTimer;
+      },
+      noteScore: function (score, ms) {
+        api.finalScore = Math.max(0, Math.round(score || 0));
+        api.finalElapsedMs = Math.max(0, Math.round(ms || 0));
+        return api.finalScore;
+      },
+      saveName: function (name) {
+        api.nameEntry = api.cleanName(name);
+        if (!api.nameEntry) {
+          return [];
+        }
+        api.naming = true;
+        api.nameSaved = false;
+        api.submitName();
+        return api.readLeaderboard();
+      },
+      openResultsBoard: function () {
+        const scene = this.game.scene.getScene("Play");
+        if (scene) {
+          api.openResultsBoard(scene);
+        }
+        return true;
+      },
+      openTitleBoard: function () {
+        const scene = this.game.scene.getScene("Title");
+        if (scene) {
+          api.showTitleMode(scene, "board");
+        }
+        return true;
+      },
+      defeatNear: function (x) {
+        let best = null;
+        let bestD = 1e9;
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          const rookie = api.rookies[i];
+          if (rookie.state !== "live") {
+            continue;
+          }
+          const d = Math.abs(rookie.spawnX - x);
+          if (d < bestD) {
+            bestD = d;
+            best = rookie;
+          }
+        }
+        if (!best) {
+          return null;
+        }
+        api.beginDefeat(best);
+        api.hideRookie(best);
+        return { spawnX: best.spawnX, kind: best.kind, wait: best.wait };
+      },
+      setWait: function (ms) {
+        const n = Math.max(0, Number(ms) || 0);
+        let count = 0;
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          if (api.rookies[i].state === "wait") {
+            api.rookies[i].wait = n;
+            count += 1;
+          }
+        }
+        return count;
+      },
+      safety: function () {
+        const view = api.player && api.player.scene ? api.player.scene.cameras.main.worldView : null;
+        const enemies = [];
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          const rookie = api.rookies[i];
+          const sx = rookie.sprite ? rookie.sprite.x : rookie.spawnX;
+          const sy = rookie.sprite ? rookie.sprite.y : rookie.spawnY;
+          const onScreen = !!(view && sx >= view.x && sx <= view.right && sy >= view.y && sy <= view.bottom);
+          enemies.push({
+            x: Math.round(sx),
+            y: Math.round(sy),
+            spawnX: rookie.spawnX,
+            state: rookie.state,
+            kind: rookie.kind,
+            held: !!rookie.safeHold,
+            wait: Math.round(rookie.wait || 0),
+            visible: !!(rookie.sprite && rookie.sprite.visible),
+            onScreen: onScreen,
+            dist: api.player ? Math.round(Math.abs(api.player.x - sx)) : 0,
+            feet: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.bottom) : 0,
+            mode: rookie.mode || "",
+            attack: rookie.attack || "",
+            dir: rookie.dir || 1,
+            vx: rookie.sprite && rookie.sprite.body ? Math.round(rookie.sprite.body.velocity.x) : 0,
+            dashPause: Math.round(rookie.dashPause || 0),
+            blockedL: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.left),
+            blockedR: !!(rookie.sprite && rookie.sprite.body && rookie.sprite.body.blocked.right)
+          });
+        }
+        const cps = [];
+        for (let c = 0; c < api.checkpoints.length; c += 1) {
+          cps.push({
+            index: api.checkpoints[c].index,
+            x: api.checkpoints[c].x,
+            top: api.checkpoints[c].platformTop
+          });
+        }
+        return {
+          safeMs: Math.round(api.checkpointSafeMs),
+          health: api.health,
+          maxHealth: api.MAX_HEALTH,
+          playerX: api.player ? Math.round(api.player.x) : 0,
+          respawnX: api.respawnX,
+          checkpoints: cps,
+          enemies: enemies,
+          spikes: api.spikeStrips.map(function (spike) {
+            return { x: spike.x, w: spike.w, center: spike.x + spike.w / 2 };
+          }),
+          standoff: api.CHECKPOINT_STANDOFF,
+          safeConstant: api.CHECKPOINT_SAFE_MS
+        };
+      },
+      continueFloor3: function () {
+        const scene = this.game.scene.getScene("Play");
+        api.continueToFloor3(scene);
+      },
+      powerProbe: function () {
+        const list = [];
+        for (let i = 0; i < api.rookies.length; i += 1) {
+          const rookie = api.rookies[i];
+          if (rookie.kind !== "power") {
+            continue;
+          }
+          list.push({
+            x: Math.round(rookie.sprite.x),
+            mode: rookie.mode,
+            hp: rookie.hp,
+            wait: Math.round(rookie.shotWait || 0),
+            dir: rookie.dir
+          });
+        }
+        const foeShots = api.shots.filter(function (shot) {
+          return !!shot.foe;
+        });
+        const foe = foeShots[0];
+        return {
+          count: list.length,
+          foes: foeShots.length,
+          foeDamage: foe ? foe.damage : 0,
+          foeSpeed: foe ? Math.abs(foe.vx) : 0,
+          foeKnock: foe ? foe.knock : 0,
+          sample: list[0] || null
+        };
+      },
+      stepPower: function (frames) {
+        this.tick(frames || 1);
+        return this.powerProbe();
+      },
+      panelState: function () {
+        const now = api.player && api.player.scene ? api.player.scene.time.now : 0;
+        const rows = api.f3Built ? api.f3Built.panels.map(function (panel) {
+          return { x: panel.x, w: panel.w, kind: panel.kind, live: api.panelIsLive(panel, now) };
+        }) : [];
+        return { mode: api.panelMode, rows: rows, yellowOn: api.yellowPanelsLive(now) };
+      },
+      togglePanelButton: function () {
+        if (!api.panelButton) {
+          return this.panelState();
+        }
+        api.panelMode = api.panelMode === "green" ? "blue" : "green";
+        api.paintPanelButton();
+        return this.panelState();
+      },
+      standOnPanel: function (kind) {
+        if (!api.f3Built) {
+          return null;
+        }
+        const now = api.player.scene.time.now;
+        let panel = null;
+        for (let i = 0; i < api.f3Built.panels.length; i += 1) {
+          if (api.f3Built.panels[i].kind === kind && api.panelIsLive(api.f3Built.panels[i], now)) {
+            panel = api.f3Built.panels[i];
+            break;
+          }
+        }
+        if (!panel) {
+          for (let i = 0; i < api.f3Built.panels.length; i += 1) {
+            if (api.f3Built.panels[i].kind === kind) {
+              panel = api.f3Built.panels[i];
+              break;
+            }
+          }
+        }
+        if (!panel) {
+          return null;
+        }
+        const x = panel.x + panel.w / 2;
+        const y = panel.top - api.PLAYER_SIZE / 2 - 1;
+        api.player.setPosition(x, y);
+        if (api.player.body) {
+          api.player.body.reset(x, y);
+        }
+        api.invincibleTimer = 0;
+        api.panelContact = false;
+        api.health = api.MAX_HEALTH;
+        api.updateHealthBar();
+        const before = api.health;
+        api.updatePanels(api.player.scene, 16);
+        return { kind: kind, before: before, health: api.health, dealt: before - api.health, live: api.panelIsLive(panel, api.player.scene.time.now) };
+      },
+      corePuzzle: function () {
+        const switches = api.powerSwitches.map(function (sw) {
+          return { on: !!sw.on, x: sw.x };
+        });
+        const line = api.speech && api.speech.getData ? api.speech.getData("line") : "";
+        let icon = false;
+        if (api.speech && api.speech.list) {
+          for (let i = 0; i < api.speech.list.length; i += 1) {
+            if (api.speech.list[i].name === "hen-hint-icon") {
+              icon = true;
+            }
+          }
+        }
+        return {
+          combo: api.powerCombo.slice(),
+          switches: switches,
+          solved: api.puzzleSolved,
+          gate: !!(api.puzzleGate && api.puzzleGate.open),
+          line: line,
+          wrongPulls: api.powerWrongPulls,
+          revealed: api.powerRevealed.slice(),
+          hen: !!(api.speech && api.speech.getData && api.speech.getData("hen")),
+          icon: icon,
+          iconKey: api.speech && api.speech.getData ? (api.speech.getData("icon") || "") : ""
+        };
+      },
+      setPowerSwitch: function (index, on) {
+        const sw = api.powerSwitches[index];
+        if (sw) {
+          sw.on = !!on;
+          api.paintPowerSwitch(sw);
+        }
+        return this.corePuzzle();
+      },
+      pullLever: function () {
+        api.pullPowerLever(api.player.scene);
+        return this.corePuzzle();
+      },
+      weaponOnBoss: function () {
+        if (!api.boss) {
+          return null;
+        }
+        const before = api.boss.hp;
+        const scene = api.player.scene;
+        api.facing = 1;
+        api.player.setPosition(api.boss.x - 40, api.boss.y);
+        api.damageBoss("punch");
+        api.damageBoss("shot");
+        api.tryFire(scene);
+        return { before: before, after: api.boss.hp, kind: api.boss.kind, state: api.boss.state };
+      },
+      chargeLaser: function () {
+        if (!api.boss || api.boss.kind !== "coil") {
+          return null;
+        }
+        const before = api.boss.hp;
+        api.boss.started = true;
+        api.boss.beaten = false;
+        api.boss.onGround = true;
+        api.boss.state = "repair";
+        api.boss.y = api.boss.groundY;
+        api.boss.laserStruck = false;
+        api.boss.repairEnding = false;
+        api.boss.timer = api.COIL_REPAIR_MS;
+        api.updateArenaLaser();
+        return {
+          before: before,
+          after: api.boss.hp,
+          dealt: before - api.boss.hp,
+          color: api.boss.laserColor,
+          button: api.boss.buttonColor,
+          state: api.boss.state,
+          beaten: api.boss.beaten
+        };
+      },
+      setLaser: function (color) {
+        if (api.boss) {
+          api.boss.laserColor = color === "blue" ? "blue" : "green";
+          api.paintArenaLaser();
+        }
+        return api.boss ? api.boss.laserColor : "";
+      },
+      setLaserButton: function (color) {
+        if (api.boss) {
+          api.boss.buttonColor = color === "blue" ? "blue" : "green";
+          api.paintLaserButton();
+          api.paintArenaLaser();
+        }
+        return api.boss ? api.boss.buttonColor : "";
+      },
+      setBossHp: function (n) {
+        if (!api.boss) {
+          return 0;
+        }
+        api.boss.hp = Math.max(0, n);
+        api.updateBossBar();
+        return api.boss.hp;
+      },
+      fire: function () {
+        api.tryFire(api.player.scene);
+        return api.shots.map(function (shot) {
+          return { name: shot.sprite ? shot.sprite.name : "", foe: !!shot.foe, damage: shot.damage || 0, life: shot.life };
+        });
+      },
+      cooldown: function () {
+        return api.fireCooldown;
+      },
+      laserWhileUp: function () {
+        if (!api.boss) {
+          return null;
+        }
+        const before = api.boss.hp;
+        api.boss.started = true;
+        api.boss.onGround = false;
+        api.boss.state = "intro";
+        api.boss.y = api.boss.floatY;
+        api.boss.laserStruck = false;
+        api.boss.repairEnding = false;
+        api.updateArenaLaser();
+        return { before: before, after: api.boss.hp, state: api.boss.state };
+      },
+      freshBeam: function () {
+        if (api.boss) {
+          api.boss.laserOnPlayer = false;
+        }
+        return true;
+      },
+      laserProbe: function () {
+        const rect = api.arenaLaserRect();
+        return {
+          x: api.arenaBeam ? Math.round(api.arenaBeam.x * 10) / 10 : rect.x,
+          y: api.arenaBeam ? Math.round(api.arenaBeam.y * 10) / 10 : rect.y,
+          w: api.arenaBeam ? api.arenaBeam.width : rect.w,
+          alive: !!(api.arenaBeam && api.arenaBeam.visible),
+          emitter: !!api.arenaEmitter,
+          emitterAlpha: api.arenaEmitter ? Math.round(api.arenaEmitter.fillAlpha * 100) / 100 : 0,
+          color: api.boss && api.boss.laserColor ? api.boss.laserColor : "",
+          button: api.boss && api.boss.buttonColor ? api.boss.buttonColor : "",
+          hp: api.boss ? api.boss.hp : 0,
+          beaten: !!(api.boss && api.boss.beaten),
+          state: api.boss ? api.boss.state : "",
+          onGround: !!(api.boss && api.boss.onGround),
+          health: api.health,
+          ground: api.GROUND_TOP,
+          homeX: api.boss ? api.boss.homeX : rect.x
+        };
+      },
+      parkCoil: function (state, color) {
+        if (!api.boss || api.boss.kind !== "coil") {
+          return null;
+        }
+        api.boss.started = true;
+        api.boss.beaten = false;
+        api.boss.state = state || "intro";
+        api.boss.timer = api.boss.state === "repair" ? api.COIL_REPAIR_MS : 60000;
+        api.boss.onGround = api.boss.state === "repair";
+        api.boss.y = api.boss.onGround ? api.boss.groundY : api.boss.floatY;
+        api.boss.laserStruck = false;
+        api.boss.laserOnPlayer = false;
+        api.boss.repairEnding = false;
+        if (color) {
+          api.boss.laserColor = color === "blue" ? "blue" : "green";
+        }
+        api.paintArenaLaser();
+        return this.laserProbe();
+      },
+      musicProbe: function () {
+        function head(notes) {
+          const out = [];
+          const n = Math.min(8, notes.length);
+          for (let i = 0; i < n; i += 1) {
+            out.push(notes[i]);
+          }
+          return out;
+        }
+        const level = api.musicPattern("level");
+        const bossPat = api.musicPattern("boss");
+        return {
+          floor: api.activeFloor,
+          track: api.musicTrack,
+          musicOn: api.musicOn,
+          muted: api.muted,
+          levelBpm: level.bpm,
+          bossBpm: bossPat.bpm,
+          buzz: !!level.buzz,
+          bossBuzz: !!bossPat.buzz,
+          sameNotes: level.melody === bossPat.melody && level.bass === bossPat.bass,
+          levelHead: head(level.melody),
+          bossHead: head(bossPat.melody),
+          levelBass: head(level.bass),
+          bossBass: head(bossPat.bass),
+          crossfade: api.MUSIC_CROSSFADE_SEC,
+          volume: api.MUSIC_VOLUME,
+          levelGain: api.levelGain ? Math.round(api.levelGain.gain.value * 1000) / 1000 : null,
+          bossGain: api.bossGain ? Math.round(api.bossGain.gain.value * 1000) / 1000 : null,
+          master: api.musicMaster ? Math.round(api.musicMaster.gain.value * 1000) / 1000 : null,
+          audio: api.audioCtx ? api.audioCtx.state : "none"
+        };
+      },
+      wakeAudio: function () {
+        api.unlockAudio();
+        api.ensureMusicGraph();
+        api.applyMusicGain();
+        return this.musicProbe();
+      },
+      key: function (key) {
+        api.onPlayKeyDown({ key: key, repeat: false, preventDefault: function () {} });
+        return true;
+      },
+      god: function (on) {
+        api.route.god = !!on;
+        return api.route.god;
+      },
+      kittenSpots: function () {
+        const list = api.f3Built ? api.f3Built.kittens : [];
+        return list.map(function (spot) {
+          return { x: spot.x, top: spot.platformTop, id: spot.id || "", spot: spot.spot || "" };
+        });
+      },
+      boardNodes: function () {
+        const scenes = [this.game.scene.getScene("Play"), this.game.scene.getScene("Title")];
+        const out = [];
+        for (let s = 0; s < scenes.length; s += 1) {
+          const scene = scenes[s];
+          if (!scene || !scene.scene.isActive()) {
+            continue;
+          }
+          const kids = scene.children.list;
+          for (let i = 0; i < kids.length; i += 1) {
+            const node = kids[i];
+            if (!node.name || String(node.name).indexOf("board-") !== 0) {
+              continue;
+            }
+            out.push({
+              name: node.name,
+              text: node.text || "",
+              visible: node.visible !== false
+            });
+          }
+        }
+        return out;
+      }
+    };
+  };
+})();

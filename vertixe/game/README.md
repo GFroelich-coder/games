@@ -26,6 +26,6 @@ A Rookie falls after three punches or two cube shots. Health refills at 1 point 
 
 On a tablet, or in the browser's tablet mode, left and right buttons sit on the left. Jump sits on the right, and Punch sits in the slot just to its left. After the gun is found, Fire sits above Punch. Mouse clicks work on those buttons too.
 
-Tuning knobs are the named constants at the top of `game.js`.
+Tuning knobs are the named constants in `config.js`. The page loads `config.js`, `audio.js`, `textures.js`, `test-hook.js`, and `game.js`, in that order. They share `window.VertiXe`.
 
 Story notes for builders live in `../docs/story-framework.md`. That file includes the ending. Keep those spoilers out of the game.
