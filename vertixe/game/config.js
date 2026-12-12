@@ -263,6 +263,24 @@
   // How long a music change takes to blend, in seconds.
   const MUSIC_CROSSFADE_SEC = 0.45;
 
+  // Title screen hero theme. The logo bounces once per beat.
+  const TITLE_MUSIC_BPM = 138;
+
+  // Leaderboard theme. Slower than the title theme.
+  const LEADERBOARD_MUSIC_BPM = 84;
+
+  // How long Hen-Fish stays after a hole click, in milliseconds, before he scurries off.
+  const TITLE_HOLE_STAY_MS = 3000;
+
+  // Funny lines for the title-screen hole. Hen-Fish says one at random.
+  const TITLE_HOLE_LINES = [
+    "I was trying to sleep!",
+    "Hey! Watch the whiskers!",
+    "Stop shaking my nap pit!",
+    "Meow... five more minutes!",
+    "Who keeps poking the hole?!"
+  ];
+
 
   // Remember whether the on-screen touch buttons are shown. "on" or "off".
   const TOUCH_CONTROLS_KEY = "vertixe-touch-controls";
@@ -833,6 +851,10 @@
     SOUND_VOLUME: SOUND_VOLUME,
     MUSIC_VOLUME: MUSIC_VOLUME,
     MUSIC_CROSSFADE_SEC: MUSIC_CROSSFADE_SEC,
+    TITLE_MUSIC_BPM: TITLE_MUSIC_BPM,
+    LEADERBOARD_MUSIC_BPM: LEADERBOARD_MUSIC_BPM,
+    TITLE_HOLE_STAY_MS: TITLE_HOLE_STAY_MS,
+    TITLE_HOLE_LINES: TITLE_HOLE_LINES,
     TOUCH_CONTROLS_KEY: TOUCH_CONTROLS_KEY,
     ROOKIE_SCORE: ROOKIE_SCORE,
     BOSS_SCORE: BOSS_SCORE,

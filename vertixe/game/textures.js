@@ -283,6 +283,9 @@
   }
 
   function makePlayerTexture(scene) {
+    if (scene.textures.exists("vertixe")) {
+      return;
+    }
     const size = C.PLAYER_SIZE;
     const g = scene.make.graphics({ x: 0, y: 0, add: false });
     g.fillStyle(0xf4f6fb, 1);

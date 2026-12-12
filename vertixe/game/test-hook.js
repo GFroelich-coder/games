@@ -115,6 +115,20 @@
           api.showTitleMode(scene, "levels");
         }
       },
+      showTitleMode: function (sceneOrMode, mode) {
+        let scene = this.game.scene.getScene("Title");
+        let which = sceneOrMode;
+        if (mode) {
+          which = mode;
+          if (sceneOrMode) {
+            scene = sceneOrMode;
+          }
+        }
+        if (scene) {
+          api.showTitleMode(scene, which);
+        }
+        return api.titleUi ? api.titleUi.mode : "";
+      },
       levelLabel: function () {
         if (!api.titleUi || !api.titleUi.levelChoices || !api.titleUi.levelChoices[1]) {
           return "";
@@ -1299,6 +1313,10 @@
           volume: api.MUSIC_VOLUME,
           levelGain: api.levelGain ? Math.round(api.levelGain.gain.value * 1000) / 1000 : null,
           bossGain: api.bossGain ? Math.round(api.bossGain.gain.value * 1000) / 1000 : null,
+          titleGain: api.titleGain ? Math.round(api.titleGain.gain.value * 1000) / 1000 : null,
+          boardGain: api.boardGain ? Math.round(api.boardGain.gain.value * 1000) / 1000 : null,
+          titleBpm: api.musicPattern("title").bpm,
+          boardBpm: api.musicPattern("leaderboard").bpm,
           master: api.musicMaster ? Math.round(api.musicMaster.gain.value * 1000) / 1000 : null,
           audio: api.audioCtx ? api.audioCtx.state : "none"
         };
@@ -1322,6 +1340,105 @@
         return list.map(function (spot) {
           return { x: spot.x, top: spot.platformTop, id: spot.id || "", spot: spot.spot || "" };
         });
+      },
+      step: function (frames) {
+        const dt = 1000 / 60;
+        if (!api.route._slept) {
+          this.game.loop.sleep();
+          api.route._slept = true;
+          api.route._time = api.route._time || 0;
+        }
+        const n = frames || 1;
+        for (let i = 0; i < n; i += 1) {
+          api.route._time += dt;
+          this.game.step(api.route._time, dt);
+        }
+        return n;
+      },
+      clickHole: function () {
+        if (!api.titleUi || !api.titleUi.pokeHole) {
+          return null;
+        }
+        return api.titleUi.pokeHole();
+      },
+      titleProbe: function () {
+        const ui = api.titleUi;
+        const scene = this.game.scene.getScene("Title");
+        if (!ui || !scene || !scene.scene.isActive()) {
+          return null;
+        }
+        const names = ["menu-how", "menu-play", "menu-more"];
+        const buttons = [];
+        for (let i = 0; i < names.length; i += 1) {
+          const node = scene.children.getByName(names[i]);
+          buttons.push({
+            name: names[i],
+            visible: !!(node && node.visible),
+            x: node ? Math.round(node.x) : 0,
+            y: node ? Math.round(node.y) : 0
+          });
+        }
+        const logo = scene.children.getByName("title-logo");
+        let letters = 0;
+        if (logo && logo.list) {
+          for (let i = 0; i < logo.list.length; i += 1) {
+            const child = logo.list[i];
+            if (child.name && String(child.name).indexOf("title-letter-") === 0) {
+              letters += 1;
+            }
+          }
+        }
+        const chase = ui.chase || {};
+        const hero = chase.hero || {};
+        const kinds = [];
+        const enemies = chase.enemies || [];
+        for (let i = 0; i < enemies.length; i += 1) {
+          kinds.push(enemies[i].kind);
+        }
+        const hole = scene.children.getByName("title-hole");
+        return {
+          mode: ui.mode,
+          buttons: buttons,
+          letters: letters,
+          logo: !!logo,
+          enemies: enemies.length,
+          kinds: kinds,
+          heroX: Math.round(hero.x || 0),
+          heroY: Math.round(hero.y || 0),
+          jumping: !!hero.jumping,
+          jumps: chase.jumps || 0,
+          wraps: chase.wraps || 0,
+          falls: chase.falls || 0,
+          badLand: !!chase.badLand,
+          holeClicks: ui.holeClicks || 0,
+          shakes: ui.shakes || 0,
+          hen: !!ui.hen,
+          henLine: ui.henLine || "",
+          henMode: ui.henMode || "",
+          hole: hole ? { x: Math.round(hole.x), y: Math.round(hole.y), w: hole.width, h: hole.height } : null,
+          track: api.musicTrack
+        };
+      },
+      readLeaderboard: function () {
+        return api.readLeaderboard();
+      },
+      musicPattern: function (which) {
+        return api.musicPattern(which);
+      },
+      parkour: function () {
+        const floor = api.activeFloor;
+        const built = floor === 3 ? api.f3Built : floor === 2 ? api.f2Built : null;
+        return {
+          floor: floor,
+          gears: built ? built.gears.length : 0,
+          kittens: built ? built.kittens.length : 0,
+          hanging: built ? built.hanging.length : 0,
+          steps: !!(api.KITTEN_SPOT && api.KITTEN_SPOT.steps),
+          perch: api.kitten && api.kitten.perchId ? api.kitten.perchId : "",
+          kittenState: api.kitten ? api.kitten.state : "",
+          kittenX: api.kitten && api.kitten.sprite ? Math.round(api.kitten.sprite.x) : null,
+          line: api.kitten && api.kitten.line ? api.kitten.line : ""
+        };
       },
       boardNodes: function () {
         const scenes = [this.game.scene.getScene("Play"), this.game.scene.getScene("Title")];
