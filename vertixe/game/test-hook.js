@@ -95,7 +95,7 @@
       },
       startFloor: function (id) {
         const n = Number(id);
-        api.activeFloor = n === 4 ? 4 : n === 3 ? 3 : n === 2 ? 2 : 1;
+        api.activeFloor = n === 5 ? 5 : n === 4 ? 4 : n === 3 ? 3 : n === 2 ? 2 : 1;
         const running = this.game.scene.getScene("Play");
         if (running && running.scene.isActive()) {
           api.stopMusicLoop();
@@ -2046,12 +2046,359 @@
       },
       auditBoots: function () {
         const fail = [];
-        for (let floor = 1; floor <= 4; floor += 1) {
+        for (let floor = 1; floor <= 5; floor += 1) {
           const ok = this.bootFloor(floor);
           const st = this.state();
           if (!ok || !api.player || st.floor !== floor) {
             fail.push("floor " + floor + " did not boot");
           }
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditFloor5: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        const F = window.VertiXe.floor5;
+        const stand = function (x, y) {
+          api.facing = 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        const openKind = function (kind) {
+          const list = api.cabinets;
+          for (let i = 0; i < list.length; i += 1) {
+            if (list[i].getData("kind") === kind && !list[i].getData("opened")) {
+              api.openCabinet(list[i]);
+              return true;
+            }
+          }
+          return false;
+        };
+        const hud = function () {
+          return api.ammoText && api.ammoText.text ? api.ammoText.text : "";
+        };
+        try {
+          check(!!F && F.ESCAPE_LINES.length === 5, "Floor 5 module missing");
+          const expectedLines = [
+            "Engage the Escape Jet—WAIT, why is it making toast?! Forget it, I'm running to the Transformation Core!",
+            "Haha! Behold my Escape Pod! …Did I really forget to put batteries in it?! Retreat to Floor 6!",
+            "No problem! Plan B: Teleport—*BZZZT*—ow! Fine, I'll just sprint into the Transformation Core myself!",
+            "My Escape Rocket is out of fuel?! Who used it to go get snacks?! You haven't won yet, VertiXe—Floor 6 awaits!",
+            "Initiating Emergency Escape—*CLUNK*—uh, the door fell off! Okay, tactical jog to the Transformation Core!"
+          ];
+          for (let i = 0; i < expectedLines.length; i += 1) {
+            check(F.ESCAPE_LINES[i] === expectedLines[i], "escape line " + i);
+          }
+          check(this.bootFloor(1), "floor 1 boot");
+          check(api.MAX_HEALTH === 100 && api.health === 100, "floor 1 hp");
+          const beforeUp = api.playerRunSpeed();
+          check(openKind("upgrade"), "floor 1 upgrade cabinet");
+          check(api.playerUpgrade && api.playerUpgrade.kind === "armor", "red armor kind");
+          check(api.MAX_HEALTH === 100 + cfg.UPGRADE_HP && api.health === 100 + cfg.UPGRADE_HP, "red armor hp " + api.MAX_HEALTH);
+          check(api.upgradeFrame && api.upgradeFrame.visible && api.upgradeFrame.getData("kind") === "armor", "red border");
+          check(api.player.displayWidth === cfg.PLAYER_SIZE && api.player.displayHeight === cfg.PLAYER_SIZE, "body size changed");
+          api.invincibleTimer = 0;
+          api.health = api.MAX_HEALTH;
+          api.hurt(api.player.x + 20, 20);
+          check(api.MAX_HEALTH - api.health === Math.round(20 * cfg.UPGRADE_ARMOR), "armor reduction " + (api.MAX_HEALTH - api.health));
+          check(this.bootFloor(2), "floor 2 boot");
+          check(!api.playerUpgrade && api.MAX_HEALTH === cfg.F2_MAX_HEALTH, "upgrade reset on floor 2");
+          check(api.playerRunSpeed() === beforeUp, "speed reset");
+          check(!(api.upgradeFrame && api.upgradeFrame.visible), "border reset");
+          check(openKind("upgrade"), "floor 2 upgrade cabinet");
+          check(api.playerUpgrade && api.playerUpgrade.kind === "speed", "yellow speed");
+          check(api.playerRunSpeed() === cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED * cfg.UPGRADE_SPEED, "speed boost " + api.playerRunSpeed());
+          check(this.bootFloor(3), "floor 3 boot");
+          check(openKind("plasma"), "plasma for reload upgrade");
+          check(openKind("upgrade"), "floor 3 upgrade cabinet");
+          api.fireCooldown = 0;
+          api.tryFire(api.player.scene);
+          check(api.fireCooldown === Math.round(cfg.PLASMA_COOLDOWN_MS * cfg.UPGRADE_FIRE), "green reload " + api.fireCooldown);
+          check(this.bootFloor(4), "floor 4 boot");
+          let lobby = false;
+          let mutation = false;
+          const kids = api.player.scene.children.list;
+          for (let i = 0; i < kids.length; i += 1) {
+            const text = kids[i].text || "";
+            if (text.indexOf("LOBBY") >= 0) {
+              lobby = true;
+            }
+            if (text.indexOf("MUTATION FACILITY") >= 0) {
+              mutation = true;
+            }
+          }
+          const titled = api.player.scene.children.getByName("floor-title");
+          check(mutation && titled && titled.text === "MUTATION FACILITY" && !lobby, "floor 4 title overwrite");
+          const rookie = api.rookies.filter(function (item) { return item.state === "live"; })[0];
+          check(!!rookie, "floor 4 enemy");
+          if (rookie) {
+            const bare = rookie.hp;
+            stand(rookie.sprite.x - 28, rookie.sprite.y);
+            api.startPunch();
+            check(bare - rookie.hp === cfg.PUNCH_DAMAGE, "fists before purple upgrade");
+          }
+          check(openKind("upgrade"), "floor 4 upgrade cabinet");
+          const boosted = api.rookies.filter(function (item) { return item.state === "live" && item.hp === cfg.ROOKIE_MAX_HP; })[0] || rookie;
+          if (boosted) {
+            const hp0 = boosted.hp;
+            stand(boosted.sprite.x - 28, boosted.sprite.y);
+            api.startPunch();
+            check(hp0 - boosted.hp === Math.round(cfg.PUNCH_DAMAGE * cfg.UPGRADE_DAMAGE), "purple damage " + (hp0 - boosted.hp));
+          }
+          check(this.bootFloor(5), "floor 5 boot");
+          check(api.MAX_HEALTH === 300 && api.health === 300, "floor 5 hp " + api.health);
+          check(!api.hasFlail && !api.hasRhombus, "floor 5 starts with fists");
+          check(api.f5Built && api.f5Built.kittens.length === 4, "Hen-Fish spots");
+          check(api.f5Built.crushers.length >= 3, "crushers missing");
+          const citadelTitle = api.player.scene.children.getByName("floor-title");
+          check(citadelTitle && citadelTitle.text === "CUBE CITADEL", "citadel title " + (citadelTitle && citadelTitle.text));
+          let citadelLobby = false;
+          const citadelKids = api.player.scene.children.list;
+          for (let i = 0; i < citadelKids.length; i += 1) {
+            if ((citadelKids[i].text || "").indexOf("LOBBY") >= 0) {
+              citadelLobby = true;
+            }
+          }
+          check(!citadelLobby, "citadel shows the lobby name");
+          const cross = cfg.CRUSHER_W / (cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED);
+          const drop = cfg.CRUSHER_HANG / cfg.CRUSHER_DROP_SPEED;
+          check(drop > cross * 2, "crusher falls too fast to sprint under");
+          check(cfg.CRUSHER_H < 100, "crusher too tall to jump");
+          const crusher = F.snapshot().crushers[0];
+          stand(crusher.x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2 - 80);
+          F.tick(api.player.scene, 16, 0);
+          check(F.snapshot().crushers[0].state === "warn", "crusher telegraph " + F.snapshot().crushers[0].state);
+          F.tick(api.player.scene, cfg.CRUSHER_WARN_MS + 20, 100);
+          check(F.snapshot().crushers[0].state === "drop", "crusher drop");
+          const dropY = F.snapshot().crushers[0].y;
+          F.tick(api.player.scene, 400, 200);
+          check(F.snapshot().crushers[0].y > dropY, "crusher did not fall");
+          for (let i = 0; i < 40 && F.snapshot().crushers[0].state !== "rise" && F.snapshot().crushers[0].state !== "up"; i += 1) {
+            F.tick(api.player.scene, 200, 1000 + i);
+          }
+          check(F.snapshot().crushers[0].state === "rise" || F.snapshot().crushers[0].state === "up", "crusher impact " + F.snapshot().crushers[0].state);
+          for (let i = 0; i < 40 && F.snapshot().crushers[0].state !== "up"; i += 1) {
+            F.tick(api.player.scene, 200, 4000 + i);
+          }
+          check(F.snapshot().crushers[0].state === "up", "crusher did not rise");
+          const foe = api.rookies.filter(function (item) { return item.state === "live"; })[0];
+          const fistHp = foe.hp;
+          stand(foe.sprite.x - 28, foe.sprite.y);
+          api.startPunch();
+          check(fistHp - foe.hp === cfg.PUNCH_DAMAGE, "fists before flail");
+          check(openKind("flail"), "flail cabinet");
+          check(api.hasFlail === true, "flail not granted");
+          const zapFoe = api.rookies.filter(function (item) { return item.state === "live"; })[0];
+          zapFoe.hp = 80;
+          const zapHp = zapFoe.hp;
+          stand(zapFoe.sprite.x - 40, zapFoe.sprite.y);
+          api.startPunch();
+          check(zapHp - zapFoe.hp === cfg.FLAIL_DAMAGE, "flail damage " + (zapHp - zapFoe.hp));
+          check(zapFoe.zapMs === cfg.FLAIL_STUN_MS, "flail stun " + zapFoe.zapMs);
+          check(!!(zapFoe.zap && zapFoe.zap.visible), "flail zap cue");
+          const prompt = api.player.scene.children.getByName("fortress-prompt");
+          check(!!prompt && prompt.text.indexOf("Electric Flail") >= 0, "wall prompt");
+          const wall = F.snapshot();
+          check(wall.wall && !wall.wallBroken, "wall starts closed");
+          stand(api.f5Built.wallX - 70, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          api.facing = 1;
+          api.startPunch();
+          check(F.snapshot().wallBroken && api.puzzleSolved, "flail did not break the wall");
+          check(openKind("rhombus"), "rhombus cabinet");
+          check(api.hasRhombus && api.magRounds === cfg.RHOMBUS_MAG_SIZE && api.ammo === cfg.RHOMBUS_START_AMMO, "rhombus load " + api.ammo + "/" + api.magRounds);
+          check(hud().indexOf("Mag 16/16") >= 0 && hud().indexOf("Ammo " + cfg.RHOMBUS_START_AMMO) >= 0, "rhombus hud " + hud());
+          check(openKind("ammo"), "rhombus ammo cabinet");
+          check(api.ammo > 16 && api.magRounds === 16, "rhombus ammo past 16 (" + api.ammo + ")");
+          const shotBefore = api.shots.length;
+          api.tryFire(api.player.scene);
+          check(api.shots.length === shotBefore + 1 && api.shots[api.shots.length - 1].damage === cfg.RHOMBUS_DAMAGE, "rhombus damage");
+          check(api.shots[api.shots.length - 1].sprite && api.shots[api.shots.length - 1].sprite.name === "rhombus-shot", "rhombus bolt");
+          check(Math.abs(api.shots[api.shots.length - 1].vx) === cfg.RHOMBUS_SPEED, "rhombus speed");
+          check(api.fireCooldown === cfg.RHOMBUS_FIRE_MS, "rhombus fire pace " + api.fireCooldown);
+          const reserve = api.ammo;
+          for (let n = 1; n < cfg.RHOMBUS_MAG_SIZE; n += 1) {
+            api.tickWeaponClock(cfg.RHOMBUS_FIRE_MS);
+            api.tryFire(api.player.scene);
+          }
+          check(api.reloading === true && api.ammo > 0, "rhombus reload after 16");
+          check(Math.abs(api.reloadMs - cfg.RHOMBUS_RELOAD_MS) < 1, "rhombus reload is 1s (" + api.reloadMs + ")");
+          check(hud().indexOf("Mag ") >= 0 && hud().indexOf("Reloading") >= 0, "rhombus reloading hud " + hud());
+          const bar = api.player.scene.children.getByName("reload-bar");
+          check(!!(bar && bar.visible), "rhombus reload bar");
+          const blocked = api.shots.length;
+          api.tryFire(api.player.scene);
+          check(api.shots.length === blocked, "rhombus fired during reload");
+          api.tickWeaponClock(cfg.RHOMBUS_RELOAD_MS);
+          check(!api.reloading && api.magRounds === Math.min(cfg.RHOMBUS_MAG_SIZE, api.ammo) && api.ammo < reserve, "rhombus mag refilled " + api.magRounds + " ammo " + api.ammo);
+          api.boss.started = true;
+          api.boss.state = "slam";
+          api.boss.timer = 10;
+          api.boss.y = api.boss.homeY;
+          F.updateBoss(api.player.scene, 40, 0);
+          check(F.snapshot().bossState === "shock" && F.snapshot().shock, "ground slam shockwave");
+          api.health = 300;
+          api.invincibleTimer = 0;
+          stand(api.boss.x, cfg.GROUND_TOP - 160);
+          F.updateBoss(api.player.scene, 16, 0);
+          check(api.health === 300, "shock hit a jump");
+          stand(api.boss.x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          api.invincibleTimer = 0;
+          F.updateBoss(api.player.scene, 16, 0);
+          check(300 - api.health === cfg.TITAN_SHOCK_DAMAGE, "shock on the ground " + api.health);
+          api.boss.state = "shock";
+          api.boss.timer = 10;
+          F.updateBoss(api.player.scene, 40, 0);
+          check(F.snapshot().bossState === "gap" && F.snapshot().nextAttack === "charge" && F.snapshot().timer === cfg.TITAN_GAP_MS, "gap after slam");
+          api.boss.state = "charge";
+          api.boss.dir = 1;
+          api.boss.hitPlayer = true;
+          api.boss.x = api.boss.arenaRight - cfg.TITAN_W;
+          F.updateBoss(api.player.scene, 500, 0);
+          const dazed = F.snapshot();
+          check(dazed.bossState === "daze" && dazed.stars && dazed.timer === cfg.TITAN_DAZE_MS, "charge stun " + dazed.bossState + " " + dazed.timer);
+          api.hasFlail = true;
+          const flailHp = api.boss.hp;
+          api.damageBoss("punch");
+          check(flailHp - api.boss.hp === cfg.FLAIL_DAMAGE, "flail on Titan Crusher");
+          const gunHp = api.boss.hp;
+          api.damageBoss("shot");
+          check(gunHp - api.boss.hp === cfg.RHOMBUS_DAMAGE, "rhombus on Titan Crusher");
+          api.boss.hp = 8;
+          api.damageBoss("punch");
+          check(api.boss.beaten && api.boss.state === "sputter", "defeat did not break the escape");
+          let sawLine = false;
+          for (let i = 0; i < 80; i += 1) {
+            F.updateBoss(api.player.scene, 100, i * 100);
+            if (F.ESCAPE_LINES.indexOf(api.boss.lastLine) >= 0) {
+              sawLine = true;
+            }
+            if (api.boss.state === "flee" || api.boss.state === "gone") {
+              break;
+            }
+          }
+          check(sawLine, "escape line " + (api.boss.lastLine || ""));
+          check(api.boss.state === "flee" || api.boss.state === "gone", "cube did not flee " + api.boss.state);
+          const kittenX = api.kitten && api.kitten.sprite ? api.kitten.sprite.x : 0;
+          if (api.kitten && api.kitten.sprite) {
+            const cam = api.player.scene.cameras.main;
+            cam.centerOn(api.kitten.sprite.x, api.kitten.sprite.y);
+            if (cam.preRender) {
+              cam.preRender();
+            }
+          }
+          api.startKitten(api.player.scene);
+          api.updateKitten(api.player.scene, cfg.KITTEN_TALK_MS + 50);
+          api.updateKitten(api.player.scene, 80);
+          const kittenState = api.kitten ? api.kitten.state : "missing";
+          const kittenNow = api.kitten && api.kitten.sprite ? api.kitten.sprite.x : kittenX;
+          check(kittenState === "run" && kittenNow !== kittenX, "Hen-Fish did not run (" + kittenState + ")");
+          const levelPat = api.musicPattern("level");
+          const bossPat = api.musicPattern("boss");
+          check(levelPat.iron && bossPat.bpm > levelPat.bpm && levelPat.melody === bossPat.melody, "citadel music");
+          check(levelPat.bpm === 90 && bossPat.bpm === 138, "citadel bpm " + levelPat.bpm + "/" + bossPat.bpm);
+          const musicBefore = api.musicOn;
+          this.key("n");
+          this.step(2);
+          check(api.musicOn !== musicBefore, "music toggle");
+          this.key("n");
+          this.step(2);
+          check(openKind("upgrade"), "floor 5 upgrade cabinet");
+          check(api.playerUpgrade && api.playerUpgrade.kind === "gold", "gold boost");
+          check(api.playerRunSpeed() === cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED * cfg.UPGRADE_GOLD_SPEED, "gold speed");
+          api.health = 200;
+          api.invincibleTimer = 0;
+          api.hurt(api.player.x + 10, 20);
+          check(200 - api.health === Math.round(20 * cfg.UPGRADE_GOLD_ARMOR), "gold armor");
+          window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
+          api.naming = true;
+          api.nameSaved = false;
+          api.nameEntry = "CITADEL";
+          api.finalScore = 515151;
+          api.finalElapsedMs = 15000;
+          api.submitName();
+          const saved = api.readLeaderboard();
+          check(saved.length > 0 && saved[0].floor === 5 && saved[0].name === "CITADEL", "leaderboard save");
+          api.openResultsBoard(api.player.scene);
+          check(this.boardNodes().some(function (node) { return node.text === "Floor 5"; }), "leaderboard display");
+          check(this.bootFloor(4), "return to floor 4");
+          api.showEnding(api.player.scene);
+          check(api.readUnlocked() === 5, "beating floor 4 unlocks floor 5");
+          window.localStorage.setItem(cfg.UNLOCK_KEY, "5");
+          this.goTitle();
+          this.step(20);
+          const title = window.VertiXeTest.game.scene.getScene("Title");
+          check(!!(title && title.scene.isActive()), "title did not return");
+          if (title && title.scene.isActive()) {
+            this.openLevels();
+            this.step(2);
+            check(this.floorLabel(4) === "Floor 5: Cube Citadel", "level select " + this.floorLabel(4));
+            const boxOf = function (node) {
+              if (!node || typeof node.getBounds !== "function") {
+                return null;
+              }
+              const b = node.getBounds();
+              return { left: b.x, top: b.y, right: b.right, bottom: b.bottom, width: b.width, height: b.height };
+            };
+            const shellNode = title.children.getByName("panel-shell");
+            const shell = boxOf(shellNode);
+            const names = ["levels-heading", "levels-note", "play-start", "level-floor-1", "level-floor-2", "level-floor-3", "level-floor-4", "level-floor-5", "back-levels"];
+            const boxes = [];
+            if (shell) {
+              const pad = 8;
+              const inner = {
+                left: shell.left + pad,
+                top: shell.top + pad,
+                right: shell.right - pad,
+                bottom: shell.bottom - pad
+              };
+              for (let i = 0; i < names.length; i += 1) {
+                const node = title.children.getByName(names[i]);
+                const box = boxOf(node);
+                const label = node && node.text ? node.text : names[i];
+                check(!!box, "play node missing " + names[i]);
+                if (!box) {
+                  continue;
+                }
+                check(box.top >= inner.top && box.bottom <= inner.bottom && box.left >= inner.left && box.right <= inner.right, names[i] + " outside the play panel");
+                if (names[i] === "levels-heading") {
+                  check(label === "Play", "play heading " + label);
+                }
+                if (names[i] === "levels-note") {
+                  check(label === "Choose a floor.", "play note " + label);
+                }
+                boxes.push(box);
+              }
+              for (let a = 0; a < boxes.length; a += 1) {
+                for (let b = a + 1; b < boxes.length; b += 1) {
+                  const overlap = boxes[a].right > boxes[b].left + 1 && boxes[a].left < boxes[b].right - 1 && boxes[a].bottom > boxes[b].top + 1 && boxes[a].top < boxes[b].bottom - 1;
+                  check(!overlap, "play panel overlap " + names[a] + " " + names[b]);
+                }
+              }
+            } else {
+              check(false, "play panel shell missing");
+            }
+          }
+          for (let floor = 1; floor <= 5; floor += 1) {
+            check(this.bootFloor(floor), "recheck floor " + floor);
+            check(window.VertiXeTest.state().floor === floor, "recheck state " + floor);
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
         }
         return { ok: fail.length === 0, failures: fail };
       }

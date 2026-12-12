@@ -58,6 +58,22 @@
     43, 0, 43, 55, 43, 0, 50, 43,
     48, 0, 52, 48, 55, 0, 48, 43
   ];
+  // Cube Citadel. A low iron march. The Titan Crusher fight plays the
+  // same notes faster. Music still follows the on/off switch.
+  const F5_LEVEL_BPM = 90;
+  const F5_BOSS_BPM = 138;
+  const F5_LEVEL_MELODY = [
+    58, 61, 65, 61, 58, 0, 63, 61,
+    56, 60, 63, 68, 63, 60, 56, 0,
+    61, 65, 68, 63, 61, 58, 65, 61,
+    58, 56, 53, 56, 58, 61, 58, 53
+  ];
+  const F5_LEVEL_BASS = [
+    34, 0, 34, 41, 34, 0, 37, 34,
+    32, 0, 32, 39, 32, 0, 36, 32,
+    34, 0, 41, 34, 37, 0, 34, 32,
+    29, 0, 34, 29, 32, 0, 34, 29
+  ];
   // Mutation Facility. A lopsided bouncy lab groove. The boss loop is the
   // same notes, just faster, so the fight speeds up without changing the tune.
   const F4_LEVEL_BPM = 100;
@@ -259,6 +275,8 @@
       const when = cursor.time;
       if (pattern.buzz) {
         playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
+      } else if (pattern.iron) {
+        playIronLead(pattern.melody[i], when, eighth * 0.8, dest, pattern.melodyPeak || 0.11);
       } else if (pattern.slime) {
         playSlimeLead(pattern.melody[i], when, eighth * 0.7, dest, pattern.melodyPeak || 0.14);
       } else {
@@ -309,6 +327,50 @@
     ghostGain.connect(dest);
     ghost.start(when);
     ghost.stop(when + dur + 0.02);
+  }
+
+  function playIronLead(midi, when, dur, dest, peak) {
+    if (!midi || !bridge.audioCtx || !dest || !bridge.musicOn) {
+      return;
+    }
+    const osc = bridge.audioCtx.createOscillator();
+    const gain = bridge.audioCtx.createGain();
+    osc.type = "sawtooth";
+    const hz = midiHz(midi);
+    osc.frequency.setValueAtTime(hz, when);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, hz * 0.86), when + Math.max(0.06, dur));
+    const top = Math.max(0.0002, peak);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(top, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.08, dur));
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(when);
+    osc.stop(when + dur + 0.03);
+    const grit = bridge.audioCtx.createOscillator();
+    const gritGain = bridge.audioCtx.createGain();
+    grit.type = "square";
+    grit.frequency.setValueAtTime(Math.max(1, hz * 0.5), when);
+    const gritTop = Math.max(0.0002, peak * 0.28);
+    gritGain.gain.setValueAtTime(0.0001, when);
+    gritGain.gain.exponentialRampToValueAtTime(gritTop, when + 0.015);
+    gritGain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, dur * 0.7));
+    grit.connect(gritGain);
+    gritGain.connect(dest);
+    grit.start(when);
+    grit.stop(when + dur + 0.02);
+  }
+
+  function fortressPattern(bpm) {
+    return {
+      bpm: bpm,
+      melody: F5_LEVEL_MELODY,
+      bass: F5_LEVEL_BASS,
+      bassPeak: 0.34,
+      hats: true,
+      iron: true,
+      melodyPeak: 0.11
+    };
   }
 
   function mutantPattern(bpm) {
@@ -362,6 +424,9 @@
       };
     }
     const boss = which === "boss";
+    if (bridge.activeFloor === 5) {
+      return fortressPattern(boss ? F5_BOSS_BPM : F5_LEVEL_BPM);
+    }
     if (bridge.activeFloor === 4) {
       return mutantPattern(boss ? F4_BOSS_BPM : F4_LEVEL_BPM);
     }
@@ -609,6 +674,19 @@
     } else if (name === "reloadDone") {
       tone({ type: "square", from: 540, to: 820, dur: 0.06, vol: v * 0.4 });
       tone({ type: "sine", from: 880, to: 880, dur: 0.08, vol: v * 0.32, delay: 0.05 });
+    } else if (name === "thud") {
+      tone({ type: "square", from: 70, to: 28, dur: 0.22, vol: v * 0.8 });
+      tone({ type: "sawtooth", from: 50, to: 24, dur: 0.28, vol: v * 0.45, delay: 0.02 });
+    } else if (name === "zap") {
+      tone({ type: "square", from: 880, to: 220, dur: 0.08, vol: v * 0.4 });
+      tone({ type: "sawtooth", from: 1400, to: 180, dur: 0.1, vol: v * 0.28, delay: 0.02 });
+    } else if (name === "sputter") {
+      tone({ type: "square", from: 320, to: 90, dur: 0.08, vol: v * 0.4 });
+      tone({ type: "square", from: 180, to: 60, dur: 0.1, vol: v * 0.35, delay: 0.09 });
+      tone({ type: "sawtooth", from: 90, to: 40, dur: 0.12, vol: v * 0.3, delay: 0.18 });
+    } else if (name === "upgrade") {
+      tone({ type: "sine", from: 523, to: 659, dur: 0.08, vol: v * 0.5 });
+      tone({ type: "sine", from: 784, to: 988, dur: 0.12, vol: v * 0.45, delay: 0.08 });
     }
   }
 

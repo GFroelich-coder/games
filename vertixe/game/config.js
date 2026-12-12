@@ -785,6 +785,61 @@
   const DNA_KEY_TOTAL = 3;
 
   // ------------------------------------------------------------
+  // Floor 5, the Cube Citadel
+  //
+  // 300 HP. Crushers hang over the hall. The Electric Flail and the
+  // Black Rhombus Gun are in the cabinets. Titan Crusher waits past
+  // a fortified wall that only the flail can break.
+  // ------------------------------------------------------------
+
+  const F5_MAX_HEALTH = 300;
+  const FLAIL_DAMAGE = 35;
+  const FLAIL_BONUS_RANGE = 42;
+  const FLAIL_STUN_MS = 700;
+  const RHOMBUS_DAMAGE = 28;
+  const RHOMBUS_MAG_SIZE = 16;
+  const RHOMBUS_RELOAD_MS = 1000;
+  const RHOMBUS_FIRE_MS = 110;
+  const RHOMBUS_SPEED = 760;
+  const RHOMBUS_LIFE_MS = 460;
+  const RHOMBUS_W = 22;
+  const RHOMBUS_H = 10;
+  const RHOMBUS_START_AMMO = 16;
+  const TITAN_MAX_HP = 500;
+  const TITAN_SCORE = 2000;
+  const TITAN_W = 148;
+  const TITAN_H = 92;
+  const TITAN_GAP_MS = 1500;
+  const TITAN_DAZE_MS = 3000;
+  const TITAN_WARN_MS = 700;
+  const TITAN_SLAM_MS = 280;
+  const TITAN_SHOCK_MS = 1100;
+  const TITAN_SHOCK_SPEED = 420;
+  const TITAN_SHOCK_W = 86;
+  const TITAN_SHOCK_H = 22;
+  const TITAN_SHOCK_DAMAGE = 20;
+  const TITAN_CHARGE_SPEED = 460;
+  const TITAN_CHARGE_DAMAGE = 26;
+  const CRUSHER_W = 84;
+  const CRUSHER_H = 52;
+  const CRUSHER_HANG = 168;
+  const CRUSHER_DROP_SPEED = 120;
+  const CRUSHER_RISE_SPEED = 80;
+  const CRUSHER_WARN_MS = 420;
+  const CRUSHER_REST_MS = 520;
+  const CRUSHER_DAMAGE = 24;
+
+  // One cabinet on each floor. The border lasts until the next floor.
+  const UPGRADE_HP = 40;
+  const UPGRADE_ARMOR = 0.75;
+  const UPGRADE_SPEED = 1.45;
+  const UPGRADE_FIRE = 0.55;
+  const UPGRADE_DAMAGE = 1.5;
+  const UPGRADE_GOLD_ARMOR = 0.85;
+  const UPGRADE_GOLD_SPEED = 1.2;
+  const UPGRADE_GOLD_DAMAGE = 1.25;
+
+  // ------------------------------------------------------------
   // Level size
   //
   // The old lobby was 4480 pixels wide. This floor is about three times that,
@@ -1141,6 +1196,50 @@
     PRIME_CLONE_MAX: PRIME_CLONE_MAX,
     BOUNCE_VELOCITY: BOUNCE_VELOCITY,
     DNA_KEY_TOTAL: DNA_KEY_TOTAL,
+    F5_MAX_HEALTH: F5_MAX_HEALTH,
+    FLAIL_DAMAGE: FLAIL_DAMAGE,
+    FLAIL_BONUS_RANGE: FLAIL_BONUS_RANGE,
+    FLAIL_STUN_MS: FLAIL_STUN_MS,
+    RHOMBUS_DAMAGE: RHOMBUS_DAMAGE,
+    RHOMBUS_MAG_SIZE: RHOMBUS_MAG_SIZE,
+    RHOMBUS_RELOAD_MS: RHOMBUS_RELOAD_MS,
+    RHOMBUS_FIRE_MS: RHOMBUS_FIRE_MS,
+    RHOMBUS_SPEED: RHOMBUS_SPEED,
+    RHOMBUS_LIFE_MS: RHOMBUS_LIFE_MS,
+    RHOMBUS_W: RHOMBUS_W,
+    RHOMBUS_H: RHOMBUS_H,
+    RHOMBUS_START_AMMO: RHOMBUS_START_AMMO,
+    TITAN_MAX_HP: TITAN_MAX_HP,
+    TITAN_SCORE: TITAN_SCORE,
+    TITAN_W: TITAN_W,
+    TITAN_H: TITAN_H,
+    TITAN_GAP_MS: TITAN_GAP_MS,
+    TITAN_DAZE_MS: TITAN_DAZE_MS,
+    TITAN_WARN_MS: TITAN_WARN_MS,
+    TITAN_SLAM_MS: TITAN_SLAM_MS,
+    TITAN_SHOCK_MS: TITAN_SHOCK_MS,
+    TITAN_SHOCK_SPEED: TITAN_SHOCK_SPEED,
+    TITAN_SHOCK_W: TITAN_SHOCK_W,
+    TITAN_SHOCK_H: TITAN_SHOCK_H,
+    TITAN_SHOCK_DAMAGE: TITAN_SHOCK_DAMAGE,
+    TITAN_CHARGE_SPEED: TITAN_CHARGE_SPEED,
+    TITAN_CHARGE_DAMAGE: TITAN_CHARGE_DAMAGE,
+    CRUSHER_W: CRUSHER_W,
+    CRUSHER_H: CRUSHER_H,
+    CRUSHER_HANG: CRUSHER_HANG,
+    CRUSHER_DROP_SPEED: CRUSHER_DROP_SPEED,
+    CRUSHER_RISE_SPEED: CRUSHER_RISE_SPEED,
+    CRUSHER_WARN_MS: CRUSHER_WARN_MS,
+    CRUSHER_REST_MS: CRUSHER_REST_MS,
+    CRUSHER_DAMAGE: CRUSHER_DAMAGE,
+    UPGRADE_HP: UPGRADE_HP,
+    UPGRADE_ARMOR: UPGRADE_ARMOR,
+    UPGRADE_SPEED: UPGRADE_SPEED,
+    UPGRADE_FIRE: UPGRADE_FIRE,
+    UPGRADE_DAMAGE: UPGRADE_DAMAGE,
+    UPGRADE_GOLD_ARMOR: UPGRADE_GOLD_ARMOR,
+    UPGRADE_GOLD_SPEED: UPGRADE_GOLD_SPEED,
+    UPGRADE_GOLD_DAMAGE: UPGRADE_GOLD_DAMAGE,
     VIEW_WIDTH: VIEW_WIDTH,
     VIEW_HEIGHT: VIEW_HEIGHT,
     WORLD_HEIGHT: WORLD_HEIGHT,
