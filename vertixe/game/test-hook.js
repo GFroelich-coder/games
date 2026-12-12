@@ -1601,8 +1601,9 @@
         check(slow < fast * 0.5, "slowed move speed");
         this.openCabinetAt(waveCab);
         check(api.hasWave === true && api.ammo === cfg.WAVE_MAX_AMMO, "Wave Gun ammo " + api.ammo);
+        check(api.magRounds === cfg.WAVE_MAG_SIZE, "Wave Gun magazine " + api.magRounds);
         const fired = this.fire();
-        check(api.fireCooldown === cfg.WAVE_COOLDOWN_MS, "Wave Gun cooldown " + api.fireCooldown);
+        check(api.fireCooldown === cfg.FIRE_COOLDOWN_MS, "Wave Gun shot pace " + api.fireCooldown);
         check(fired.length === 1 && fired[0].damage === cfg.WAVE_DAMAGE && fired[0].name === "wave-shot", "Wave Gun shot");
         const shot = api.shots[0];
         check(!!(shot && shot.pierce), "Wave Gun pierce flag");
@@ -1633,8 +1634,9 @@
             break;
           }
         }
-        const capped = this.openCabinetAt(ammoCab);
-        check(api.ammo === cfg.WAVE_MAX_AMMO && capped && capped.gained === 0, "Wave Gun max ammo");
+        const ammoBeforeStack = api.ammo;
+        const stacked = this.openCabinetAt(ammoCab);
+        check(!!stacked && api.ammo > ammoBeforeStack && api.ammo > 16, "Wave Gun ammo stacks past 16 (" + ammoBeforeStack + "->" + api.ammo + ")");
         const keySpots = api.f4Built.keys;
         for (let i = 0; i < keySpots.length; i += 1) {
           stand(keySpots[i].x, keySpots[i].platformTop - 28);
@@ -1657,12 +1659,40 @@
         api.damageBoss("punch");
         api.damageBoss("shot");
         check(api.boss.hp === shieldedHp, "shield let damage through");
-        const clones = api.rookies.filter(function (rookie) { return rookie.kind === "clone" && rookie.state === "live"; });
+        const clones = api.rookies.filter(function (rookie) { return rookie.isBossClone && rookie.state === "live"; });
+        const cloneTex = {
+          rookie: "rookie",
+          junior: "junior",
+          gear: "gear-rookie",
+          power: "power-rookie",
+          "power-junior": "power-junior"
+        };
+        check(clones.length >= 1 && clones.length <= 4, "familiar clone count " + clones.length);
         for (let i = 0; i < clones.length; i += 1) {
+          const clone = clones[i];
+          const key = clone.sprite && clone.sprite.texture ? clone.sprite.texture.key : "";
+          check(cfg.PRIME_CLONE_KINDS.indexOf(clone.kind) >= 0, "clone kind " + clone.kind);
+          check(clone.hp >= 18 && clone.hp <= 30, "clone hp " + clone.hp);
+          check(clone.hp === cfg.CLONE_HP_FOR[clone.kind], "clone hp for " + clone.kind + " " + clone.hp);
+          check(clone.canRespawn === false && clone.isBossClone === true, "clone flags");
+          check(clone.points === cfg.CLONE_SCORE, "clone score flag");
+          check(key === cloneTex[clone.kind] && key !== "mutant-clone", "clone texture " + key);
+          check(!(clone.sprite && clone.sprite.isTinted), "clone tint");
+        }
+        const scoreBefore = api.rookiePoints;
+        for (let i = 0; i < clones.length - 1; i += 1) {
           api.beginDefeat(clones[i]);
+        }
+        if (clones.length > 1) {
+          const mid = F.snapshot();
+          check(mid.bossState === "shielded" && mid.clones === 1, "shield while a clone remains");
+        }
+        if (clones.length) {
+          api.beginDefeat(clones[clones.length - 1]);
         }
         const dropped = api.pickups.filter(function (pickup) { return pickup.amount === cfg.CLONE_AMMO_DROP; });
         check(dropped.length === clones.length && clones.length > 0, "clone ammo drops " + dropped.length);
+        check(api.rookiePoints - scoreBefore === clones.length * cfg.CLONE_SCORE, "clone score " + (api.rookiePoints - scoreBefore));
         const opened = F.snapshot();
         check(opened.bossState === "stuck" && !opened.shielded, "stuck after clones " + opened.bossState);
         check(opened.stuckMs >= cfg.PRIME_STUCK_MIN_MS && opened.stuckMs <= cfg.PRIME_STUCK_MAX_MS, "stuck window " + opened.stuckMs);
@@ -1756,6 +1786,272 @@
         if (titled) {
           this.openLevels();
           check(this.floorLabel(3) === "Floor 4: Mutation Facility", "level select " + this.floorLabel(3));
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditUiLayout: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const scene = this.game.scene.getScene("Title");
+        check(!!(scene && scene.children), "title scene missing");
+        if (!scene) {
+          return { ok: false, failures: fail };
+        }
+        const cfg = window.VertiXe.config;
+        const rows = [];
+        for (let i = 0; i < 10; i += 1) {
+          rows.push({
+            name: "P" + i,
+            score: 5000 - i,
+            timeMs: 20000 + i,
+            at: 1000 + i,
+            id: 1000 + i,
+            floor: 1,
+            date: "12/12/26"
+          });
+        }
+        window.localStorage.setItem(cfg.LEADERBOARD_KEY, JSON.stringify(rows));
+        window.localStorage.setItem(cfg.LEADERBOARD_LATEST_KEY, JSON.stringify({
+          id: 1000,
+          line: "Somebody call my brothers. Actually, I'll just rescue them myself."
+        }));
+        api.showTitleMode(scene, "board");
+        const box = function (node) {
+          if (!node || node.visible === false || typeof node.getBounds !== "function") {
+            return null;
+          }
+          const b = node.getBounds();
+          if (!isFinite(b.width) || b.width <= 0 || !isFinite(b.height) || b.height <= 0) {
+            return null;
+          }
+          return { left: b.x, top: b.y, right: b.right, bottom: b.bottom };
+        };
+        const named = function (name) {
+          return box(scene.children.getByName(name));
+        };
+        const gapY = function (a, b) {
+          return Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+        };
+        const gapX = function (a, b) {
+          return Math.max(a.left, b.left) - Math.min(a.right, b.right);
+        };
+        const shell = named("panel-shell");
+        const back = named("back-more");
+        const cheer = named("board-cheer");
+        const cheerLine = named("board-cheer-line");
+        const tabs = [named("tab-board"), named("tab-settings"), named("tab-credits")];
+        check(!!shell && !!back && !!cheer && !!cheerLine, "leaderboard nodes missing");
+        if (shell && cheer && cheerLine && back) {
+          check(cheer.top >= shell.top + 8, "cheer above panel " + cheer.top);
+          check(cheer.bottom <= shell.bottom - 8, "cheer below panel");
+          check(cheer.left >= shell.left + 8 && cheer.right <= shell.right - 8, "cheer clips panel sides");
+          check(cheerLine.top >= cheer.top && cheerLine.bottom <= cheer.bottom, "cheer line clips bubble");
+          check(cheerLine.left >= cheer.left && cheerLine.right <= cheer.right, "cheer line wider than bubble");
+          for (let t = 0; t < tabs.length; t += 1) {
+            check(!!tabs[t], "tab missing " + t);
+            if (tabs[t]) {
+              check(gapY(tabs[t], cheer) >= 8, "cheer overlaps tab " + t + " gap " + (tabs[t] ? gapY(tabs[t], cheer) : "none"));
+              check(gapY(tabs[t], cheerLine) >= 8, "cheer line overlaps tab " + t);
+            }
+          }
+          check(back.bottom <= shell.bottom - 8, "back clips panel bottom");
+          check(back.top >= shell.top + 8, "back clips panel top");
+          const header = named("board-header-name");
+          check(!!header && gapY(cheer, header) >= 6, "cheer overlaps header");
+          for (let i = 0; i < 10; i += 1) {
+            const row = named("board-name-" + i);
+            check(!!row, "row missing " + i);
+            if (!row) {
+              continue;
+            }
+            check(gapY(row, back) >= 10, "back overlaps row " + (i + 1) + " gap " + gapY(row, back));
+            ["board-floor-", "board-score-", "board-time-", "board-date-"].forEach(function (prefix) {
+              const cell = named(prefix + i);
+              if (cell) {
+                check(gapY(cell, back) >= 10, prefix + i + " overlaps back");
+              }
+            });
+            if (i > 0) {
+              const prev = named("board-name-" + (i - 1));
+              if (prev) {
+                check(gapY(prev, row) >= 1, "rows overlap " + i);
+              }
+            }
+          }
+        }
+        api.showTitleMode(scene, "how");
+        const howShell = named("panel-shell");
+        const howBack = named("back-how");
+        const heading = named("how-heading");
+        const columns = [named("how-controls-title"), named("how-controls"), named("how-weapons-title"), named("how-weapons")];
+        check(!!howShell && !!howBack && !!heading, "how-to-play nodes missing");
+        if (howShell && heading) {
+          check(heading.top >= howShell.top + 14, "heading clips top border " + heading.top + " shell " + howShell.top);
+          check(heading.bottom <= howShell.bottom - 8, "heading clips bottom");
+          check(heading.left >= howShell.left + 8 && heading.right <= howShell.right - 8, "heading clips sides");
+        }
+        if (howShell && howBack && heading) {
+          check(howBack.bottom <= howShell.bottom - 8, "how back clips border");
+          check(gapY(heading, howBack) >= 12, "heading overlaps back");
+          for (let c = 0; c < columns.length; c += 1) {
+            const col = columns[c];
+            check(!!col, "how column missing " + c);
+            if (!col) {
+              continue;
+            }
+            check(gapY(col, howBack) >= 12, "how text overlaps back " + c + " gap " + gapY(col, howBack));
+            check(gapY(heading, col) >= 8, "how text overlaps heading " + c);
+            check(col.top >= howShell.top + 8 && col.bottom <= howShell.bottom - 8, "how text clips panel " + c);
+            check(col.left >= howShell.left + 8 && col.right <= howShell.right - 8, "how text clips sides " + c);
+          }
+          if (columns[1] && columns[2]) {
+            check(gapX(columns[1], columns[2]) >= 12, "how columns overlap");
+          }
+          const copy = (named("how-controls") && scene.children.getByName("how-controls").text) || "";
+          const guns = (named("how-weapons") && scene.children.getByName("how-weapons").text) || "";
+          const both = copy + "\n" + guns;
+          check(both.indexOf("16-shot reload") >= 0, "how copy missing cube reload");
+          check(both.indexOf("12-shot reload") >= 0, "how copy missing wave reload");
+          check(both.indexOf("2 seconds per shot") >= 0, "how copy missing plasma cooldown");
+          check(both.indexOf("No ammo pickups") >= 0, "how copy missing plasma ammo note");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditWeapons: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const cfg = window.VertiXe.config;
+        const heard = [];
+        const orig = window.VertiXe.audio.playSound;
+        window.VertiXe.audio.playSound = function (name) {
+          heard.push(name);
+          return orig.call(window.VertiXe.audio, name);
+        };
+        const openKind = function (kind) {
+          const cabs = api.cabinets.map(function (cab, index) {
+            return { index: index, kind: cab.getData("kind"), opened: !!cab.getData("opened"), x: cab.x };
+          });
+          for (let i = 0; i < cabs.length; i += 1) {
+            if (cabs[i].kind === kind && !cabs[i].opened) {
+              return { index: cabs[i].index, x: cabs[i].x, result: api.openCabinet(api.cabinets[cabs[i].index]) };
+            }
+          }
+          return null;
+        };
+        const hud = function () {
+          return api.ammoText && api.ammoText.text ? api.ammoText.text : "";
+        };
+        try {
+          check(this.bootFloor(1), "floor 1 did not boot");
+          const gun = openKind("gun");
+          check(!!gun && api.hasGun && api.ammo === cfg.GUN_STARTING_AMMO && api.magRounds === cfg.GUN_MAG_SIZE, "cube load " + api.ammo + "/" + api.magRounds);
+          check(hud().indexOf("Mag 16/16") >= 0 && hud().indexOf("Ammo 16") >= 0, "cube hud " + hud());
+          const pickup = openKind("ammo");
+          check(!!pickup && api.ammo > 16 && api.magRounds === cfg.GUN_MAG_SIZE, "cube ammo stacks past 16 (" + api.ammo + ")");
+          const before = api.shots.length;
+          for (let n = 0; n < cfg.GUN_MAG_SIZE; n += 1) {
+            api.tickWeaponClock(cfg.FIRE_COOLDOWN_MS);
+            api.tryFire(api.player.scene);
+          }
+          check(api.shots.length === before + cfg.GUN_MAG_SIZE, "cube shots " + (api.shots.length - before));
+          check(api.reloading === true && api.ammo > 0, "cube reload after 16 (" + api.ammo + ")");
+          check(Math.abs(api.reloadMs - cfg.GUN_RELOAD_MS) < 1, "cube reload is 1s (" + api.reloadMs + ")");
+          check(hud().indexOf("Reloading") >= 0, "cube reloading label " + hud());
+          const bar = api.player.scene.children.getByName("reload-bar");
+          check(!!(bar && bar.visible), "reload bar hidden during reload");
+          const blocked = api.shots.length;
+          api.tryFire(api.player.scene);
+          check(api.shots.length === blocked, "cube fired during reload");
+          api.tickWeaponClock(cfg.GUN_RELOAD_MS - 1);
+          check(api.reloading === true, "cube reload ended early");
+          api.tickWeaponClock(1);
+          check(api.reloading === false && api.magRounds === Math.min(cfg.GUN_MAG_SIZE, api.ammo) && api.magRounds > 0, "cube mag after reload " + api.magRounds + " ammo " + api.ammo);
+          check(heard.indexOf("reload") >= 0 && heard.indexOf("reloadDone") >= 0, "cube reload sfx");
+          check(!(bar && bar.visible), "reload bar stayed up");
+          check(this.bootFloor(2), "floor 2 did not boot");
+          check(!!openKind("gun") && api.magRounds === cfg.GUN_MAG_SIZE && hud().indexOf("Mag 16/16") >= 0, "floor 2 cube hud " + hud());
+          check(this.bootFloor(3), "floor 3 did not boot");
+          const cabs = api.cabinets.map(function (cab) {
+            return { kind: cab.getData("kind"), x: cab.x };
+          });
+          let plasmaX = -1;
+          let earlyAmmo = 0;
+          let lateAmmo = 0;
+          for (let i = 0; i < cabs.length; i += 1) {
+            if (cabs[i].kind === "plasma") {
+              plasmaX = cabs[i].x;
+            }
+          }
+          for (let i = 0; i < cabs.length; i += 1) {
+            if (cabs[i].kind !== "ammo") {
+              continue;
+            }
+            if (cabs[i].x > plasmaX) {
+              lateAmmo += 1;
+            } else {
+              earlyAmmo += 1;
+            }
+          }
+          check(plasmaX > 0 && lateAmmo === 0, "floor 3 still shows ammo after plasma (" + lateAmmo + ")");
+          check(earlyAmmo > 0, "floor 3 cube gun lost its ammo cabinets");
+          const plasma = openKind("plasma");
+          check(!!plasma && api.hasPlasma && !api.hasGun && !api.reloading, "plasma equipped");
+          check(hud() === "∞" && hud().indexOf("Mag") < 0, "plasma hud " + hud());
+          const ammoHeld = api.ammo;
+          const plasmaShots = api.shots.length;
+          api.tryFire(api.player.scene);
+          check(api.fireCooldown === cfg.PLASMA_COOLDOWN_MS, "plasma cooldown " + api.fireCooldown);
+          check(api.shots.length === plasmaShots + 1 && api.ammo === ammoHeld && !api.reloading, "plasma shot did not need ammo");
+          api.tryFire(api.player.scene);
+          check(api.shots.length === plasmaShots + 1, "plasma fired inside the 2s wait");
+          api.tickWeaponClock(cfg.PLASMA_COOLDOWN_MS - 1);
+          api.tryFire(api.player.scene);
+          check(api.shots.length === plasmaShots + 1, "plasma fired at 1999ms");
+          api.tickWeaponClock(1);
+          api.tryFire(api.player.scene);
+          check(api.shots.length === plasmaShots + 2 && api.ammo === ammoHeld, "plasma ready after 2s");
+          check(this.bootFloor(4), "floor 4 did not boot");
+          check(!!openKind("wave") && api.hasWave && api.ammo === cfg.WAVE_MAX_AMMO && api.magRounds === cfg.WAVE_MAG_SIZE, "wave load " + api.ammo + "/" + api.magRounds);
+          check(hud().indexOf("Mag 12/12") >= 0 && hud().indexOf("Ammo 16") >= 0, "wave hud " + hud());
+          const wavePickup = openKind("ammo");
+          check(!!wavePickup && api.ammo > 16, "wave ammo stacks past 16 (" + api.ammo + ")");
+          const waveBefore = api.shots.length;
+          const waveAmmo = api.ammo;
+          for (let n = 0; n < cfg.WAVE_MAG_SIZE; n += 1) {
+            api.tickWeaponClock(cfg.FIRE_COOLDOWN_MS);
+            api.tryFire(api.player.scene);
+          }
+          check(api.shots.length === waveBefore + cfg.WAVE_MAG_SIZE, "wave shots " + (api.shots.length - waveBefore));
+          check(waveAmmo > 16 && api.reloading === true && api.ammo === waveAmmo - cfg.WAVE_MAG_SIZE && api.ammo > 0, "wave reload with reserve " + api.ammo);
+          check(Math.abs(api.reloadMs - cfg.WAVE_RELOAD_MS) < 1, "wave reload is 1s (" + api.reloadMs + ")");
+          check(hud().indexOf("Reloading") >= 0, "wave reloading label");
+          const waveBlocked = api.shots.length;
+          api.tryFire(api.player.scene);
+          check(api.shots.length === waveBlocked, "wave fired during reload");
+          api.tickWeaponClock(cfg.WAVE_RELOAD_MS);
+          check(!api.reloading && api.magRounds === Math.min(cfg.WAVE_MAG_SIZE, api.ammo), "wave mag refilled " + api.magRounds);
+          check(heard.indexOf("reload") >= 0 && heard.indexOf("reloadDone") >= 0, "wave reload sfx");
+        } finally {
+          window.VertiXe.audio.playSound = orig;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditBoots: function () {
+        const fail = [];
+        for (let floor = 1; floor <= 4; floor += 1) {
+          const ok = this.bootFloor(floor);
+          const st = this.state();
+          if (!ok || !api.player || st.floor !== floor) {
+            fail.push("floor " + floor + " did not boot");
+          }
         }
         return { ok: fail.length === 0, failures: fail };
       }

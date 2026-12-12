@@ -603,6 +603,12 @@
     } else if (name === "drill") {
       tone({ type: "sawtooth", from: 90, to: 40, dur: 0.16, vol: v * 0.5 });
       tone({ type: "square", from: 140, to: 70, dur: 0.1, vol: v * 0.28, delay: 0.04 });
+    } else if (name === "reload") {
+      tone({ type: "square", from: 220, to: 110, dur: 0.07, vol: v * 0.42 });
+      tone({ type: "square", from: 160, to: 80, dur: 0.06, vol: v * 0.28, delay: 0.06 });
+    } else if (name === "reloadDone") {
+      tone({ type: "square", from: 540, to: 820, dur: 0.06, vol: v * 0.4 });
+      tone({ type: "sine", from: 880, to: 880, dur: 0.08, vol: v * 0.32, delay: 0.05 });
     }
   }
 

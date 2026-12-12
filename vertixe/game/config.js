@@ -201,7 +201,13 @@
 
   // How long VertiXe must wait between cube shots, in milliseconds.
   // Holding E (or the Fire button) keeps firing at this pace.
+  // The Wave Gun uses this same pace. The Plasma Gun does not.
   const FIRE_COOLDOWN_MS = 240;
+
+  // Black Cube Gun magazine. Sixteen shots, then an automatic reload.
+  // Total ammo is separate and can climb past a full magazine.
+  const GUN_MAG_SIZE = 16;
+  const GUN_RELOAD_MS = 1000;
 
   // The cube itself. Speed is pixels per second. Life is how long it flies.
   // The projectile stays a small black cube. The gun he holds is the pistol icon.
@@ -725,7 +731,7 @@
   const F3_BOSS_DOOR_X = 16200;
   const F3_ARENA_SPAN = 1180;
 
-  const CORE_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Plasma Gun waits 2 seconds     Pause: P or Esc     Mute: M     Music: N";
+  const CORE_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nPlasma Gun: unlimited, 2 seconds per shot, no ammo     Pause: P or Esc     Mute: M     Music: N";
 
   // ------------------------------------------------------------
   // Floor 4, the Mutation Facility
@@ -740,16 +746,31 @@
   const OOZE_SLOW_MS = 3000;
   const OOZE_SLOW_FACTOR = 0.35;
   const WAVE_DAMAGE = 35;
+  // Kept so older checks can still read it. Firing no longer waits this long
+  // between shots. The magazine reload below replaced that pause.
   const WAVE_COOLDOWN_MS = 1200;
+  // Shots the Wave Gun cabinet hands over. Pickups and clone drops stack past it.
   const WAVE_MAX_AMMO = 16;
+  const WAVE_MAG_SIZE = 12;
+  const WAVE_RELOAD_MS = 1000;
   const WAVE_SPEED = 480;
   const WAVE_LIFE_MS = 980;
   const WAVE_W = 36;
   const WAVE_H = 14;
   const CLONE_AMMO_DROP = 2;
+  // Boss-wave clones use a familiar body and this small health pool.
+  // 18 to 30 falls in one Wave Gun shot, or one to two Ooze punches.
   const CLONE_HP = 18;
   const CLONE_DAMAGE = 12;
   const CLONE_SCORE = 20;
+  const PRIME_CLONE_KINDS = ["rookie", "junior", "gear", "power", "power-junior"];
+  const CLONE_HP_FOR = {
+    rookie: 18,
+    junior: 20,
+    gear: 24,
+    power: 26,
+    "power-junior": 30
+  };
   const POWER_JUNIOR_HP = 60;
   const POWER_JUNIOR_SCORE = 55;
   const PRIME_MAX_HP = 300;
@@ -805,8 +826,8 @@
 
   const HINT_BAR_HEIGHT = 58;
 
-  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Pause: P or Esc     Mute: M     Music: N     Touch controls (T)";
-  const FACTORY_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Ratchet: hold F, release to swing\nFire: hold E     Punch opens cabinets     Pause: P or Esc     Mute: M     Music: N";
+  const KEYBOARD_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Black Cube Gun: 16 shots, then a 1s reload     Pause: P or Esc     Mute: M     Music: N";
+  const FACTORY_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Ratchet: hold F, release to swing\nFire: hold E     Black Cube Gun reloads after 16 shots (1s)     Pause: P or Esc     Mute: M     Music: N";
   const TOUCH_HINT = "Left, Right, Punch, Jump, Fire     Punch opens cabinets\nPause: P or Esc     Mute: M     Music: N     Touch controls (T)     Keys work too";
 
 
@@ -869,6 +890,8 @@
     GUN_STARTING_AMMO: GUN_STARTING_AMMO,
     RESPAWN_MIN_AMMO: RESPAWN_MIN_AMMO,
     FIRE_COOLDOWN_MS: FIRE_COOLDOWN_MS,
+    GUN_MAG_SIZE: GUN_MAG_SIZE,
+    GUN_RELOAD_MS: GUN_RELOAD_MS,
     CUBE_SIZE: CUBE_SIZE,
     CUBE_SPEED: CUBE_SPEED,
     CUBE_LIFE_MS: CUBE_LIFE_MS,
@@ -1094,6 +1117,8 @@
     WAVE_DAMAGE: WAVE_DAMAGE,
     WAVE_COOLDOWN_MS: WAVE_COOLDOWN_MS,
     WAVE_MAX_AMMO: WAVE_MAX_AMMO,
+    WAVE_MAG_SIZE: WAVE_MAG_SIZE,
+    WAVE_RELOAD_MS: WAVE_RELOAD_MS,
     WAVE_SPEED: WAVE_SPEED,
     WAVE_LIFE_MS: WAVE_LIFE_MS,
     WAVE_W: WAVE_W,
@@ -1102,6 +1127,8 @@
     CLONE_HP: CLONE_HP,
     CLONE_DAMAGE: CLONE_DAMAGE,
     CLONE_SCORE: CLONE_SCORE,
+    PRIME_CLONE_KINDS: PRIME_CLONE_KINDS,
+    CLONE_HP_FOR: CLONE_HP_FOR,
     POWER_JUNIOR_HP: POWER_JUNIOR_HP,
     POWER_JUNIOR_SCORE: POWER_JUNIOR_SCORE,
     PRIME_MAX_HP: PRIME_MAX_HP,
