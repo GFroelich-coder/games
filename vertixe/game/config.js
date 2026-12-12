@@ -728,6 +728,42 @@
   const CORE_HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: Shift or F (opens cabinets)\nFire: hold E     Plasma Gun waits 2 seconds     Pause: P or Esc     Mute: M     Music: N";
 
   // ------------------------------------------------------------
+  // Floor 4, the Mutation Facility
+  //
+  // 250 HP is Quadra's rescue added to the Power Core's 200.
+  // A bounce pad's launch speed is sqrt(2) times a normal jump, so the
+  // hop is about twice as high (height grows with speed squared).
+  // ------------------------------------------------------------
+
+  const F4_MAX_HEALTH = 250;
+  const OOZE_DAMAGE = 25;
+  const OOZE_SLOW_MS = 3000;
+  const OOZE_SLOW_FACTOR = 0.35;
+  const WAVE_DAMAGE = 35;
+  const WAVE_COOLDOWN_MS = 1200;
+  const WAVE_MAX_AMMO = 16;
+  const WAVE_SPEED = 480;
+  const WAVE_LIFE_MS = 980;
+  const WAVE_W = 36;
+  const WAVE_H = 14;
+  const CLONE_AMMO_DROP = 2;
+  const CLONE_HP = 18;
+  const CLONE_DAMAGE = 12;
+  const CLONE_SCORE = 20;
+  const POWER_JUNIOR_HP = 60;
+  const POWER_JUNIOR_SCORE = 55;
+  const PRIME_MAX_HP = 300;
+  const PRIME_SCORE = 1750;
+  const PRIME_W = 132;
+  const PRIME_H = 118;
+  const PRIME_STUCK_MIN_MS = 2000;
+  const PRIME_STUCK_MAX_MS = 4000;
+  const PRIME_CLONE_MIN = 1;
+  const PRIME_CLONE_MAX = 4;
+  const BOUNCE_VELOCITY = -871;
+  const DNA_KEY_TOTAL = 3;
+
+  // ------------------------------------------------------------
   // Level size
   //
   // The old lobby was 4480 pixels wide. This floor is about three times that,
@@ -1051,6 +1087,33 @@
     F3_BOSS_DOOR_X: F3_BOSS_DOOR_X,
     F3_ARENA_SPAN: F3_ARENA_SPAN,
     CORE_HINT: CORE_HINT,
+    F4_MAX_HEALTH: F4_MAX_HEALTH,
+    OOZE_DAMAGE: OOZE_DAMAGE,
+    OOZE_SLOW_MS: OOZE_SLOW_MS,
+    OOZE_SLOW_FACTOR: OOZE_SLOW_FACTOR,
+    WAVE_DAMAGE: WAVE_DAMAGE,
+    WAVE_COOLDOWN_MS: WAVE_COOLDOWN_MS,
+    WAVE_MAX_AMMO: WAVE_MAX_AMMO,
+    WAVE_SPEED: WAVE_SPEED,
+    WAVE_LIFE_MS: WAVE_LIFE_MS,
+    WAVE_W: WAVE_W,
+    WAVE_H: WAVE_H,
+    CLONE_AMMO_DROP: CLONE_AMMO_DROP,
+    CLONE_HP: CLONE_HP,
+    CLONE_DAMAGE: CLONE_DAMAGE,
+    CLONE_SCORE: CLONE_SCORE,
+    POWER_JUNIOR_HP: POWER_JUNIOR_HP,
+    POWER_JUNIOR_SCORE: POWER_JUNIOR_SCORE,
+    PRIME_MAX_HP: PRIME_MAX_HP,
+    PRIME_SCORE: PRIME_SCORE,
+    PRIME_W: PRIME_W,
+    PRIME_H: PRIME_H,
+    PRIME_STUCK_MIN_MS: PRIME_STUCK_MIN_MS,
+    PRIME_STUCK_MAX_MS: PRIME_STUCK_MAX_MS,
+    PRIME_CLONE_MIN: PRIME_CLONE_MIN,
+    PRIME_CLONE_MAX: PRIME_CLONE_MAX,
+    BOUNCE_VELOCITY: BOUNCE_VELOCITY,
+    DNA_KEY_TOTAL: DNA_KEY_TOTAL,
     VIEW_WIDTH: VIEW_WIDTH,
     VIEW_HEIGHT: VIEW_HEIGHT,
     WORLD_HEIGHT: WORLD_HEIGHT,

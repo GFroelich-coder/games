@@ -1,5 +1,6 @@
 // VertiXe. Floor 1 is the lobby laboratory. Floor 2 is the factory.
-// Floor 3 is the Power Core. Each floor starts him with his fists.
+// Floor 3 is the Power Core. Floor 4 is the Mutation Facility.
+// Each floor starts him with his fists.
 // A file cabinet can hand him the Black Cube Gun. On Floor 2, another cabinet
 // hands him the Gear Ratchet, which replaces the fist. On Floor 3 he finds the
 // gun, the ratchet, and then the Plasma Gun, which replaces the cube gun.
@@ -20,9 +21,9 @@
     return;
   }
 
-  // Shared modules. config.js, audio.js, textures.js, test-hook.js, and title.js load first.
+  // Shared modules. config, audio, textures, floor 4, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.title || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.floor4 || !VX.title || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -338,6 +339,8 @@
   const makeRookieTexture = VX.textures.makeRookieTexture;
   const makeGearRookieTexture = VX.textures.makeGearRookieTexture;
   const makePowerRookieTexture = VX.textures.makePowerRookieTexture;
+  const makePowerJuniorTexture = VX.textures.makePowerJuniorTexture;
+  const makeCloneTexture = VX.textures.makeCloneTexture;
   const makePlasmaTexture = VX.textures.makePlasmaTexture;
   const makeJuniorTexture = VX.textures.makeJuniorTexture;
   const makeRatchetTexture = VX.textures.makeRatchetTexture;
@@ -624,6 +627,7 @@
   let activeFloor = 1;
   let f2Built = null;
   let f3Built = null;
+  let f4Built = null;
   let spikeStrips = [];
   let hangingSpecs = [];
   let climbGears = [];
@@ -649,6 +653,8 @@
   let chargeMeter = null;
   let activePunchRange = PUNCH_RANGE;
   let hasPlasma = false;
+  let hasOoze = false;
+  let hasWave = false;
   let panelMode = "green";
   let panelContact = false;
   let panelTickMs = 0;
@@ -668,6 +674,9 @@
   function readUnlocked() {
     try {
       const n = parseInt(window.localStorage.getItem(UNLOCK_KEY), 10);
+      if (n >= 4) {
+        return 4;
+      }
       if (n >= 3) {
         return 3;
       }
@@ -967,7 +976,29 @@
   }
 
   function applyFloor(id) {
-    activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
+    activeFloor = id === 4 ? 4 : id === 3 ? 3 : id === 2 ? 2 : 1;
+    if (activeFloor === 4) {
+      const built = VX.floor4.build();
+      f4Built = built;
+      PHASE2_X = built.phase2;
+      PHASE3_X = built.phase3;
+      BOSS_CP_X = built.bossCp;
+      BOSS_DOOR_X = built.door;
+      ARENA_LEFT = built.arenaLeft;
+      ARENA_RIGHT = built.arenaRight;
+      LIFT_X = built.liftX;
+      WORLD_WIDTH = built.world;
+      SOLIDS = built.solids;
+      ROOKIE_SPOTS = built.rookies;
+      CABINETS = built.cabinets;
+      CHECKPOINT_SPOTS = built.checkpoints;
+      const pick = Math.floor(Math.random() * built.kittens.length);
+      KITTEN_SPOT = built.kittens[pick];
+      hangingSpecs = built.hanging;
+      climbGears = built.gears;
+      MAX_HEALTH = C.F4_MAX_HEALTH;
+      return;
+    }
     if (activeFloor === 3) {
       const built = buildFloor3();
       PHASE2_X = built.phase2;
@@ -1203,11 +1234,38 @@
     return String(Math.round(n));
   }
 
+  function textureAlreadyQueued(scene, key) {
+    if (scene.textures.exists(key)) {
+      return true;
+    }
+    const scenes = scene.game && scene.game.scene ? scene.game.scene.scenes : [];
+    for (let s = 0; s < scenes.length; s += 1) {
+      const loader = scenes[s].load;
+      if (!loader) {
+        continue;
+      }
+      const buckets = [loader.list, loader.inflight, loader.queue];
+      for (let b = 0; b < buckets.length; b += 1) {
+        const bucket = buckets[b];
+        const entries = bucket && (bucket.list || bucket.entries);
+        if (!entries) {
+          continue;
+        }
+        for (let i = 0; i < entries.length; i += 1) {
+          if (entries[i] && entries[i].key === key) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   function preload() {
-    if (!this.textures.exists("hen-sit")) {
+    if (!textureAlreadyQueued(this, "hen-sit")) {
       this.load.image("hen-sit", "../assets/henfish-sitting.webp");
     }
-    if (!this.textures.exists("hen-run")) {
+    if (!textureAlreadyQueued(this, "hen-run")) {
       this.load.image("hen-run", "../assets/henfish-pounce.webp");
     }
   }
@@ -1400,6 +1458,11 @@
         spots.push(["kitten-spot", f3Built.kittens[i].x, f3Built.kittens[i].platformTop]);
       }
     }
+    if (activeFloor === 4 && f4Built) {
+      for (let i = 0; i < f4Built.kittens.length; i += 1) {
+        spots.push(["kitten-spot", f4Built.kittens[i].x, f4Built.kittens[i].platformTop]);
+      }
+    }
     for (let i = 0; i < spots.length; i += 1) {
       if (!platformUnder(spots[i][1], spots[i][2])) {
         console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
@@ -1472,7 +1535,7 @@
     const bar = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT - HINT_BAR_HEIGHT / 2, VIEW_WIDTH, HINT_BAR_HEIGHT, 0x090b10, 0.78);
     bar.setScrollFactor(0);
     bar.setDepth(20);
-    const hintCopy = activeFloor === 3 ? CORE_HINT : activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
+    const hintCopy = activeFloor === 4 ? VX.floor4.HINT : activeFloor === 3 ? CORE_HINT : activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
     hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, hintCopy, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -1840,12 +1903,18 @@
   }
 
   function addAmmo(amount) {
-    const n = Math.round(amount);
+    let n = Math.round(amount);
     if (n <= 0) {
       return 0;
     }
+    if (activeFloor === 4) {
+      n = Math.min(n, Math.max(0, C.WAVE_MAX_AMMO - ammo));
+      if (n <= 0) {
+        return 0;
+      }
+    }
     ammo += n;
-    if (hasGun) {
+    if (hasGun || hasWave) {
       updateAmmoHud();
     }
     return n;
@@ -1922,18 +1991,45 @@
     if (kind === "power") {
       return POWER_ROOKIE_SCORE;
     }
+    if (kind === "power-junior") {
+      return C.POWER_JUNIOR_SCORE;
+    }
+    if (kind === "clone") {
+      return C.CLONE_SCORE;
+    }
     return ROOKIE_SCORE;
   }
 
   function rookieMoveSpeed(rookie) {
     const scale = rookie.kind === "junior" ? JUNIOR_SPEED_MULT : 1;
     const mode = rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED;
-    return BASE_RUN_SPEED * mode * scale;
+    let speed = BASE_RUN_SPEED * mode * scale;
+    if (rookie.slowMs > 0) {
+      speed *= C.OOZE_SLOW_FACTOR;
+    }
+    return speed;
+  }
+
+  function tickEnemySlow(rookie, delta) {
+    if (!rookie.slowMs) {
+      return;
+    }
+    rookie.slowMs = Math.max(0, rookie.slowMs - delta);
+    if (!rookie.ooze) {
+      return;
+    }
+    const sprite = rookie.sprite;
+    const feet = sprite.body ? sprite.body.bottom : sprite.y + ROOKIE_SIZE / 2;
+    rookie.ooze.setPosition(sprite.x, feet - 6);
+    const now = sprite.scene && sprite.scene.time ? sprite.scene.time.now : 0;
+    const pulse = 0.55 + 0.4 * Math.abs(Math.sin(now / 90));
+    rookie.ooze.setVisible(rookie.slowMs > 0);
+    rookie.ooze.setAlpha(rookie.slowMs > 0 ? pulse : 0);
   }
 
   function spawnRookie(scene, solids, spot) {
     const kind = spot.kind || "rookie";
-    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : kind === "power" ? "power-rookie" : "rookie";
+    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : kind === "power" ? "power-rookie" : kind === "power-junior" ? "power-junior" : kind === "clone" ? "mutant-clone" : "rookie";
     const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
     const sprite = scene.physics.add.sprite(spot.x, spawnY, texture);
     sprite.setCollideWorldBounds(true);
@@ -1963,7 +2059,7 @@
       mode: "patrol",
       turnLock: 0,
       runTime: 0,
-      hp: ROOKIE_MAX_HP,
+      hp: kind === "power-junior" ? C.POWER_JUNIOR_HP : kind === "clone" ? C.CLONE_HP : ROOKIE_MAX_HP,
       flash: 0,
       hitPush: 0,
       pushDir: 1,
@@ -1998,7 +2094,9 @@
       meterBack: null,
       meterFill: null,
       safeHold: false,
-      shotWait: kind === "power" ? 400 : 0
+      shotWait: kind === "power" || kind === "power-junior" ? 400 : 0,
+      slowMs: 0,
+      ooze: null
     });
     const made = rookies[rookies.length - 1];
     if (kind === "gear") {
@@ -2062,6 +2160,10 @@
   }
 
   function addBlocksterCage(scene) {
+    if (activeFloor === 4) {
+      VX.floor4.addCage(scene);
+      return;
+    }
     if (activeFloor === 3) {
       addQuadraCage(scene);
       return;
@@ -2158,7 +2260,7 @@
 
   function finishCageBreak(scene) {
     blockster.state = "talk";
-    blockster.timer = blockster.who === "quadra" ? QUADRA_TALK_MS : blockster.who === "edge" ? EDGE_TALK_MS : BLOCKSTER_TALK_MS;
+    blockster.timer = blockster.who === "rhombo" ? VX.floor4.TALK_MS : blockster.who === "quadra" ? QUADRA_TALK_MS : blockster.who === "edge" ? EDGE_TALK_MS : BLOCKSTER_TALK_MS;
     blockster.talked = true;
     blockster.sprite.setDepth(8);
     blockster.left.setDepth(9);
@@ -2168,7 +2270,7 @@
       x: blockster.freeX,
       duration: 260
     });
-    const line = blockster.who === "quadra" ? blockster.line : blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
+    const line = blockster.who === "rhombo" ? blockster.line : blockster.who === "quadra" ? blockster.line : blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
     showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, line, "mid");
     playSound("rescue");
   }
@@ -2196,8 +2298,8 @@
       blockster.timer -= delta;
       if (blockster.timer <= 0) {
         clearSpeech();
-        const banner = blockster.who === "quadra" ? QUADRA_RESCUED_TEXT : blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
-        const bannerColor = blockster.who === "quadra" ? "#3cba6a" : blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
+        const banner = blockster.who === "rhombo" ? VX.floor4.RESCUED_TEXT : blockster.who === "quadra" ? QUADRA_RESCUED_TEXT : blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
+        const bannerColor = blockster.who === "rhombo" ? "#d7b3ff" : blockster.who === "quadra" ? "#3cba6a" : blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
         floatText(scene, x, blockster.baseY - 70, banner, bannerColor, 18);
         blockster.state = "banner";
         blockster.timer = LIFT_AFTER_RESCUE_MS;
@@ -3322,6 +3424,10 @@
   }
 
   function addBoss(scene) {
+    if (activeFloor === 4) {
+      VX.floor4.addBoss(scene);
+      return;
+    }
     if (activeFloor === 3) {
       addCoilBoss(scene);
       return;
@@ -3493,7 +3599,7 @@
   }
 
   function addBossBar(scene) {
-    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 3 ? "TESLA COIL" : activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
+    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 4 ? "MUTANT PRIME" : activeFloor === 3 ? "TESLA COIL" : activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
       fontFamily: FONT,
       fontSize: "13px",
       fontStyle: "bold",
@@ -3509,7 +3615,7 @@
     fill.setOrigin(0, 0.5);
     fill.setScrollFactor(0);
     fill.setDepth(27);
-    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 4 ? C.PRIME_MAX_HP : activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -3596,6 +3702,9 @@
   }
 
   function damageBoss(kind) {
+    if (boss && boss.kind === "mutant") {
+      return VX.floor4.damagePrime(kind);
+    }
     if (boss && boss.kind === "coil") {
       return false;
     }
@@ -3628,6 +3737,10 @@
 
   function beginBossDefeat(scene) {
     if (!boss || boss.beaten) {
+      return;
+    }
+    if (boss.kind === "mutant") {
+      VX.floor4.beginDefeat(scene);
       return;
     }
     boss.beaten = true;
@@ -3736,7 +3849,7 @@
     if (!boss || boss.started || boss.beaten) {
       return;
     }
-    if ((activeFloor === 2 || activeFloor === 3) && !puzzleSolved) {
+    if ((activeFloor === 2 || activeFloor === 3 || activeFloor === 4) && !puzzleSolved) {
       return;
     }
     if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
@@ -4006,6 +4119,10 @@
     }
     if (boss.kind === "coil") {
       updateCoilBoss(scene, delta, time);
+      return;
+    }
+    if (boss.kind === "mutant") {
+      VX.floor4.updateBoss(scene, delta, time);
       return;
     }
     if (boss.flash > 0) {
@@ -4364,7 +4481,7 @@
         if (!validBoardRow(row)) {
           continue;
         }
-        const floor = row.floor === 3 ? 3 : row.floor === 2 ? 2 : 1;
+        const floor = row.floor === 4 ? 4 : row.floor === 3 ? 3 : row.floor === 2 ? 2 : 1;
         const at = typeof row.at === "number" && isFinite(row.at) ? row.at : 0;
         const id = typeof row.id === "number" && isFinite(row.id) ? row.id : at;
         clean.push({
@@ -4422,7 +4539,7 @@
       timeMs: Math.max(0, Math.round(timeMs)),
       at: id,
       id: id,
-      floor: activeFloor === 3 ? 3 : activeFloor === 2 ? 2 : 1,
+      floor: activeFloor === 4 ? 4 : activeFloor === 3 ? 3 : activeFloor === 2 ? 2 : 1,
       date: scoreDateNow()
     });
     const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
@@ -4498,7 +4615,7 @@
   function applyTouchVisibility() {
     for (let i = 0; i < touchButtons.length; i += 1) {
       const button = touchButtons[i];
-      const show = !!touchOn && (button.kind !== "fire" || hasGun || hasPlasma);
+      const show = !!touchOn && (button.kind !== "fire" || hasGun || hasPlasma || hasWave);
       if (button.shown === show) {
         continue;
       }
@@ -5192,7 +5309,12 @@
     puzzleGate = null;
     hasGun = false;
     hasPlasma = false;
+    hasOoze = false;
+    hasWave = false;
     hasRatchet = false;
+    if (VX.floor4) {
+      VX.floor4.reset();
+    }
     panelMode = "green";
     panelContact = false;
     panelTickMs = 0;
@@ -5336,7 +5458,9 @@
     }
     syncSettingsFromStorage();
     checkLevelSpots();
-    if (activeFloor === 3) {
+    if (activeFloor === 4) {
+      VX.floor4.draw(scene);
+    } else if (activeFloor === 3) {
       drawCore(scene);
     } else if (activeFloor === 2) {
       drawFactory(scene);
@@ -5401,6 +5525,8 @@
     makeGearRookieTexture(scene);
     makeJuniorTexture(scene);
     makePowerRookieTexture(scene);
+    makePowerJuniorTexture(scene);
+    makeCloneTexture(scene);
     makePlasmaTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
@@ -5417,6 +5543,10 @@
       addSpikes(scene);
       addCorePanels(scene);
       addPowerPuzzle(scene);
+    }
+    if (activeFloor === 4) {
+      addSpikes(scene);
+      VX.floor4.spawn(scene);
     }
     scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
@@ -6311,6 +6441,8 @@
     } else if (kind === "plasma") {
       grantPlasma();
       floatText(scene, x, y, "Plasma Gun", "#ffe14a");
+    } else if (kind === "ooze" || kind === "wave") {
+      VX.floor4.grantCabinet(scene, kind, x, y);
     } else {
       const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
@@ -6320,12 +6452,18 @@
   }
 
   function hitRookie(rookie, kind, amountOverride, knockOverride) {
-    const amount = amountOverride == null ? (kind === "shot" ? SHOT_DAMAGE : PUNCH_DAMAGE) : amountOverride;
+    let amount = amountOverride == null ? (kind === "shot" ? SHOT_DAMAGE : PUNCH_DAMAGE) : amountOverride;
+    if (kind === "punch" && hasOoze && amountOverride == null) {
+      amount = C.OOZE_DAMAGE;
+    }
     const before = rookie.hp;
     const dealt = Math.min(before, amount);
     rookie.hp = Math.max(0, before - dealt);
     rookie.flash = ROOKIE_FLASH_MS;
     showDamage(rookie.sprite.scene, rookie.sprite.x, rookie.sprite.y - ROOKIE_SIZE / 2, dealt, "enemy");
+    if (kind === "punch" && hasOoze) {
+      VX.floor4.markSlow(rookie);
+    }
     if (rookie.hp <= 0) {
       beginDefeat(rookie);
       playSound("defeat");
@@ -6370,7 +6508,11 @@
       rookie.sprite.body.enable = false;
     }
     syncRookieData(rookie);
-    maybeDropAmmo(rookie);
+    if (rookie.kind === "clone") {
+      VX.floor4.onCloneDown(rookie);
+    } else {
+      maybeDropAmmo(rookie);
+    }
   }
 
   function maybeDropAmmo(rookie) {
@@ -6390,6 +6532,9 @@
     rookie.left.setVisible(false);
     rookie.right.setVisible(false);
     rookie.shadow.setVisible(false);
+    if (rookie.ooze) {
+      rookie.ooze.setVisible(false);
+    }
     if (rookie.meterBack) {
       rookie.meterBack.setVisible(false);
       rookie.meterFill.setVisible(false);
@@ -6427,6 +6572,10 @@
     rookie.didHit = false;
     rookie.knockSpeed = ROOKIE_HIT_KNOCKBACK;
     rookie.safeHold = false;
+    rookie.slowMs = 0;
+    if (rookie.ooze) {
+      rookie.ooze.setVisible(false);
+    }
     const sprite = rookie.sprite;
     sprite.setPosition(rookie.spawnX, rookie.spawnY);
     sprite.setVisible(true);
@@ -6499,6 +6648,10 @@
       return;
     }
     const dir = facing < 0 ? -1 : 1;
+    if (hasWave) {
+      VX.floor4.fireWave(scene);
+      return;
+    }
     if (hasPlasma) {
       fireCooldown = PLASMA_COOLDOWN_MS;
       const x = player.x + dir * (PLAYER_SIZE / 2 + PLASMA_W);
@@ -6573,8 +6726,11 @@
           if (rookies[r].state !== "live") {
             continue;
           }
+          if (shot.pierce && shot.hit && shot.hit[r]) {
+            continue;
+          }
           const sprite = rookies[r].sprite;
-          const half = shot.plasma ? PLASMA_W / 2 : CUBE_SIZE / 2;
+          const half = shot.wave ? C.WAVE_W / 2 : shot.plasma ? PLASMA_W / 2 : CUBE_SIZE / 2;
           if (Math.abs(x - sprite.x) < ROOKIE_SIZE / 2 + half &&
               Math.abs(y - sprite.y) < ROOKIE_SIZE / 2 + half) {
             if (shot.damage) {
@@ -6582,17 +6738,31 @@
             } else {
               hitRookie(rookies[r], "shot");
             }
-            remove = true;
-            break;
+            if (shot.pierce) {
+              if (!shot.hit) {
+                shot.hit = {};
+              }
+              shot.hit[r] = true;
+            } else {
+              remove = true;
+              break;
+            }
           }
         }
       }
-      if (!remove && !shot.foe && boss) {
-        const half = CUBE_SIZE / 2;
+      if (!remove && !shot.foe && boss && !(shot.pierce && shot.hitBoss)) {
+        const half = shot.wave ? C.WAVE_W / 2 : CUBE_SIZE / 2;
         const hit = Math.abs(x - boss.x) < (boss.w || BOSS_W) / 2 + half &&
           Math.abs(y - boss.y) < (boss.h || BOSS_H) / 2 + half;
-        if (hit && damageBoss("shot")) {
-          remove = true;
+        if (hit) {
+          const landed = damageBoss("shot");
+          if (shot.pierce) {
+            if (landed) {
+              shot.hitBoss = true;
+            }
+          } else if (landed) {
+            remove = true;
+          }
         }
       }
       if (!remove && shotHitsSwitch(x, y)) {
@@ -6653,7 +6823,7 @@
     kitten.state = "found";
     kitten.timer = 0;
     kitten.sprite.y = kitten.baseY;
-    const lines = activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
+    const lines = activeFloor === 4 ? VX.floor4.CAT_LINES : activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
     const line = lines[Math.floor(Math.random() * lines.length)];
     kitten.line = line;
     showKittenBubble(scene, line);
@@ -6720,6 +6890,13 @@
       return;
     }
     if (kitten.state === "found") {
+      if (activePerch && activePerch.state !== "firm" && activePerch.state !== "gone") {
+        return;
+      }
+      kitten.timer += delta;
+      if (kitten.timer >= KITTEN_TALK_MS) {
+        beginKittenRun(scene);
+      }
       return;
     }
     if (kitten.state === "talk") {
@@ -6784,6 +6961,10 @@
   }
 
   function destroyRookie(rookie) {
+    if (rookie.ooze) {
+      rookie.ooze.destroy();
+      rookie.ooze = null;
+    }
     rookie.sprite.destroy();
     rookie.left.destroy();
     rookie.right.destroy();
@@ -6916,8 +7097,15 @@
 
   function updateRookie(rookie, delta) {
     const sprite = rookie.sprite;
+    tickEnemySlow(rookie, delta);
     if (sprite.y > GROUND_TOP + 90) {
       beginDefeat(rookie);
+      return;
+    }
+    if (rookie.kind === "clone") {
+      VX.floor4.driveClone(rookie, delta);
+      paintRookieFlash(rookie);
+      syncRookieData(rookie);
       return;
     }
     if (holdRookieForSafety(rookie)) {
@@ -7003,7 +7191,7 @@
       sprite.setVelocityX(rookie.airDir * speed);
     } else if (!grounded) {
       sprite.setVelocityX(0);
-    } else if (rookie.kind === "power") {
+    } else if (rookie.kind === "power" || rookie.kind === "power-junior") {
       steerPowerRookie(rookie, delta);
     } else if (rookie.mode === "chase") {
       if (rookie.air && rookie.leftGround) {
@@ -7233,7 +7421,7 @@
       }
       const sprite = rookies[i].sprite;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : rookies[i].kind === "power" ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
+        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : rookies[i].kind === "clone" ? C.CLONE_DAMAGE : ROOKIE_DAMAGE;
         return { x: sprite.x, damage: damage };
       }
     }
@@ -7485,7 +7673,7 @@
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
       const y = top + 26 + i * 24;
-      const floorLabel = row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
+      const floorLabel = row.floor === 4 ? "Floor 4" : row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
       const isLatest = !!(latest && row.id === latest.id);
       if (isLatest) {
         latestRank = i;
@@ -7643,6 +7831,8 @@
       writeUnlocked(2);
     } else if (activeFloor === 2) {
       writeUnlocked(3);
+    } else if (activeFloor === 3) {
+      writeUnlocked(4);
     }
     finalScore = pointsEarned() + timeBonusPoints();
     finalElapsedMs = runElapsedMs;
@@ -7665,7 +7855,7 @@
     dim.setDepth(80);
     dim.setInteractive();
     dim.setName("results-dim");
-    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 3 ? "Floor 3 Complete!" : activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
+    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 4 ? "Floor 4 Complete!" : activeFloor === 3 ? "Floor 3 Complete!" : activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
       fontFamily: FONT,
       fontSize: "34px",
       fontStyle: "bold",
@@ -7680,12 +7870,12 @@
     const rescued = scene.add.text(
       VIEW_WIDTH / 2,
       72,
-      activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
+      activeFloor === 4 ? VX.floor4.RESCUED_TEXT : activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
       {
         fontFamily: FONT,
         fontSize: "22px",
         fontStyle: "bold",
-        color: activeFloor === 3 ? "#3cba6a" : activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
+        color: activeFloor === 4 ? "#d7b3ff" : activeFloor === 3 ? "#3cba6a" : activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
       }
     );
     rescued.setOrigin(0.5);
@@ -7694,7 +7884,7 @@
 
     const clock = formatCountdown();
     const enemyLabel = activeFloor === 1 ? "Rookies" : "Enemies";
-    const bossLabel = activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
+    const bossLabel = activeFloor === 4 ? "Mutant Prime" : activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
     addResultLine(scene, 108, enemyLabel, shown(rookiePoints), "results-rookies", false);
     addResultLine(scene, 136, bossLabel, shown(bossPoints), "results-boss", false);
     addResultLine(scene, 164, "Secret", shown(secretScore), "results-secret", false);
@@ -7767,6 +7957,19 @@
       addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
         leaveToTitle(scene);
       });
+    } else if (activeFloor === 3) {
+      addResultsButton(scene, 140, buttonY, 220, "Continue to Floor 4", "continue-floor-4", 90, function () {
+        continueToFloor4(scene);
+      });
+      addResultsButton(scene, 390, buttonY, 150, "Play again", "play-again", 90, function () {
+        restartPlay(scene);
+      });
+      addResultsButton(scene, 590, buttonY, 170, "Leaderboard", "results-board-open", 90, function () {
+        openResultsBoard(scene);
+      });
+      addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
+        leaveToTitle(scene);
+      });
     } else {
       addResultsButton(scene, 250, buttonY, 180, "Play again", "play-again", 90, function () {
         restartPlay(scene);
@@ -7794,6 +7997,13 @@
     scene.scene.start("Play");
   }
 
+  function continueToFloor4(scene) {
+    writeUnlocked(4);
+    activeFloor = 4;
+    stopMusicLoop();
+    scene.scene.start("Play");
+  }
+
   function publishState(scene) {
     scene.registry.set("touchOn", !!touchOn);
     scene.registry.set("musicOn", !!musicOn);
@@ -7803,6 +8013,8 @@
     scene.registry.set("hasGun", !!hasGun);
     scene.registry.set("hasPlasma", !!hasPlasma);
     scene.registry.set("hasRatchet", !!hasRatchet);
+    scene.registry.set("hasOoze", !!hasOoze);
+    scene.registry.set("hasWave", !!hasWave);
     scene.registry.set("floor", activeFloor);
     scene.registry.set("maxHealth", MAX_HEALTH);
     scene.registry.set("cp", activeCp);
@@ -7916,7 +8128,7 @@
   }
 
   function addSpikes(scene) {
-    const rows = activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
+    const rows = activeFloor === 4 && f4Built ? f4Built.spikes : activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
     if (!rows) {
       return;
     }
@@ -8576,7 +8788,7 @@
       clearSpeech();
     }
     const gateX = puzzleGate.x == null ? F2_GATE_X + 16 : puzzleGate.x + puzzleGate.w / 2;
-    floatText(scene, gateX, GROUND_TOP - 180, activeFloor === 3 ? "Cell open!" : "Lock open!", "#ffe08a", 20);
+    floatText(scene, gateX, GROUND_TOP - 180, activeFloor === 4 || activeFloor === 3 ? "Cell open!" : "Lock open!", "#ffe08a", 20);
     const bits = [puzzleGate.visual, puzzleGate.bar, puzzleGate.label];
     scene.tweens.add({
       targets: bits,
@@ -8853,6 +9065,9 @@
     tickSquash(delta);
     updateKitten(scene, delta);
     updatePerch(scene, delta);
+    if (activeFloor === 4) {
+      VX.floor4.tick(scene, delta, time);
+    }
     tryStartBoss(scene);
     updateBoss(scene, delta, time);
     updateBlockster(time, delta);
@@ -8915,20 +9130,20 @@
     const extend = punchExtend();
     leftFist.setScale(1);
     rightFist.setScale(1);
-    leftFist.setFillStyle(0xd5e2f2, 1);
-    rightFist.setFillStyle(0xd5e2f2, 1);
+    leftFist.setFillStyle(hasOoze ? 0x3cff7a : 0xd5e2f2, 1);
+    rightFist.setFillStyle(hasOoze ? 0x3cff7a : 0xd5e2f2, 1);
     if (extend > 0) {
       const reach = (PUNCH_REACH + (hasRatchet ? RATCHET_BONUS_REACH * swingRatio : 0)) * extend;
       if (punchFacing < 0) {
         leftX -= reach;
         leftFist.setScale(1 + 0.35 * extend);
-        leftFist.setFillStyle(hasRatchet ? 0xf0c14a : 0xffffff, 1);
+        leftFist.setFillStyle(hasOoze ? 0xd4ff6a : (hasRatchet ? 0xf0c14a : 0xffffff), 1);
         leftFist.setDepth(9);
         rightFist.setDepth(7);
       } else {
         rightX += reach;
         rightFist.setScale(1 + 0.35 * extend);
-        rightFist.setFillStyle(hasRatchet ? 0xf0c14a : 0xffffff, 1);
+        rightFist.setFillStyle(hasOoze ? 0xd4ff6a : (hasRatchet ? 0xf0c14a : 0xffffff), 1);
         rightFist.setDepth(9);
         leftFist.setDepth(7);
       }
@@ -8939,13 +9154,13 @@
     leftFist.setPosition(leftX, y + bob);
     rightFist.setPosition(rightX, y - bob);
     const punching = punchTimer > 0;
-    if ((hasGun || hasPlasma) && !punching && !ratchetCharging) {
+    if ((hasGun || hasPlasma || hasWave) && !punching && !ratchetCharging) {
       const frontLeft = facing < 0;
       leftFist.setVisible(!frontLeft);
       rightFist.setVisible(frontLeft);
       heldGun.setVisible(true);
-      heldGun.setTexture(hasPlasma ? "plasma-icon" : "gun-icon");
-      if (hasPlasma && fireCooldown > 0) {
+      heldGun.setTexture(hasWave ? "wave-icon" : hasPlasma ? "plasma-icon" : "gun-icon");
+      if ((hasPlasma || hasWave) && fireCooldown > 0) {
         heldGun.setTint(0x6a6240);
       } else {
         heldGun.clearTint();
@@ -10181,7 +10396,16 @@
       squaresTouch: function () { return squaresTouch; },
       squashCooldown: function () { return squashCooldown; },
       startKitten: function () { return startKitten; },
+      startPunch: function () { return startPunch; },
       startRatchetSwing: function () { return startRatchetSwing; },
+      updateShots: function () { return updateShots; },
+      updateKitten: function () { return updateKitten; },
+      updateRescue: function () { return updateRescue; },
+      pickups: function () { return pickups; },
+      hasOoze: function () { return hasOoze; },
+      hasWave: function () { return hasWave; },
+      f4Built: function () { return f4Built; },
+      continueToFloor4: function () { return continueToFloor4; },
       stopMusicLoop: function () { return stopMusicLoop; },
       submitName: function () { return submitName; },
       timeBonusPoints: function () { return timeBonusPoints; },
@@ -10215,6 +10439,8 @@
       finalScore: function (value) { finalScore = value; },
       flashTimer: function (value) { flashTimer = value; },
       hasGun: function (value) { hasGun = value; },
+      hasOoze: function (value) { hasOoze = value; },
+      hasWave: function (value) { hasWave = value; },
       health: function (value) { health = value; },
       invincibleTimer: function (value) { invincibleTimer = value; },
       nameEntry: function (value) { nameEntry = value; },
@@ -10296,6 +10522,65 @@
       touchOn = deviceHasTouch(scene);
     }
   }
+
+  VX.floor4.install({
+    get activeFloor() { return activeFloor; },
+    get player() { return player; },
+    get rookies() { return rookies; },
+    get shots() { return shots; },
+    get boss() { return boss; },
+    set boss(value) { boss = value; },
+    get blockster() { return blockster; },
+    set blockster(value) { blockster = value; },
+    get puzzleGate() { return puzzleGate; },
+    set puzzleGate(value) { puzzleGate = value; },
+    get puzzleSolved() { return puzzleSolved; },
+    set puzzleSolved(value) { puzzleSolved = value; },
+    get solidsGroup() { return solidsGroup; },
+    get dynamicSolids() { return dynamicSolids; },
+    get ammo() { return ammo; },
+    set ammo(value) { ammo = value; },
+    get hasWave() { return hasWave; },
+    set hasWave(value) { hasWave = value; },
+    get hasOoze() { return hasOoze; },
+    set hasOoze(value) { hasOoze = value; },
+    get hasGun() { return hasGun; },
+    set hasGun(value) { hasGun = value; },
+    get hasPlasma() { return hasPlasma; },
+    set hasPlasma(value) { hasPlasma = value; },
+    get fireCooldown() { return fireCooldown; },
+    set fireCooldown(value) { fireCooldown = value; },
+    get facing() { return facing; },
+    get speech() { return speech; },
+    get gunIcon() { return gunIcon; },
+    playSound: playSound,
+    floatText: floatText,
+    showSpeech: showSpeech,
+    clearSpeech: clearSpeech,
+    showDamage: showDamage,
+    addAmmo: addAmmo,
+    showAmmoHud: showAmmoHud,
+    updateAmmoHud: updateAmmoHud,
+    applyTouchVisibility: applyTouchVisibility,
+    spawnRookie: spawnRookie,
+    spawnPickup: spawnPickup,
+    breakCage: breakCage,
+    popProfessor: popProfessor,
+    showBossBar: showBossBar,
+    hideBossBar: hideBossBar,
+    updateBossBar: updateBossBar,
+    updateRescue: updateRescue,
+    setMusicTrack: setMusicTrack,
+    openPuzzleGate: openPuzzleGate,
+    textureFor: textureFor,
+    awardBoss: function (points) {
+      bossPoints += points;
+      bossDefeated = true;
+      updateScoreHud();
+    },
+    arenaLeft: function () { return ARENA_LEFT; },
+    arenaRight: function () { return ARENA_RIGHT; }
+  });
 
   VX.title.install({
     get activeFloor() { return activeFloor; },
