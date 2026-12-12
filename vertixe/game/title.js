@@ -34,20 +34,42 @@
     X: ["1000001", "0100010", "0010100", "0001000", "0010100", "0100010", "1000001"]
   };
 
-  var HOW_TO_PLAY_TEXT = [
+  var HOW_CONTROLS_TITLE = "Controls";
+  var HOW_CONTROLS = [
     "Move: Arrow keys, or A and D",
-    "Jump: Up, W, or Space. Tap once. Hold to hop again each landing.",
-    "Punch: Shift or F. A punch also opens file cabinets.",
-    "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
-    "Fire the Black Cube Gun: hold E",
-    "Plasma Gun (Floor 3): unlimited yellow bolts, 2 seconds apart.",
-    "Floor 4: bounce pads, Ooze Gloves (25, slows), Wave Gun (35, pierces, 16 ammo).",
+    "Jump: Up, W, or Space",
+    "Tap once. Hold to hop again on each landing.",
+    "Punch: Shift or F",
+    "A punch also opens file cabinets.",
     "Pause: P or Esc",
-    "Mute sound effects: M",
-    "Music on or off: N",
-    "Show or hide touch controls: T",
-    "Touch screen: Left, Right, Punch, Jump, and Fire."
+    "Mute: M     Music: N",
+    "Touch controls: T",
+    "Touch: Left, Right, Punch, Jump, Fire"
   ].join("\n");
+  var HOW_WEAPONS_TITLE = "Floor Weapons, Reloads & Shortcuts";
+  var HOW_WEAPONS = [
+    "Black Cube Gun (Floors 1 and 2)",
+    "16-shot reload, then 1 second.",
+    "Hold E. Total ammo can pass 16.",
+    "Plasma Gun (Floor 3)",
+    "Unlimited. 2 seconds per shot.",
+    "No ammo pickups. No reload counter.",
+    "Wave Gun (Floor 4)",
+    "12-shot reload, then 1 second.",
+    "Total ammo can pass 16.",
+    "Gear Ratchet (Floor 2): hold F, release."
+  ].join("\n");
+  var PANEL_TOP = 132;
+  var PANEL_BOTTOM = 536;
+  var BACK_Y = 508;
+  var BACK_H = 32;
+  var BOARD_LAYOUT = {
+    rowStep: 20,
+    headerGap: 18,
+    fontSize: "13px",
+    rowH: 16,
+    cheer: { top: 186, bottom: 248, maxWidth: 500, fontSize: 13 }
+  };
 
   function installTitle(next) {
     bridge = next;
@@ -500,7 +522,7 @@
     setGroup(titleUi.creditsNodes, mode === "credits");
     if (mode === "board") {
       clearBoardRows();
-      titleUi.boardRows = bridge.addBoardRows(scene, 196, 196, 15);
+      titleUi.boardRows = bridge.addBoardRows(scene, 188, 258, 15, BOARD_LAYOUT);
     } else {
       clearBoardRows();
     }
@@ -1083,23 +1105,41 @@
       pokeHole(scene);
     });
 
-    const shell = scene.add.rectangle(VIEW_W / 2, 312, 820, 360, 0x0c1018, 0.94);
+    const shell = scene.add.rectangle(VIEW_W / 2, (PANEL_TOP + PANEL_BOTTOM) / 2, 820, PANEL_BOTTOM - PANEL_TOP, 0x0c1018, 0.94);
     shell.setStrokeStyle(3, 0x8be9ff, 0.9);
     shell.setDepth(12);
     shell.setName("panel-shell");
 
     const howHeading = panelHeading(scene, "How to Play", "how-heading");
-    const howBody = scene.add.text(VIEW_W / 2, 168, HOW_TO_PLAY_TEXT, {
-      fontFamily: FONT,
-      fontSize: "16px",
-      color: "#f4f6fb",
-      align: "center",
-      lineSpacing: 4
-    });
-    howBody.setOrigin(0.5, 0);
-    howBody.setDepth(14);
-    howBody.setName("how-body");
-    const howBack = makeChoice(scene, VIEW_W / 2, 448, 180, 40, "Back", "back-how");
+    howHeading.setY(170);
+    howHeading.setFontSize(22);
+    function addHowColumn(x, title, body, name) {
+      const head = scene.add.text(x, 204, title, {
+        fontFamily: FONT,
+        fontSize: "15px",
+        fontStyle: "bold",
+        color: "#8be9ff",
+        wordWrap: { width: 340 }
+      });
+      head.setOrigin(0, 0);
+      head.setDepth(14);
+      head.setName(name + "-title");
+      const copy = scene.add.text(x, 204 + head.height + 8, body, {
+        fontFamily: FONT,
+        fontSize: "14px",
+        color: "#f4f6fb",
+        align: "left",
+        lineSpacing: 4,
+        wordWrap: { width: 340 }
+      });
+      copy.setOrigin(0, 0);
+      copy.setDepth(14);
+      copy.setName(name);
+      return [head, copy];
+    }
+    const howLeft = addHowColumn(96, HOW_CONTROLS_TITLE, HOW_CONTROLS, "how-controls");
+    const howRight = addHowColumn(500, HOW_WEAPONS_TITLE, HOW_WEAPONS, "how-weapons");
+    const howBack = makeChoice(scene, VIEW_W / 2, BACK_Y, 180, BACK_H, "Back", "back-how");
     howBack.kind = "back";
     wireChoice(scene, howBack, 0, "how");
 
@@ -1144,7 +1184,7 @@
     const tabBoard = makeTab(250, "Leaderboard", "board", "tab-board");
     const tabSettings = makeTab(480, "Settings", "settings", "tab-settings");
     const tabCredits = makeTab(710, "Credits", "credits", "tab-credits");
-    const moreBack = makeChoice(scene, VIEW_W / 2, 448, 180, 40, "Back", "back-more");
+    const moreBack = makeChoice(scene, VIEW_W / 2, BACK_Y, 180, BACK_H, "Back", "back-more");
     moreBack.kind = "back";
 
     const settingSpecs = [
@@ -1205,7 +1245,7 @@
       menuNodes: menuNodes,
       howChoices: [howBack],
       shell: shell,
-      howNodes: [howHeading, howBody, howBack.button, howBack.text],
+      howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howBack.button, howBack.text],
       levelChoices: [floor1, floor2, floor3, floor4, levelBack],
       playChoices: [start, floor1, floor2, floor3, floor4, levelBack],
       levelNodes: [

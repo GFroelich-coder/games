@@ -340,7 +340,6 @@
   const makeGearRookieTexture = VX.textures.makeGearRookieTexture;
   const makePowerRookieTexture = VX.textures.makePowerRookieTexture;
   const makePowerJuniorTexture = VX.textures.makePowerJuniorTexture;
-  const makeCloneTexture = VX.textures.makeCloneTexture;
   const makePlasmaTexture = VX.textures.makePlasmaTexture;
   const makeJuniorTexture = VX.textures.makeJuniorTexture;
   const makeRatchetTexture = VX.textures.makeRatchetTexture;
@@ -902,9 +901,9 @@
         { x: 6200, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
         { x: 7400, platformTop: GROUND_TOP, kind: "plasma" },
         { x: 8800, platformTop: GROUND_TOP, kind: "heal" },
-        { x: 10840, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 10840, platformTop: GROUND_TOP, kind: "heal" },
         { x: 12440, platformTop: GROUND_TOP, kind: "heal" },
-        { x: 13680, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo },
+        { x: 13680, platformTop: GROUND_TOP, kind: "heal" },
         { x: 14640, platformTop: GROUND_TOP, kind: "heal" }
       ],
       rookies: [
@@ -1158,9 +1157,15 @@
 
   let hasGun = false;
   let ammo = 0;
+  let magRounds = 0;
+  let reloading = false;
+  let reloadMs = 0;
+  let reloadDuration = 0;
   let fireCooldown = 0;
   let gunIcon;
   let ammoText;
+  let reloadBar;
+  let reloadFill;
 
   let secretScore = 0;
   let rookiePoints = 0;
@@ -1858,6 +1863,43 @@
     ammoText.setScrollFactor(0);
     ammoText.setDepth(25);
     ammoText.setVisible(false);
+    reloadBar = scene.add.rectangle(48, 90, 132, 6, 0x141820, 0.94);
+    reloadBar.setOrigin(0, 0.5);
+    reloadBar.setStrokeStyle(1, 0xffe08a, 0.95);
+    reloadBar.setScrollFactor(0);
+    reloadBar.setDepth(25);
+    reloadBar.setVisible(false);
+    reloadBar.setName("reload-bar");
+    reloadFill = scene.add.rectangle(50, 90, 128, 3, 0xffe08a, 1);
+    reloadFill.setOrigin(0, 0.5);
+    reloadFill.setScrollFactor(0);
+    reloadFill.setDepth(26);
+    reloadFill.setVisible(false);
+    reloadFill.setName("reload-bar-fill");
+  }
+
+  function magSize() {
+    if (hasWave) {
+      return C.WAVE_MAG_SIZE;
+    }
+    if (hasGun) {
+      return C.GUN_MAG_SIZE;
+    }
+    return 0;
+  }
+
+  function paintReloadBar() {
+    if (!reloadBar || !reloadFill) {
+      return;
+    }
+    const show = reloading && !hasPlasma && (hasGun || hasWave);
+    reloadBar.setVisible(show);
+    reloadFill.setVisible(show);
+    if (!show) {
+      return;
+    }
+    const ratio = reloadDuration <= 0 ? 1 : 1 - reloadMs / reloadDuration;
+    reloadFill.setScale(Math.max(0.001, Phaser.Math.Clamp(ratio, 0, 1)), 1);
   }
 
   function updateAmmoHud() {
@@ -1867,10 +1909,102 @@
     if (hasPlasma) {
       ammoText.setText("∞");
       ammoText.setColor("#ffe14a");
+      paintReloadBar();
+      return;
+    }
+    if (reloading && (hasGun || hasWave)) {
+      ammoText.setText("Reloading...");
+      ammoText.setColor("#ffe08a");
+      paintReloadBar();
+      return;
+    }
+    if (hasGun || hasWave) {
+      const size = magSize();
+      ammoText.setText("Mag " + magRounds + "/" + size + " | Ammo " + shown(ammo));
+      ammoText.setColor(ammo <= 0 ? "#ffb086" : "#f4f6fb");
+      paintReloadBar();
       return;
     }
     ammoText.setText(shown(ammo));
     ammoText.setColor(ammo <= 0 ? "#ffb086" : "#f4f6fb");
+    paintReloadBar();
+  }
+
+  function beginReload() {
+    if (hasPlasma || (!hasGun && !hasWave) || reloading) {
+      return;
+    }
+    if (ammo <= 0) {
+      magRounds = 0;
+      reloading = false;
+      updateAmmoHud();
+      return;
+    }
+    reloading = true;
+    reloadDuration = hasWave ? C.WAVE_RELOAD_MS : C.GUN_RELOAD_MS;
+    reloadMs = reloadDuration;
+    playSound("reload");
+    updateAmmoHud();
+  }
+
+  function finishReload() {
+    reloading = false;
+    reloadMs = 0;
+    magRounds = Math.min(magSize(), Math.max(0, ammo));
+    playSound("reloadDone");
+    updateAmmoHud();
+  }
+
+  function armLoaded() {
+    reloading = false;
+    reloadMs = 0;
+    reloadDuration = 0;
+    if (hasPlasma || (!hasGun && !hasWave)) {
+      magRounds = 0;
+    } else {
+      magRounds = Math.min(magSize(), Math.max(0, ammo));
+    }
+    updateAmmoHud();
+  }
+
+  function tickWeaponClock(delta) {
+    if (fireCooldown > 0) {
+      fireCooldown = Math.max(0, fireCooldown - delta);
+    }
+    if (!reloading) {
+      return;
+    }
+    reloadMs = Math.max(0, reloadMs - delta);
+    paintReloadBar();
+    if (reloadMs <= 0) {
+      finishReload();
+    }
+  }
+
+  function spendRound() {
+    if (reloading || fireCooldown > 0) {
+      return false;
+    }
+    if (ammo <= 0 || magRounds <= 0) {
+      if (ammo > 0 && magRounds <= 0) {
+        beginReload();
+      }
+      return false;
+    }
+    ammo -= 1;
+    magRounds -= 1;
+    fireCooldown = FIRE_COOLDOWN_MS;
+    updateAmmoHud();
+    if (magRounds <= 0 && ammo > 0) {
+      beginReload();
+    }
+    return true;
+  }
+
+  function reloadIfEmpty() {
+    if ((hasGun || hasWave) && !hasPlasma && magRounds <= 0 && ammo > 0 && !reloading) {
+      beginReload();
+    }
   }
 
   function showAmmoHud() {
@@ -1904,14 +2038,8 @@
 
   function addAmmo(amount) {
     let n = Math.round(amount);
-    if (n <= 0) {
+    if (n <= 0 || hasPlasma) {
       return 0;
-    }
-    if (activeFloor === 4) {
-      n = Math.min(n, Math.max(0, C.WAVE_MAX_AMMO - ammo));
-      if (n <= 0) {
-        return 0;
-      }
     }
     ammo += n;
     if (hasGun || hasWave) {
@@ -1935,11 +2063,13 @@
     }
     const first = !hasGun;
     hasGun = true;
+    const gained = addAmmo(startAmmo);
+    armLoaded();
     if (first) {
       showAmmoHud();
       applyTouchVisibility();
     }
-    return addAmmo(startAmmo);
+    return gained;
   }
 
   function spawnCabinet(scene, spec) {
@@ -1994,9 +2124,6 @@
     if (kind === "power-junior") {
       return C.POWER_JUNIOR_SCORE;
     }
-    if (kind === "clone") {
-      return C.CLONE_SCORE;
-    }
     return ROOKIE_SCORE;
   }
 
@@ -2027,9 +2154,26 @@
     rookie.ooze.setAlpha(rookie.slowMs > 0 ? pulse : 0);
   }
 
+  function textureForRookie(kind) {
+    if (kind === "gear") {
+      return "gear-rookie";
+    }
+    if (kind === "junior") {
+      return "junior";
+    }
+    if (kind === "power") {
+      return "power-rookie";
+    }
+    if (kind === "power-junior") {
+      return "power-junior";
+    }
+    return "rookie";
+  }
+
   function spawnRookie(scene, solids, spot) {
     const kind = spot.kind || "rookie";
-    const texture = kind === "gear" ? "gear-rookie" : kind === "junior" ? "junior" : kind === "power" ? "power-rookie" : kind === "power-junior" ? "power-junior" : kind === "clone" ? "mutant-clone" : "rookie";
+    const bossClone = !!spot.isBossClone;
+    const texture = textureForRookie(kind);
     const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
     const sprite = scene.physics.add.sprite(spot.x, spawnY, texture);
     sprite.setCollideWorldBounds(true);
@@ -2038,8 +2182,10 @@
     sprite.setMaxVelocity(4000, MAX_FALL_SPEED);
     sprite.setDepth(6);
     sprite.setName("rookie");
+    sprite.clearTint();
     sprite.setData("kind", kind);
-    sprite.setData("points", enemyPointsFor(kind));
+    sprite.setData("isBossClone", bossClone);
+    sprite.setData("points", bossClone ? C.CLONE_SCORE : enemyPointsFor(kind));
     scene.physics.add.collider(sprite, solids);
     const shadowEllipse = scene.add.ellipse(spot.x, spot.platformTop, 24, 8, 0x000000, 0.35);
     shadowEllipse.setDepth(4);
@@ -2059,7 +2205,7 @@
       mode: "patrol",
       turnLock: 0,
       runTime: 0,
-      hp: kind === "power-junior" ? C.POWER_JUNIOR_HP : kind === "clone" ? C.CLONE_HP : ROOKIE_MAX_HP,
+      hp: bossClone ? (spot.hp || C.CLONE_HP) : (kind === "power-junior" ? C.POWER_JUNIOR_HP : ROOKIE_MAX_HP),
       flash: 0,
       hitPush: 0,
       pushDir: 1,
@@ -2081,7 +2227,8 @@
       spawnY: spawnY,
       canRespawn: canRespawn,
       kind: kind,
-      points: enemyPointsFor(kind),
+      isBossClone: bossClone,
+      points: bossClone ? C.CLONE_SCORE : enemyPointsFor(kind),
       attack: "",
       chargeMs: 0,
       chargeRatio: 0,
@@ -2099,7 +2246,7 @@
       ooze: null
     });
     const made = rookies[rookies.length - 1];
-    if (kind === "gear") {
+    if (kind === "gear" && !bossClone) {
       const back = scene.add.rectangle(spot.x, spawnY, 28, 6, 0x1c2230);
       const fill = scene.add.rectangle(spot.x - 12, spawnY, 24, 4, 0xff6a3d);
       fill.setOrigin(0, 0.5);
@@ -5334,9 +5481,15 @@
     swingRatio = 0;
     activePunchRange = PUNCH_RANGE;
     ammo = 0;
+    magRounds = 0;
+    reloading = false;
+    reloadMs = 0;
+    reloadDuration = 0;
     fireCooldown = 0;
     gunIcon = null;
     ammoText = null;
+    reloadBar = null;
+    reloadFill = null;
     secretScore = 0;
     rookiePoints = 0;
     bossPoints = 0;
@@ -5526,7 +5679,6 @@
     makeJuniorTexture(scene);
     makePowerRookieTexture(scene);
     makePowerJuniorTexture(scene);
-    makeCloneTexture(scene);
     makePlasmaTexture(scene);
     for (let i = 0; i < ROOKIE_SPOTS.length; i += 1) {
       spawnRookie(scene, solids, ROOKIE_SPOTS[i]);
@@ -6270,6 +6422,8 @@
   function grantPlasma() {
     hasPlasma = true;
     hasGun = false;
+    hasWave = false;
+    armLoaded();
     if (gunIcon) {
       gunIcon.setTexture("plasma-icon");
     }
@@ -6443,10 +6597,13 @@
       floatText(scene, x, y, "Plasma Gun", "#ffe14a");
     } else if (kind === "ooze" || kind === "wave") {
       VX.floor4.grantCabinet(scene, kind, x, y);
+    } else if (hasPlasma) {
+      floatText(scene, x, y, "Plasma needs no ammo", "#ffe14a");
     } else {
       const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
         floatText(scene, x, y, "+" + shown(gained) + " ammo", "#f4f6fb");
+        reloadIfEmpty();
       }
     }
   }
@@ -6508,7 +6665,7 @@
       rookie.sprite.body.enable = false;
     }
     syncRookieData(rookie);
-    if (rookie.kind === "clone") {
+    if (rookie.isBossClone) {
       VX.floor4.onCloneDown(rookie);
     } else {
       maybeDropAmmo(rookie);
@@ -6632,6 +6789,7 @@
       if (close) {
         const gained = addAmmo(pickup.amount);
         if (gained > 0) {
+          reloadIfEmpty();
           floatText(pickup.sprite.scene, pickup.sprite.x, pickup.sprite.y - 16, "+" + shown(gained) + " ammo", "#f4f6fb");
           playSound("pickup");
           pickup.sprite.destroy();
@@ -6644,11 +6802,14 @@
   }
 
   function tryFire(scene) {
-    if (ended || fireCooldown > 0) {
+    if (ended || fireCooldown > 0 || reloading) {
       return;
     }
     const dir = facing < 0 ? -1 : 1;
     if (hasWave) {
+      if (!spendRound()) {
+        return;
+      }
       VX.floor4.fireWave(scene);
       return;
     }
@@ -6667,14 +6828,12 @@
         plasma: true
       });
       playSound("shot");
+      updateAmmoHud();
       return;
     }
-    if (!hasGun || ammo <= 0) {
+    if (!hasGun || !spendRound()) {
       return;
     }
-    fireCooldown = FIRE_COOLDOWN_MS;
-    ammo -= 1;
-    updateAmmoHud();
     const x = player.x + dir * (PLAYER_SIZE / 2 + CUBE_SIZE);
     const cube = scene.add.rectangle(x, player.y, CUBE_SIZE, CUBE_SIZE, 0x101218);
     cube.setStrokeStyle(1, 0xd5deea);
@@ -7102,7 +7261,7 @@
       beginDefeat(rookie);
       return;
     }
-    if (rookie.kind === "clone") {
+    if (rookie.isBossClone) {
       VX.floor4.driveClone(rookie, delta);
       paintRookieFlash(rookie);
       syncRookieData(rookie);
@@ -7421,7 +7580,7 @@
       }
       const sprite = rookies[i].sprite;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        const damage = rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : rookies[i].kind === "clone" ? C.CLONE_DAMAGE : ROOKIE_DAMAGE;
+        const damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
         return { x: sprite.x, damage: damage };
       }
     }
@@ -7486,6 +7645,9 @@
     regenDelay = 0;
     if (hasGun && ammo <= 0) {
       ammo = RESPAWN_MIN_AMMO;
+    }
+    if (hasGun || hasWave) {
+      armLoaded();
     }
     invincibleTimer = SPAWN_GRACE_MS;
     flashTimer = 0;
@@ -7595,7 +7757,50 @@
     return [left, right];
   }
 
-  function addCheer(scene, left, top, count, line, pin) {
+  function addCheerInBand(scene, line, pin, cheer) {
+    const maxW = cheer.maxWidth || 480;
+    const bandTop = cheer.top;
+    const bandH = Math.max(24, cheer.bottom - cheer.top);
+    let size = cheer.fontSize || 14;
+    let quote = null;
+    let textH = 0;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (quote) {
+        quote.destroy();
+      }
+      quote = scene.add.text(0, 0, line, {
+        fontFamily: FONT,
+        fontSize: size + "px",
+        color: "#1c2230",
+        align: "center",
+        wordWrap: { width: Math.max(120, maxW - 28) }
+      });
+      textH = Math.ceil(quote.height);
+      if (textH + 16 <= bandH || size <= 12) {
+        break;
+      }
+      size -= 1;
+    }
+    const w = Math.min(maxW, Math.max(200, Math.ceil(quote.width + 28)));
+    const h = Math.min(bandH, Math.max(28, textH + 16));
+    const x = VIEW_WIDTH / 2;
+    const y = bandTop + Math.max(0, Math.floor((bandH - h) / 2));
+    const bubble = scene.add.rectangle(x, y + h / 2, w, h, 0xf7f8fb, 0.98);
+    bubble.setStrokeStyle(3, 0x8be9ff, 1);
+    bubble.setName("board-cheer");
+    quote.setOrigin(0.5, 0);
+    quote.setPosition(x, y + Math.max(4, Math.floor((h - textH) / 2)));
+    quote.setName("board-cheer-line");
+    pin(bubble);
+    pin(quote);
+    quote.setDepth(quote.depth + 1);
+  }
+
+  function addCheer(scene, left, top, count, line, pin, cheer) {
+    if (cheer && typeof cheer.top === "number" && typeof cheer.bottom === "number") {
+      addCheerInBand(scene, line, pin, cheer);
+      return;
+    }
     const quote = scene.add.text(0, 0, line, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -7634,10 +7839,14 @@
     quote.setDepth(quote.depth + 1);
   }
 
-  function addBoardRows(scene, left, top, depth) {
+  function addBoardRows(scene, left, top, depth, layout) {
     const nodes = [];
     const board = readLeaderboard();
     const latest = readLatestMark();
+    const rowStep = layout && layout.rowStep ? layout.rowStep : 24;
+    const headerGap = layout && layout.headerGap ? layout.headerGap : 26;
+    const rowFont = layout && layout.fontSize ? layout.fontSize : "16px";
+    const rowH = layout && layout.rowH ? layout.rowH : 22;
     const colFloor = 142;
     const colScore = 236;
     const colTime = 326;
@@ -7651,7 +7860,7 @@
     };
     const style = {
       fontFamily: FONT,
-      fontSize: "16px",
+      fontSize: rowFont,
       color: "#f4f6fb"
     };
     function pin(node) {
@@ -7672,12 +7881,12 @@
     let latestRank = -1;
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
-      const y = top + 26 + i * 24;
+      const y = top + headerGap + i * rowStep;
       const floorLabel = row.floor === 4 ? "Floor 4" : row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
       const isLatest = !!(latest && row.id === latest.id);
       if (isLatest) {
         latestRank = i;
-        const box = scene.add.rectangle(left - 8 + rowW / 2, y + 8, rowW, 22);
+        const box = scene.add.rectangle(left - 8 + rowW / 2, y + rowH / 2, rowW, rowH);
         box.setFillStyle(0xf0c14a, 0.14);
         box.setStrokeStyle(3, 0xf0c14a, 1);
         box.setName("board-latest");
@@ -7689,14 +7898,15 @@
       pin(scene.add.text(left + colTime, y, formatClock(row.timeMs), style)).setName("board-time-" + i);
       pin(scene.add.text(left + colDate, y, row.date || "-", style)).setName("board-date-" + i);
       if (isLatest && scene.textures.exists("hen-sit")) {
-        const icon = scene.add.image(left + rowW - 28, y + 8, "hen-sit");
-        icon.setDisplaySize(20, 28);
+        const icon = scene.add.image(left + rowW - 28, y + rowH / 2, "hen-sit");
+        const iconH = rowH >= 22 ? 28 : Math.max(14, rowH - 2);
+        icon.setDisplaySize(Math.round(iconH * 0.7), iconH);
         icon.setName("board-latest-icon");
         pin(icon);
       }
     }
     if (latest && latest.line && latestRank >= 0 && latestRank < 3) {
-      addCheer(scene, left, top, board.length, latest.line, pin);
+      addCheer(scene, left, top, board.length, latest.line, pin, layout && layout.cheer);
     }
     return nodes;
   }
@@ -9019,9 +9229,7 @@
     } else if (punchPressed && punchCooldown <= 0) {
       startPunch();
     }
-    if (fireCooldown > 0) {
-      fireCooldown = Math.max(0, fireCooldown - delta);
-    }
+    tickWeaponClock(delta);
     if (keyE.isDown || touchFireHeld) {
       tryFire(scene);
     }
@@ -9160,7 +9368,7 @@
       rightFist.setVisible(frontLeft);
       heldGun.setVisible(true);
       heldGun.setTexture(hasWave ? "wave-icon" : hasPlasma ? "plasma-icon" : "gun-icon");
-      if ((hasPlasma || hasWave) && fireCooldown > 0) {
+      if (reloading || (hasPlasma && fireCooldown > 0)) {
         heldGun.setTint(0x6a6240);
       } else {
         heldGun.clearTint();
@@ -10287,6 +10495,12 @@
       activeFloor: function () { return activeFloor; },
       activePerch: function () { return activePerch; },
       ammo: function () { return ammo; },
+      magRounds: function () { return magRounds; },
+      reloading: function () { return reloading; },
+      reloadMs: function () { return reloadMs; },
+      ammoText: function () { return ammoText; },
+      armLoaded: function () { return armLoaded; },
+      tickWeaponClock: function () { return tickWeaponClock; },
       applyMusicGain: function () { return applyMusicGain; },
       arenaBeam: function () { return arenaBeam; },
       arenaEmitter: function () { return arenaEmitter; },
@@ -10559,6 +10773,7 @@
     clearSpeech: clearSpeech,
     showDamage: showDamage,
     addAmmo: addAmmo,
+    armLoaded: armLoaded,
     showAmmoHud: showAmmoHud,
     updateAmmoHud: updateAmmoHud,
     applyTouchVisibility: applyTouchVisibility,

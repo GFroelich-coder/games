@@ -38,7 +38,7 @@
     "Meow-tation complete."
   ];
 
-  var HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Bounce pads launch you\nOoze Gloves: F     Wave Gun: hold E     DNA Keys open the cell     Pause: P or Esc";
+  var HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Bounce pads launch you\nOoze Gloves: F     Wave Gun: 12 shots, then a 1s reload     Pause: P or Esc";
   var TALK_MS = 2600;
   var RESCUED_TEXT = "Rhombo rescued!";
   var DRILL_DOWN_MS = 700;
@@ -574,6 +574,9 @@
         bridge.gunIcon.setTexture("wave-icon");
       }
       const gained = bridge.addAmmo(C.WAVE_MAX_AMMO);
+      if (bridge.armLoaded) {
+        bridge.armLoaded();
+      }
       bridge.showAmmoHud();
       if (bridge.applyTouchVisibility) {
         bridge.applyTouchVisibility();
@@ -589,14 +592,11 @@
   }
 
   function fireWave(scene) {
-    if (!bridge.hasWave || bridge.ammo <= 0) {
+    if (!bridge.hasWave) {
       return false;
     }
     const player = bridge.player;
     const dir = bridge.facing < 0 ? -1 : 1;
-    bridge.fireCooldown = C.WAVE_COOLDOWN_MS;
-    bridge.ammo -= 1;
-    bridge.updateAmmoHud();
     const x = player.x + dir * (C.PLAYER_SIZE / 2 + C.WAVE_W);
     const wave = scene.add.rectangle(x, player.y, C.WAVE_W, C.WAVE_H, 0x7dff6a, 0.95);
     wave.setStrokeStyle(2, 0xe8ffb0, 1);
@@ -620,7 +620,7 @@
     const list = bridge.rookies || [];
     let n = 0;
     for (let i = 0; i < list.length; i += 1) {
-      if (list[i].kind === "clone" && list[i].state === "live") {
+      if (list[i].isBossClone && list[i].state === "live") {
         n += 1;
       }
     }
@@ -658,15 +658,18 @@
       return;
     }
     const count = Phaser.Math.Between(C.PRIME_CLONE_MIN, C.PRIME_CLONE_MAX);
-    VX.textures.makeCloneTexture(scene);
+    const kinds = C.PRIME_CLONE_KINDS;
     const span = boss.arenaRight - boss.arenaLeft;
     for (let i = 0; i < count; i += 1) {
+      const kind = kinds[Phaser.Math.Between(0, kinds.length - 1)];
       const x = boss.arenaLeft + 80 + ((i + 1) * span) / (count + 1);
       bridge.spawnRookie(scene, bridge.solidsGroup, {
         x: x,
         platformTop: C.GROUND_TOP,
-        kind: "clone",
-        noRespawn: true
+        kind: kind,
+        hp: C.CLONE_HP_FOR[kind] || C.CLONE_HP,
+        noRespawn: true,
+        isBossClone: true
       });
     }
     boss.state = "shielded";
