@@ -58,6 +58,22 @@
     43, 0, 43, 55, 43, 0, 50, 43,
     48, 0, 52, 48, 55, 0, 48, 43
   ];
+  // Mutation Facility. A lopsided bouncy lab groove. The boss loop is the
+  // same notes, just faster, so the fight speeds up without changing the tune.
+  const F4_LEVEL_BPM = 100;
+  const F4_BOSS_BPM = 152;
+  const F4_LEVEL_MELODY = [
+    70, 73, 68, 75, 70, 0, 77, 73,
+    65, 70, 74, 68, 72, 65, 70, 0,
+    72, 75, 70, 77, 74, 68, 72, 79,
+    70, 65, 68, 73, 70, 77, 73, 68
+  ];
+  const F4_LEVEL_BASS = [
+    34, 0, 34, 41, 34, 0, 37, 34,
+    29, 0, 29, 36, 32, 0, 34, 29,
+    36, 0, 36, 43, 36, 0, 32, 36,
+    34, 0, 37, 34, 41, 0, 34, 29
+  ];
   // Level music, eighth notes. 0 is a rest. Midi numbers, C major, upbeat.
   const LEVEL_MELODY = [
     76, 79, 81, 79, 72, 74, 76, 79,
@@ -243,6 +259,8 @@
       const when = cursor.time;
       if (pattern.buzz) {
         playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
+      } else if (pattern.slime) {
+        playSlimeLead(pattern.melody[i], when, eighth * 0.7, dest, pattern.melodyPeak || 0.14);
       } else {
         playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, pattern.melodyType || "square", pattern.melodyPeak || 0.2);
       }
@@ -258,6 +276,52 @@
       cursor.time += eighth;
       cursor.step += 1;
     }
+  }
+
+  // A square that sags, plus a quiet tritone. Weird, still a tune.
+  function playSlimeLead(midi, when, dur, dest, peak) {
+    if (!midi || !bridge.audioCtx || !dest || !bridge.musicOn) {
+      return;
+    }
+    const osc = bridge.audioCtx.createOscillator();
+    const gain = bridge.audioCtx.createGain();
+    osc.type = "square";
+    const hz = midiHz(midi);
+    osc.frequency.setValueAtTime(hz * 1.03, when);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(1, hz * 0.92), when + Math.max(0.05, dur));
+    const top = Math.max(0.0002, peak);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(top, when + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur));
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(when);
+    osc.stop(when + dur + 0.03);
+    const ghost = bridge.audioCtx.createOscillator();
+    const ghostGain = bridge.audioCtx.createGain();
+    ghost.type = "sine";
+    ghost.frequency.setValueAtTime(midiHz(midi + 6), when);
+    const ghostTop = Math.max(0.0002, peak * 0.35);
+    ghostGain.gain.setValueAtTime(0.0001, when);
+    ghostGain.gain.exponentialRampToValueAtTime(ghostTop, when + 0.02);
+    ghostGain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, dur * 0.6));
+    ghost.connect(ghostGain);
+    ghostGain.connect(dest);
+    ghost.start(when);
+    ghost.stop(when + dur + 0.02);
+  }
+
+  function mutantPattern(bpm) {
+    return {
+      bpm: bpm,
+      melody: F4_LEVEL_MELODY,
+      bass: F4_LEVEL_BASS,
+      bassPeak: 0.3,
+      bounce: true,
+      hats: true,
+      slime: true,
+      melodyPeak: 0.15
+    };
   }
 
   function powerCorePattern(bpm) {
@@ -298,6 +362,9 @@
       };
     }
     const boss = which === "boss";
+    if (bridge.activeFloor === 4) {
+      return mutantPattern(boss ? F4_BOSS_BPM : F4_LEVEL_BPM);
+    }
     if (bridge.activeFloor === 3) {
       return powerCorePattern(boss ? F3_BOSS_BPM : F3_LEVEL_BPM);
     }
@@ -530,6 +597,12 @@
     } else if (name === "rumble") {
       tone({ type: "sawtooth", from: 78, to: 34, dur: 0.2, vol: v * 0.42 });
       tone({ type: "triangle", from: 48, to: 26, dur: 0.24, vol: v * 0.36, delay: 0.02 });
+    } else if (name === "bounce") {
+      tone({ type: "sine", from: 220, to: 660, dur: 0.12, vol: v * 0.55 });
+      tone({ type: "triangle", from: 440, to: 880, dur: 0.1, vol: v * 0.35, delay: 0.04 });
+    } else if (name === "drill") {
+      tone({ type: "sawtooth", from: 90, to: 40, dur: 0.16, vol: v * 0.5 });
+      tone({ type: "square", from: 140, to: 70, dur: 0.1, vol: v * 0.28, delay: 0.04 });
     }
   }
 

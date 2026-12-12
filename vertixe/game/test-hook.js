@@ -94,7 +94,8 @@
         };
       },
       startFloor: function (id) {
-        api.activeFloor = id === 3 ? 3 : id === 2 ? 2 : 1;
+        const n = Number(id);
+        api.activeFloor = n === 4 ? 4 : n === 3 ? 3 : n === 2 ? 2 : 1;
         const running = this.game.scene.getScene("Play");
         if (running && running.scene.isActive()) {
           api.stopMusicLoop();
@@ -1462,6 +1463,301 @@
           }
         }
         return out;
+      },
+      floorLabel: function (index) {
+        const choices = api.titleUi && api.titleUi.levelChoices;
+        if (!choices || !choices[index] || !choices[index].text) {
+          return "";
+        }
+        return choices[index].text.text;
+      },
+      auditFloor4: async function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const frames = function (n) {
+          let left = n;
+          return new Promise(function (resolve) {
+            const step = function () {
+              left -= 1;
+              if (left <= 0) {
+                resolve();
+                return;
+              }
+              window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+          });
+        };
+        const waitFor = async function (pred, limit) {
+          const cap = limit || 40;
+          for (let i = 0; i < cap; i += 1) {
+            if (pred()) {
+              return true;
+            }
+            await frames(1);
+          }
+          return false;
+        };
+        const F = window.VertiXe.floor4;
+        const cfg = window.VertiXe.config;
+        this.startFloor(4);
+        const ready = await waitFor(function () {
+          const st = window.VertiXeTest.state();
+          return st.floor === 4 && st.maxHealth === 250 && st.health === 250 && api.player;
+        });
+        check(ready, "Floor 4 did not start at 250 HP");
+        if (!ready) {
+          return { ok: false, failures: fail };
+        }
+        const scene = api.player.scene;
+        api.pauseGame(scene);
+        check(api.f4Built && api.f4Built.kittens.length === 4, "Hen-Fish should have 4 spots");
+        check(api.f4Built.kittens.some(function (spot) { return spot.bounce; }), "one Hen-Fish spot should be a bounce pad");
+        check(api.f4Built.pads.length >= 3, "bounce pads missing");
+        check(api.f4Built.keys.length === 3, "DNA keys missing");
+        check(api.f4Built.spikes.length >= 1 && api.spikeStrips.length >= 1, "spikes missing");
+        const juniors = api.rookies.filter(function (rookie) { return rookie.kind === "power-junior"; });
+        check(juniors.length > 0 && juniors[0].hp === cfg.POWER_JUNIOR_HP, "Power Junior HP");
+        check(scene.textures.exists("power-junior"), "Power Junior texture");
+        if (scene.textures.exists("power-junior")) {
+          const src = scene.textures.get("power-junior").getSourceImage();
+          const canvas = document.createElement("canvas");
+          canvas.width = src.width;
+          canvas.height = src.height;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(src, 0, 0);
+          const sample = function (x, y) {
+            const p = ctx.getImageData(x, y, 1, 1).data;
+            return [p[0], p[1], p[2]];
+          };
+          const near = function (rgb, hex, tol) {
+            return Math.abs(rgb[0] - ((hex >> 16) & 255)) <= tol &&
+              Math.abs(rgb[1] - ((hex >> 8) & 255)) <= tol &&
+              Math.abs(rgb[2] - (hex & 255)) <= tol;
+          };
+          const s = src.width;
+          const body = sample(1, 1);
+          const mid = sample(Math.floor(s / 2), 10);
+          const bottom = sample(6, s - 3);
+          const topCorner = sample(4, 5);
+          check(near(body, 0x1a3c4a, 4), "Power Junior body color " + body.join(","));
+          check(near(mid, 0xfff200, 8), "Power Junior center bolt " + mid.join(","));
+          check(near(bottom, 0xfff200, 20), "Power Junior bottom triangle " + bottom.join(","));
+          check(!near(topCorner, 0xfff200, 30), "Power Junior should not have a top-corner triangle " + topCorner.join(","));
+        }
+        const stand = function (x, y) {
+          api.facing = 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        const pad = api.f4Built.pads[0];
+        stand(pad.x, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+        if (api.player.body) {
+          api.player.body.setVelocity(0, 20);
+        }
+        F.tick(scene, 16, 0);
+        const bounced = api.player.body ? api.player.body.velocity.y : 0;
+        check(Math.abs(bounced - cfg.BOUNCE_VELOCITY) < 1, "bounce launch " + bounced);
+        const spring = scene.children.getByName("bounce-spring");
+        check(!!spring && spring.scaleY < 0.95, "bounce pad did not squash");
+        const jumpV = Math.abs(cfg.JUMP_VELOCITY);
+        const bounceRatio = (Math.abs(cfg.BOUNCE_VELOCITY) / jumpV) * (Math.abs(cfg.BOUNCE_VELOCITY) / jumpV);
+        check(bounceRatio > 1.9 && bounceRatio < 2.1, "bounce height ratio " + bounceRatio);
+        const fist = juniors[0];
+        const fistBefore = fist.hp;
+        stand(fist.sprite.x - 28, fist.sprite.y);
+        api.startPunch();
+        check(fistBefore - fist.hp === cfg.PUNCH_DAMAGE, "fists before gloves dealt " + (fistBefore - fist.hp));
+        let oozeCab = -1;
+        let waveCab = -1;
+        const cabs = this.cabinets();
+        for (let i = 0; i < cabs.length; i += 1) {
+          if (cabs[i].kind === "ooze") {
+            oozeCab = i;
+          }
+          if (cabs[i].kind === "wave") {
+            waveCab = i;
+          }
+        }
+        check(oozeCab >= 0 && waveCab >= 0, "weapon cabinets");
+        this.openCabinetAt(oozeCab);
+        check(api.hasOoze === true, "Ooze Gloves not granted");
+        const glove = juniors[1] || juniors[0];
+        const gloveBefore = glove.hp;
+        stand(glove.sprite.x - 28, glove.sprite.y);
+        api.startPunch();
+        check(gloveBefore - glove.hp === cfg.OOZE_DAMAGE, "Ooze Gloves damage " + (gloveBefore - glove.hp));
+        check(glove.slowMs === cfg.OOZE_SLOW_MS, "Ooze slow timer " + glove.slowMs);
+        check(!!(glove.ooze && glove.ooze.visible), "Ooze slow cue");
+        const fast = api.rookieMoveSpeed({ kind: "power-junior", mode: "chase", slowMs: 0 });
+        const slow = api.rookieMoveSpeed({ kind: "power-junior", mode: "chase", slowMs: 3000 });
+        check(slow < fast * 0.5, "slowed move speed");
+        this.openCabinetAt(waveCab);
+        check(api.hasWave === true && api.ammo === cfg.WAVE_MAX_AMMO, "Wave Gun ammo " + api.ammo);
+        const fired = this.fire();
+        check(api.fireCooldown === cfg.WAVE_COOLDOWN_MS, "Wave Gun cooldown " + api.fireCooldown);
+        check(fired.length === 1 && fired[0].damage === cfg.WAVE_DAMAGE && fired[0].name === "wave-shot", "Wave Gun shot");
+        const shot = api.shots[0];
+        check(!!(shot && shot.pierce), "Wave Gun pierce flag");
+        const line = api.rookies.filter(function (rookie) { return rookie.state === "live" && rookie.kind !== "clone"; });
+        if (line.length >= 2 && shot) {
+          const a = line[0];
+          const b = line[1];
+          const ax = api.player.x + 80;
+          const bx = api.player.x + 150;
+          a.sprite.setPosition(ax, api.player.y);
+          b.sprite.setPosition(bx, api.player.y);
+          const a0 = a.hp;
+          const b0 = b.hp;
+          for (let step = 0; step < 24; step += 1) {
+            api.updateShots(16);
+          }
+          check(a.hp < a0 && b.hp < b0, "wave did not pierce both enemies");
+          check(api.shots.indexOf(shot) >= 0, "piercing wave was removed");
+        } else {
+          check(false, "not enough enemies for pierce");
+        }
+        api.ammo = cfg.WAVE_MAX_AMMO;
+        let ammoCab = -1;
+        const again = this.cabinets();
+        for (let i = 0; i < again.length; i += 1) {
+          if (again[i].kind === "ammo" && !again[i].opened) {
+            ammoCab = i;
+            break;
+          }
+        }
+        const capped = this.openCabinetAt(ammoCab);
+        check(api.ammo === cfg.WAVE_MAX_AMMO && capped && capped.gained === 0, "Wave Gun max ammo");
+        const keySpots = api.f4Built.keys;
+        for (let i = 0; i < keySpots.length; i += 1) {
+          stand(keySpots[i].x, keySpots[i].platformTop - 28);
+          F.tick(scene, 16, 1000 + i * 100);
+        }
+        const snap = F.snapshot();
+        check(snap.dna === 3 && snap.hud === "DNA Keys: 3/3", "DNA HUD " + snap.hud);
+        check(snap.cellOpen && snap.lock === "OPEN" && api.puzzleSolved, "Rhombo cell did not unlock");
+        check(F.RHOMBO_LINES.indexOf(api.blockster.line) >= 0, "Rhombo line missing");
+        api.route.god = true;
+        api.boss.started = true;
+        api.boss.state = "intro";
+        api.boss.timer = 5;
+        api.boss.hp = cfg.PRIME_MAX_HP;
+        F.updateBoss(scene, 40, 0);
+        const summoned = F.snapshot();
+        check(summoned.bossState === "shielded" && summoned.clones >= 1 && summoned.clones <= 4, "clone wave " + summoned.clones);
+        check(summoned.shielded, "shield cue missing");
+        const shieldedHp = api.boss.hp;
+        api.damageBoss("punch");
+        api.damageBoss("shot");
+        check(api.boss.hp === shieldedHp, "shield let damage through");
+        const clones = api.rookies.filter(function (rookie) { return rookie.kind === "clone" && rookie.state === "live"; });
+        for (let i = 0; i < clones.length; i += 1) {
+          api.beginDefeat(clones[i]);
+        }
+        const dropped = api.pickups.filter(function (pickup) { return pickup.amount === cfg.CLONE_AMMO_DROP; });
+        check(dropped.length === clones.length && clones.length > 0, "clone ammo drops " + dropped.length);
+        const opened = F.snapshot();
+        check(opened.bossState === "stuck" && !opened.shielded, "stuck after clones " + opened.bossState);
+        check(opened.stuckMs >= cfg.PRIME_STUCK_MIN_MS && opened.stuckMs <= cfg.PRIME_STUCK_MAX_MS, "stuck window " + opened.stuckMs);
+        api.hasOoze = false;
+        stand(api.boss.x - 36, api.boss.y);
+        const bare = api.boss.hp;
+        api.startPunch();
+        check(bare - api.boss.hp === cfg.PUNCH_DAMAGE, "fists on Mutant Prime " + (bare - api.boss.hp));
+        api.hasOoze = true;
+        const goo = api.boss.hp;
+        api.startPunch();
+        check(goo - api.boss.hp === cfg.OOZE_DAMAGE, "ooze on Mutant Prime " + (goo - api.boss.hp));
+        const shotHp = api.boss.hp;
+        api.damageBoss("shot");
+        check(shotHp - api.boss.hp === cfg.WAVE_DAMAGE, "wave on Mutant Prime " + (shotHp - api.boss.hp));
+        api.boss.hp = 8;
+        api.damageBoss("punch");
+        check(api.boss.beaten && api.boss.state === "drillDown", "defeat did not start the drill");
+        let sawDrill = false;
+        for (let i = 0; i < 70; i += 1) {
+          F.updateBoss(scene, 100, i * 100);
+          if (F.DRILL_LINES.indexOf(api.boss.lastLine) >= 0) {
+            sawDrill = true;
+          }
+          if (api.blockster && api.blockster.state !== "caged") {
+            break;
+          }
+        }
+        check(sawDrill, "Mega Drill line " + (api.boss.lastLine || ""));
+        for (let i = 0; i < 8; i += 1) {
+          F.updateBoss(scene, 200, 8000 + i);
+          if (api.blockster && (api.blockster.state === "talk" || api.blockster.state === "banner" || api.blockster.state === "free")) {
+            break;
+          }
+        }
+        const spoken = api.speech && api.speech.getData ? api.speech.getData("line") : "";
+        check(F.RHOMBO_LINES.indexOf(spoken) >= 0, "Rhombo rescue line " + spoken);
+        const kittenX = api.kitten && api.kitten.sprite ? api.kitten.sprite.x : 0;
+        if (api.kitten && api.kitten.sprite) {
+          const cam = scene.cameras.main;
+          cam.centerOn(api.kitten.sprite.x, api.kitten.sprite.y);
+          if (cam.preRender) {
+            cam.preRender();
+          }
+        }
+        api.startKitten(scene);
+        api.updateKitten(scene, cfg.KITTEN_TALK_MS + 50);
+        api.updateKitten(scene, 80);
+        const kittenState = api.kitten ? api.kitten.state : "missing";
+        const kittenNow = api.kitten && api.kitten.sprite ? api.kitten.sprite.x : kittenX;
+        check(kittenState === "run" && kittenNow > kittenX, "Hen-Fish did not run (" + kittenState + " " + kittenX + "->" + kittenNow + ")");
+        const music = this.musicProbe();
+        check(music.floor === 4 && music.bossBpm > music.levelBpm && music.sameNotes, "Floor 4 music speedup");
+        check(music.levelBpm === 100 && music.bossBpm === 152, "Floor 4 bpm " + music.levelBpm + "/" + music.bossBpm);
+        const levelPat = api.musicPattern("level");
+        check(!!levelPat.slime && !!levelPat.bounce && !levelPat.buzz, "Floor 4 lab groove");
+        const musicBefore = api.musicOn;
+        this.key("n");
+        await frames(3);
+        check(api.musicOn !== musicBefore, "music toggle");
+        this.key("n");
+        await frames(3);
+        window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
+        api.naming = true;
+        api.nameSaved = false;
+        api.nameEntry = "MUTANT";
+        api.finalScore = 424242;
+        api.finalElapsedMs = 12000;
+        api.submitName();
+        const saved = api.readLeaderboard();
+        check(saved.length > 0 && saved[0].floor === 4 && saved[0].name === "MUTANT", "leaderboard save");
+        api.openResultsBoard(scene);
+        const nodes = this.boardNodes();
+        check(nodes.some(function (node) { return node.text === "Floor 4"; }), "leaderboard display");
+        this.startFloor(3);
+        const floor3 = await waitFor(function () {
+          return window.VertiXeTest.state().floor === 3 && api.player;
+        });
+        check(floor3, "Floor 3 did not restart");
+        if (floor3) {
+          api.showEnding(api.player.scene);
+          check(api.readUnlocked() === 4, "beating Floor 3 should unlock Floor 4");
+        }
+        window.localStorage.setItem(cfg.UNLOCK_KEY, "4");
+        this.goTitle();
+        const titled = await waitFor(function () {
+          const title = window.VertiXeTest.game.scene.getScene("Title");
+          return title && title.scene.isActive() && api.titleUi && api.titleUi.levelChoices && api.titleUi.levelChoices.length >= 5;
+        }, 50);
+        check(titled, "title screen did not return");
+        if (titled) {
+          this.openLevels();
+          check(this.floorLabel(3) === "Floor 4: Mutation Facility", "level select " + this.floorLabel(3));
+        }
+        return { ok: fail.length === 0, failures: fail };
       }
     };
   };

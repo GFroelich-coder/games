@@ -41,6 +41,7 @@
     "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
     "Fire the Black Cube Gun: hold E",
     "Plasma Gun (Floor 3): unlimited yellow bolts, 2 seconds apart.",
+    "Floor 4: bounce pads, Ooze Gloves (25, slows), Wave Gun (35, pierces, 16 ammo).",
     "Pause: P or Esc",
     "Mute sound effects: M",
     "Music on or off: N",
@@ -451,8 +452,15 @@
     floor3.kind = open3 ? "floor" : "locked";
     floor3.floorId = 3;
     floor3.text.setText(open3 ? "Floor 3: Power Core" : "Floor 3: Power Core (Locked)");
+    const floor4 = titleUi.levelChoices[3];
+    if (floor4 && floor4.floorId === 4) {
+      const open4 = unlocked >= 4;
+      floor4.kind = open4 ? "floor" : "locked";
+      floor4.floorId = 4;
+      floor4.text.setText(open4 ? "Floor 4: Mutation Facility" : "Floor 4: Mutation Facility (Locked)");
+    }
     if (titleUi.levelNote) {
-      const note = unlocked >= 3 ? "Choose a floor." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
+      const note = unlocked >= 4 ? "Choose a floor." : unlocked >= 3 ? "Beat Floor 3 to unlock the Mutation Facility." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
       titleUi.levelNote.setText(note);
     }
   }
@@ -1104,24 +1112,28 @@
     levelNote.setOrigin(0.5);
     levelNote.setDepth(14);
     levelNote.setName("levels-note");
-    const start = makeChoice(scene, VIEW_W / 2, 214, 420, 44, "Start Game", "play-start");
+    const start = makeChoice(scene, VIEW_W / 2, 204, 420, 34, "Start Game", "play-start");
     start.kind = "start";
     wireChoice(scene, start, 0, "levels");
-    const floor1 = makeChoice(scene, VIEW_W / 2, 266, 420, 40, "Floor 1: Lobby Laboratory", "level-floor-1");
+    const floor1 = makeChoice(scene, VIEW_W / 2, 244, 420, 34, "Floor 1: Lobby Laboratory", "level-floor-1");
     floor1.kind = "floor";
     floor1.floorId = 1;
     wireChoice(scene, floor1, 1, "levels");
-    const floor2 = makeChoice(scene, VIEW_W / 2, 314, 420, 40, "Floor 2: Factory (Locked)", "level-floor-2");
+    const floor2 = makeChoice(scene, VIEW_W / 2, 284, 420, 34, "Floor 2: Factory (Locked)", "level-floor-2");
     floor2.kind = "locked";
     floor2.floorId = 2;
     wireChoice(scene, floor2, 2, "levels");
-    const floor3 = makeChoice(scene, VIEW_W / 2, 362, 420, 40, "Floor 3: Power Core (Locked)", "level-floor-3");
+    const floor3 = makeChoice(scene, VIEW_W / 2, 324, 420, 34, "Floor 3: Power Core (Locked)", "level-floor-3");
     floor3.kind = "locked";
     floor3.floorId = 3;
     wireChoice(scene, floor3, 3, "levels");
-    const levelBack = makeChoice(scene, VIEW_W / 2, 420, 180, 40, "Back", "back-levels");
+    const floor4 = makeChoice(scene, VIEW_W / 2, 364, 420, 34, "Floor 4: Mutation Facility (Locked)", "level-floor-4");
+    floor4.kind = "locked";
+    floor4.floorId = 4;
+    wireChoice(scene, floor4, 4, "levels");
+    const levelBack = makeChoice(scene, VIEW_W / 2, 412, 180, 34, "Back", "back-levels");
     levelBack.kind = "back";
-    wireChoice(scene, levelBack, 4, "levels");
+    wireChoice(scene, levelBack, 5, "levels");
 
     function makeTab(x, label, mode, name, index) {
       const tab = makeChoice(scene, x, 156, 180, 36, label, name);
@@ -1152,7 +1164,7 @@
       settingNodes.push(choice.button, choice.text);
     }
 
-    const creditsBody = scene.add.text(VIEW_W / 2, 240, "Game design by the VertiXe Team\n\nBuilt with Phaser", {
+    const creditsBody = scene.add.text(VIEW_W / 2, 240, "Game design by the VertiXe Team\nBlockster, Edge, Quadra, and Rhombo\n\nBuilt with Phaser", {
       fontFamily: FONT,
       fontSize: "22px",
       color: "#f4f6fb",
@@ -1194,14 +1206,15 @@
       howChoices: [howBack],
       shell: shell,
       howNodes: [howHeading, howBody, howBack.button, howBack.text],
-      levelChoices: [floor1, floor2, floor3, levelBack],
-      playChoices: [start, floor1, floor2, floor3, levelBack],
+      levelChoices: [floor1, floor2, floor3, floor4, levelBack],
+      playChoices: [start, floor1, floor2, floor3, floor4, levelBack],
       levelNodes: [
         levelHeading, levelNote,
         start.button, start.text,
         floor1.button, floor1.text,
         floor2.button, floor2.text,
         floor3.button, floor3.text,
+        floor4.button, floor4.text,
         levelBack.button, levelBack.text
       ],
       levelNote: levelNote,

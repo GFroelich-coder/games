@@ -30,7 +30,7 @@ Each rescued sibling increases Max Health for VertiXe and for every sibling alre
 - Blockster (red): Brother. Tank. High health, strong melee damage.
 - Edge (yellow): Brother. Speed specialist. Very fast movement and fast attacks, but each hit does less damage because he is so fast. After 16 attacks he needs a 1.5-second cooldown. He starts with lower max health than the others.
 - Quadra (green): Sister. Weapon expert. She has better ammo efficiency and weapon bonuses.
-- Titan Square (purple): Brother. Heavy hitter. Massive damage, breakable wall access.
+- Rhombo (purple): Brother. Heavy hitter. Massive damage, breakable wall access. Renamed from Titan Square.
 
 ## The Skyscraper
 Five major floors plus the final tower. Each floor is a stage of Professor Cube's experiments; the higher VertiXe climbs, the more dangerous the technology.
@@ -45,7 +45,7 @@ Professor Cube does not get a separate fight at the end of a chapter. He is pilo
 | 1 | Lobby Laboratory | Public research facility; teaches basics | Blockster | Black Cube Gun | Cage Warden | Cage Trap | Rocket Boots |
 | 2 | Factory Floor | Mass production of evil squares | Edge | Cube Boomerang | Dash Commander | Hyper Dash | Teleporter |
 | 3 | Power Core | The tower's energy plant. Humming, sparking generators. Quadra is locked near them. Mostly Power Rookies and Juniors, with a few Gear Rookies. Electric floor panels (yellow pulse, rare red, and a green/blue wall button). Three power switches open her cell. | Quadra | Plasma Gun | Professor Cube on a Tesla coil | Short fixed arena laser on the landing spot (green 15 / blue 30). It fires only when the button matches. The laser's color flips after each repair. The coil takes the hit only while it is down. Yellow and red attacks reach the shelves. | Electric pogo stick that keeps zapping him |
-| 4 | Mutation Facility | Experimental creatures | Titan Square | Energy Blade | Mutant Prime | Clone Creation | Mega Drill |
+| 4 | Mutation Facility | Glowing green goo vats, bubbling test tubes, cracked lab walls. Ooze and slime stay in the scenery. Auto-bounce pads. Three glowing DNA keys. Power Juniors. | Rhombo | Ooze Gloves and Wave Gun | Mutant Prime (Professor Cube) | Shielded while clones live. Clearing a wave sticks him for 2–4 seconds. | Mega Drill (down into the floor, then up through the ceiling) |
 | 5 | Cube Citadel | Cube's private fortress | Final sibling rescue | Ultimate Weapon Upgrade | Titan Crusher | Ground Shockwave | Fails; cornered, he flees into the Transformation Core |
 
 ## Final Chapter: The Transformation Core
@@ -58,7 +58,8 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Black Cube Gun (Ch 1): 16 ammo capacity, limited ammo, fast fire rate
 - Cube Boomerang: returns after throwing
 - Plasma Gun (Ch 3): found again in the Power Core. Unlimited yellow laser bolts, 60 damage, 2-second cooldown. Picking it up replaces the Black Cube Gun. It takes the place of the Lightning Launcher in this design.
-- Energy Blade: short-range melee
+- Ooze Gloves (Ch 4): replace the punch. 25 damage and a 3-second slow, with a green ooze cue.
+- Wave Gun (Ch 4): replaces the shooter. 35 damage, 1.2-second cooldown, a piercing energy wave, 16 ammo max. Mutant Prime's clones drop a little ammo.
 - Upgrades Reset (called "a very important Henry rule" in the original doc): when a chapter ends, temporary upgrades and power-ups disappear. Players must find new upgrades on each floor, which keeps exploration important.
 
 ## Enemies
@@ -66,17 +67,23 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Gear Rookie (Ch 2): a charged melee swing
 - Junior (Ch 2): a faster Rookie
 - Power Rookie (Ch 3): same health as a Junior. Patrols with a White Cube Gun. The shot does less damage and less knockback than the Black Cube Gun, and it flies slower. After each shot the next one waits a random 0.5 to 2 seconds. It stops to shoot when it sees VertiXe, and backs away if he gets close, turning before spikes, panels, and pits.
+- Power Junior (Ch 4): an upgraded Power Rookie with more health. Same body color, a bright yellow jagged bolt down the center, and two yellow upward triangles in the bottom corners only.
 
 ## Floor 3, the Power Core
 VertiXe starts with only his fists. Along the path he punches open file cabinets for the Black Cube Gun, then the Gear Ratchet, then the Plasma Gun. Yellow panels pulse and nick him while they are on. A few red panels are much harsher. One wall button swaps which of the green or blue panels are live. Hen-Fish hides in one of four spots, including a parkour climb like the earlier floors. Professor Cube rides a Tesla coil: three attacks, a repair on the ground, then he rises again. Fists and guns do not hurt the coil. A short laser stays low in the middle of the arena, aimed at the spot where the coil lands. It is green or blue, and that color flips on its own each time a repair ends. The arena button changes only when VertiXe punches it. The laser fires only when the two colors match, and it also hurts VertiXe if he stands in the beam. The coil takes that hit only during the 3 second repair. Green is 15 damage and blue is 30. The coil's yellow and red attacks reach the shelves, so standing up there is not safe.
 
-16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, and 16 attacks before Edge's cooldown.
+## Floor 4, the Mutation Facility
+VertiXe starts with 250 HP and only his fists. File cabinets hand him the Ooze Gloves, then the Wave Gun. Bounce pads throw him about twice a normal jump, including up to the three glowing DNA keys. Collecting all three opens Rhombo's cell. Spikes from the earlier floors are still on the path. Goo vats, test tubes, and cracked walls are scenery only. Hen-Fish hides in one of four spots, including a bounce-pad shelf, and runs off after he is found. The floor's music is a bouncy mutant-lab loop that plays faster during the boss.
+
+Mutant Prime has 300 HP and is piloted by Professor Cube. He is shielded while any of his mutant clones are alive. He spawns waves of 1 to 4 weaker clones that chase VertiXe. Defeated clones drop a little Wave Gun ammo. Clearing a wave drops the shield and sticks him for 2 to 4 seconds. Fists, Ooze Gloves, and the Wave Gun hurt him only then. When he falls, Professor Cube's Mega Drill goes down into the floor, pops back up, and then drills out through the ceiling. Rhombo, the purple brother, speaks when the cell opens after that escape.
+
+16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, 16 attacks before Edge's cooldown, and 16 ammo for the Wave Gun.
 
 ## Multiplayer (unlocked gradually)
 - After Ch 1: VertiXe, Blockster; Chapter 1
 - After Ch 2: + Edge; Chapters 1-2
 - After Ch 3: + Quadra; Chapters 1-3
-- After Ch 4: + Titan Square; Chapters 1-4
+- After Ch 4: + Rhombo; Chapters 1-4
 - Sibling Mode: after the main story, replay unlocked chapters as any rescued sibling.
 
 ## Hidden Collectible: Hen-Fish

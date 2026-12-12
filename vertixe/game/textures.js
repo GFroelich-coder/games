@@ -114,6 +114,95 @@
     });
   }
 
+  // Same body colors as the Power Rookie. A tall jagged bolt down the middle,
+  // and two upward triangles in the bottom corners only.
+  function makePowerJuniorTexture(scene) {
+    const s = C.ROOKIE_SIZE;
+    ensureTexture(scene, "power-junior", s, s, function (g) {
+      g.fillStyle(0x1a3c4a, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0x12303c, 1);
+      g.fillRect(3, 3, s - 6, s - 6);
+      g.fillStyle(0xfff200, 1);
+      const mid = s / 2;
+      g.fillRect(mid - 1, 4, 3, s - 8);
+      let y = 4;
+      let side = -1;
+      while (y < s - 6) {
+        const y2 = Math.min(s - 5, y + 5);
+        g.fillTriangle(mid + side * 7, y, mid, y2, mid - side * 2, y + 1);
+        y = y2;
+        side = -side;
+      }
+      g.fillTriangle(1, s - 1, 12, s - 1, 6, s - 14);
+      g.fillTriangle(s - 1, s - 1, s - 12, s - 1, s - 6, s - 14);
+    });
+  }
+
+  function makeCloneTexture(scene) {
+    const s = C.ROOKIE_SIZE;
+    ensureTexture(scene, "mutant-clone", s, s, function (g) {
+      g.fillStyle(0x14683a, 1);
+      g.fillRect(2, 4, s - 4, s - 6);
+      g.fillStyle(0x3dff78, 1);
+      g.fillRect(6, 8, s - 12, s - 14);
+      g.fillStyle(0xc8ff6a, 1);
+      g.fillCircle(s / 2, s / 2, 4);
+      g.fillStyle(0x0e3d24, 1);
+      g.fillRect(8, s - 10, s - 16, 3);
+    });
+  }
+
+  function makeOozeIcon(scene) {
+    ensureTexture(scene, "ooze-icon", 28, 18, function (g) {
+      g.fillStyle(0x1a3c28, 1);
+      g.fillRoundedRect(1, 6, 12, 10, 3);
+      g.fillRoundedRect(15, 6, 12, 10, 3);
+      g.fillStyle(0x3dff78, 1);
+      g.fillCircle(7, 8, 4);
+      g.fillCircle(21, 8, 4);
+      g.fillCircle(7, 14, 3);
+      g.fillCircle(21, 14, 3);
+    });
+  }
+
+  function makeWaveIcon(scene) {
+    ensureTexture(scene, "wave-icon", 28, 16, function (g) {
+      g.fillStyle(0x14301c, 1);
+      g.fillRoundedRect(1, 4, 16, 8, 2);
+      g.fillStyle(0x7dff6a, 1);
+      g.fillTriangle(14, 2, 14, 14, 26, 8);
+      g.fillStyle(0xe8ffb0, 1);
+      g.fillRect(4, 7, 8, 2);
+    });
+  }
+
+  function makeRhomboTexture(scene) {
+    const s = 42;
+    ensureTexture(scene, "rhombo", s, s, function (g) {
+      g.fillStyle(0x4a2070, 1);
+      g.fillRect(0, 0, s, s);
+      g.fillStyle(0xb06cff, 1);
+      g.fillRect(4, 4, s - 8, s - 8);
+      g.fillStyle(0xf0d8ff, 1);
+      g.fillRect(4, 4, s - 8, 6);
+      g.fillStyle(0x3a1860, 1);
+      g.fillRect(6, s - 12, s - 12, 4);
+    });
+  }
+
+  function makeDrillTexture(scene) {
+    ensureTexture(scene, "mega-drill", 28, 36, function (g) {
+      g.fillStyle(0xd7dde6, 1);
+      g.fillRect(6, 16, 16, 16);
+      g.fillStyle(0xf0c14a, 1);
+      g.fillTriangle(14, 2, 4, 20, 24, 20);
+      g.fillStyle(0x8d97a8, 1);
+      g.fillRect(8, 22, 12, 3);
+      g.fillRect(8, 28, 12, 3);
+    });
+  }
+
   function makePlasmaTexture(scene) {
     ensureTexture(scene, "plasma-icon", 24, 18, function (g) {
       g.fillStyle(0xf5e27a, 1);
@@ -302,6 +391,12 @@
     makeRookieTexture: makeRookieTexture,
     makeGearRookieTexture: makeGearRookieTexture,
     makePowerRookieTexture: makePowerRookieTexture,
+    makePowerJuniorTexture: makePowerJuniorTexture,
+    makeCloneTexture: makeCloneTexture,
+    makeOozeIcon: makeOozeIcon,
+    makeWaveIcon: makeWaveIcon,
+    makeRhomboTexture: makeRhomboTexture,
+    makeDrillTexture: makeDrillTexture,
     makePlasmaTexture: makePlasmaTexture,
     makeJuniorTexture: makeJuniorTexture,
     makeRatchetTexture: makeRatchetTexture,
