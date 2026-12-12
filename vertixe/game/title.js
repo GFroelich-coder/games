@@ -1,0 +1,1317 @@
+// VertiXe title screen. Night skyscraper, bouncing logo, three icon buttons,
+// and the street chase along the bottom. game.js calls title.install.
+(function () {
+  "use strict";
+
+  var VX = window.VertiXe;
+  if (!VX || !VX.config || !VX.audio || !VX.textures) {
+    throw new Error("Load config.js, audio.js, and textures.js before title.js.");
+  }
+
+  var C = VX.config;
+  var bridge = null;
+  var titleUi = null;
+  var titleTaps = [];
+
+  var VIEW_W = C.VIEW_WIDTH;
+  var VIEW_H = C.VIEW_HEIGHT;
+  var FONT = C.FONT;
+  var FLOOR_Y = 456;
+  var HOLE_L = 792;
+  var HOLE_R = 890;
+  var HERO_SPEED = 168;
+  var ENEMY_SPEED = 112;
+  var JUMP_V = -500;
+  var JUMP_G = 920;
+  var TAKEOFF_X = HOLE_L - 64;
+
+  var GLYPHS = {
+    V: ["1000001", "1000001", "1000001", "0100010", "0100010", "0010100", "0001000"],
+    E: ["1111111", "1000000", "1000000", "1111110", "1000000", "1000000", "1111111"],
+    R: ["1111110", "1000001", "1000001", "1111110", "1001000", "1000100", "1000001"],
+    T: ["1111111", "0011100", "0001000", "0001000", "0001000", "0001000", "0001000"],
+    I: ["1111111", "0001000", "0001000", "0001000", "0001000", "0001000", "1111111"],
+    X: ["1000001", "0100010", "0010100", "0001000", "0010100", "0100010", "1000001"]
+  };
+
+  var HOW_TO_PLAY_TEXT = [
+    "Move: Arrow keys, or A and D",
+    "Jump: Up, W, or Space. Tap once. Hold to hop again each landing.",
+    "Punch: Shift or F. A punch also opens file cabinets.",
+    "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
+    "Fire the Black Cube Gun: hold E",
+    "Plasma Gun (Floor 3): unlimited yellow bolts, 2 seconds apart.",
+    "Pause: P or Esc",
+    "Mute sound effects: M",
+    "Music on or off: N",
+    "Show or hide touch controls: T",
+    "Touch screen: Left, Right, Punch, Jump, and Fire."
+  ].join("\n");
+
+  function installTitle(next) {
+    bridge = next;
+  }
+
+  function rand(n) {
+    const x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function mix(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function drawSky(scene) {
+    const g = scene.add.graphics();
+    g.setDepth(0);
+    g.setName("title-sky");
+    const bands = 18;
+    for (let i = 0; i < bands; i += 1) {
+      const t = i / (bands - 1);
+      const r = Math.round(mix(7, 18, t));
+      const gc = Math.round(mix(10, 24, t));
+      const b = Math.round(mix(22, 52, t));
+      g.fillStyle((r << 16) | (gc << 8) | b, 1);
+      g.fillRect(0, Math.floor(VIEW_H * i / bands), VIEW_W, Math.ceil(VIEW_H / bands) + 1);
+    }
+    g.fillStyle(0xc9e4ff, 0.9);
+    g.fillCircle(132, 62, 16);
+    g.fillStyle(0x8ec8ff, 0.18);
+    g.fillCircle(132, 62, 36);
+    g.fillStyle(0x8be9ff, 0.05);
+    g.fillEllipse(480, 220, 520, 280);
+    return g;
+  }
+
+  function buildStars() {
+    const stars = [];
+    for (let i = 0; i < 56; i += 1) {
+      stars.push({
+        x: Math.floor(rand(i + 3) * VIEW_W),
+        y: Math.floor(rand(i + 90) * 400),
+        s: rand(i + 40) > 0.82 ? 3 : 2,
+        phase: rand(i + 12) * Math.PI * 2
+      });
+    }
+    return stars;
+  }
+
+  function drawStars(g, stars, time) {
+    g.clear();
+    for (let i = 0; i < stars.length; i += 1) {
+      const star = stars[i];
+      const tw = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(time / 420 + star.phase));
+      g.fillStyle(0xf7fbff, tw);
+      g.fillRect(star.x, star.y, star.s, star.s);
+    }
+  }
+
+  function drawBuilding(scene) {
+    const g = scene.add.graphics();
+    g.setDepth(1);
+    g.setName("title-building");
+    g.fillStyle(0x10151f, 1);
+    g.fillRect(268, 168, 46, 288);
+    g.fillRect(646, 188, 48, 268);
+    g.fillRect(292, 86, 376, 370);
+    g.fillStyle(0x161c2a, 1);
+    g.fillRect(352, 52, 256, 40);
+    g.fillRect(412, 30, 136, 28);
+    g.fillStyle(0x8be9ff, 1);
+    g.fillRect(476, 8, 8, 26);
+    g.fillCircle(480, 8, 4);
+    g.fillStyle(0x2a3348, 1);
+    g.fillRect(292, 86, 376, 4);
+    g.fillRect(352, 52, 256, 3);
+    return g;
+  }
+
+  function drawWindows(g, time) {
+    g.clear();
+    const cols = 8;
+    const rows = 9;
+    const x0 = 314;
+    const y0 = 108;
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const n = row * 17 + col * 3 + 2;
+        const lit = rand(n) > 0.38;
+        if (!lit) {
+          g.fillStyle(0x0c1018, 0.85);
+        } else {
+          const flick = rand(n + 4) > 0.86 && Math.sin(time / 180 + n) > 0.2;
+          const warm = rand(n + 8) > 0.55;
+          g.fillStyle(flick ? 0x243044 : warm ? 0xf6d98a : 0x7ee7ff, flick ? 0.45 : 0.92);
+        }
+        g.fillRect(x0 + col * 42, y0 + row * 36, 22, 16);
+      }
+    }
+    g.fillStyle(0xf6d98a, 0.8);
+    g.fillRect(448, 40, 14, 8);
+    g.fillRect(498, 40, 14, 8);
+  }
+
+  function drawStreet(scene) {
+    const g = scene.add.graphics();
+    g.setDepth(3);
+    g.setName("title-street");
+    const pitW = HOLE_R - HOLE_L;
+    g.fillStyle(0x1a2230, 1);
+    g.fillRect(0, FLOOR_Y, HOLE_L, VIEW_H - FLOOR_Y);
+    g.fillRect(HOLE_R, FLOOR_Y, VIEW_W - HOLE_R, VIEW_H - FLOOR_Y);
+    g.fillStyle(0x8be9ff, 0.45);
+    g.fillRect(0, FLOOR_Y, HOLE_L, 4);
+    g.fillRect(HOLE_R, FLOOR_Y, VIEW_W - HOLE_R, 4);
+    g.fillStyle(0x05060c, 1);
+    g.fillRect(HOLE_L, FLOOR_Y + 8, pitW, VIEW_H - FLOOR_Y);
+    g.fillStyle(0x000000, 1);
+    g.fillEllipse(HOLE_L + pitW / 2, FLOOR_Y + 30, pitW - 8, 26);
+    g.fillStyle(0xf0c14a, 1);
+    for (let i = 0; i < 4; i += 1) {
+      g.fillRect(HOLE_L - 16, FLOOR_Y + 10 + i * 14, 8, 8);
+      g.fillRect(HOLE_R + 8, FLOOR_Y + 10 + i * 14, 8, 8);
+    }
+    return g;
+  }
+
+  function drawGlyph(g, rows, x, y, px, color) {
+    g.fillStyle(color, 1);
+    for (let row = 0; row < rows.length; row += 1) {
+      const line = rows[row];
+      for (let col = 0; col < line.length; col += 1) {
+        if (line.charAt(col) === "1") {
+          g.fillRect(x + col * px, y + row * px, px, px);
+        }
+      }
+    }
+  }
+
+  function addLogo(scene) {
+    const px = 10;
+    const gap = 14;
+    const word = "VERTIXE";
+    const letterW = 7 * px;
+    const total = word.length * letterW + (word.length - 1) * gap;
+    const start = Math.round((VIEW_W - total) / 2);
+    const root = scene.add.container(0, 16);
+    root.setDepth(7);
+    root.setName("title-logo");
+    const glow = scene.add.graphics();
+    glow.setName("title-glow");
+    root.add(glow);
+    for (let i = 0; i < word.length; i += 1) {
+      const ch = word.charAt(i);
+      const letter = scene.add.graphics();
+      letter.setName("title-letter-" + i);
+      const x = start + i * (letterW + gap);
+      drawGlyph(letter, GLYPHS[ch], x + 3, 3, px, 0x070910);
+      drawGlyph(letter, GLYPHS[ch], x, 0, px, ch === "X" ? 0x8be9ff : 0xf7f8fb);
+      root.add(letter);
+    }
+    const sub = scene.add.text(VIEW_W / 2, 7 * px + 10, "ESCAPE FROM THE CUBE CONSPIRACY", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#c9d4e4"
+    });
+    sub.setOrigin(0.5, 0);
+    sub.setName("title-sub");
+    root.add(sub);
+    const sparks = scene.add.graphics();
+    sparks.setName("title-sparks");
+    root.add(sparks);
+    return {
+      root: root,
+      glow: glow,
+      sparks: sparks,
+      sparkList: [],
+      baseY: 16,
+      start: start,
+      letterW: letterW,
+      gap: gap,
+      px: px
+    };
+  }
+
+  function pulseLogo(logo, time) {
+    const beat = (time / 1000) * (C.TITLE_MUSIC_BPM / 60);
+    const phase = beat - Math.floor(beat);
+    const hop = Math.pow(Math.max(0, Math.cos(phase * Math.PI * 2)), 2);
+    logo.root.y = logo.baseY - hop * 12;
+    logo.glow.clear();
+    logo.glow.fillStyle(0x8be9ff, 0.08 + hop * 0.14);
+    logo.glow.fillEllipse(VIEW_W / 2, 36, 620, 90);
+    if (hop > 0.72 && logo.sparkList.length < 28) {
+      emitSparks(logo, 2);
+    } else if (Math.random() < 0.35 && logo.sparkList.length < 24) {
+      emitSparks(logo, 1);
+    }
+    const dt = 1 / 60;
+    logo.sparks.clear();
+    for (let i = logo.sparkList.length - 1; i >= 0; i -= 1) {
+      const spark = logo.sparkList[i];
+      spark.life -= dt;
+      spark.x += spark.vx * dt;
+      spark.y += spark.vy * dt;
+      spark.vy += 80 * dt;
+      if (spark.life <= 0) {
+        logo.sparkList.splice(i, 1);
+        continue;
+      }
+      logo.sparks.fillStyle(spark.color, Math.max(0, spark.life * 3));
+      logo.sparks.fillRect(spark.x, spark.y, 3, 3);
+    }
+  }
+
+  function emitSparks(logo, count) {
+    for (let n = 0; n < count; n += 1) {
+      const i = Math.floor(Math.random() * 7);
+      const x = logo.start + i * (logo.letterW + logo.gap) + Math.random() * logo.letterW;
+      const y = Math.random() * logo.px * 7;
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      logo.sparkList.push({
+        x: x,
+        y: y,
+        vx: dir * (80 + Math.random() * 160),
+        vy: -40 - Math.random() * 180,
+        life: 0.22 + Math.random() * 0.2,
+        color: Math.random() < 0.5 ? 0x8be9ff : 0xfff3a8
+      });
+    }
+  }
+
+  function drawCross(g, cx, cy, selected) {
+    const s = 34;
+    const step = 38;
+    const fill = selected ? 0x8be9ff : 0x1a2233;
+    const stroke = selected ? 0xf4f6fb : 0x8be9ff;
+    const spots = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+    g.fillStyle(0x05070c, 0.45);
+    for (let i = 0; i < spots.length; i += 1) {
+      g.fillRoundedRect(cx + spots[i][0] * step - s / 2 + 4, cy + spots[i][1] * step - s / 2 + 5, s, s, 8);
+    }
+    g.fillStyle(fill, 1);
+    for (let i = 0; i < spots.length; i += 1) {
+      g.fillRoundedRect(cx + spots[i][0] * step - s / 2, cy + spots[i][1] * step - s / 2, s, s, 8);
+    }
+    g.lineStyle(3, stroke, 1);
+    for (let i = 0; i < spots.length; i += 1) {
+      g.strokeRoundedRect(cx + spots[i][0] * step - s / 2, cy + spots[i][1] * step - s / 2, s, s, 8);
+    }
+  }
+
+  function drawMenuIcons(g, buttons) {
+    g.clear();
+    for (let i = 0; i < buttons.length; i += 1) {
+      const button = buttons[i];
+      const selected = titleUi && titleUi.mode === "menu" && titleUi.index === i;
+      drawCross(g, button.x, button.y, selected);
+      const ink = selected ? 0x102028 : 0xf4f6fb;
+      const accent = selected ? 0x102028 : 0x8be9ff;
+      g.fillStyle(ink, 1);
+      if (button.icon === "dash") {
+        g.fillRect(button.x + 2, button.y - 11, 22, 22);
+        g.fillStyle(accent, 1);
+        g.fillRect(button.x - 26, button.y - 8, 16, 3);
+        g.fillRect(button.x - 22, button.y - 1, 14, 3);
+        g.fillRect(button.x - 28, button.y + 6, 18, 3);
+      } else if (button.icon === "play") {
+        g.fillTriangle(button.x - 14, button.y - 18, button.x - 14, button.y + 18, button.x + 20, button.y);
+      } else {
+        for (let row = 0; row < 3; row += 1) {
+          const y = button.y - 14 + row * 14;
+          g.fillStyle(accent, 1);
+          g.fillCircle(button.x - 14, y, 4);
+          g.fillStyle(ink, 1);
+          g.fillRoundedRect(button.x - 6, y - 3, 24, 6, 2);
+        }
+      }
+    }
+  }
+
+  function handZone(zone, w, h) {
+    zone.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
+    if (zone.input) {
+      zone.input.cursor = "pointer";
+    }
+  }
+
+  function setNodeLive(node, on) {
+    if (!node || !node.setVisible) {
+      return;
+    }
+    node.setVisible(on);
+    if (node.input) {
+      node.input.enabled = !!on;
+    }
+  }
+
+  function setGroup(nodes, on) {
+    if (!nodes) {
+      return;
+    }
+    for (let i = 0; i < nodes.length; i += 1) {
+      setNodeLive(nodes[i], on);
+    }
+  }
+
+  function makeChoice(scene, x, y, w, h, label, name) {
+    const button = scene.add.rectangle(x, y, w, h, 0x141820, 1);
+    button.setStrokeStyle(2, 0x8be9ff, 1);
+    button.setDepth(14);
+    button.setName(name);
+    handZone(button, w, h);
+    const text = scene.add.text(x, y, label, {
+      fontFamily: FONT,
+      fontSize: "20px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    text.setOrigin(0.5);
+    text.setDepth(15);
+    text.setName(name + "-label");
+    return { button: button, text: text };
+  }
+
+  function wireChoice(scene, choice, index, listName) {
+    choice.button.on("pointerover", function () {
+      if (!titleUi || titleUi.listName !== listName) {
+        return;
+      }
+      titleUi.index = index;
+      paintTitleSelection();
+    });
+    choice.button.on("pointerup", function (pointer) {
+      if (!choice.button.visible || !titleUi || titleUi.listName !== listName) {
+        return;
+      }
+      if (pointer && !pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      titleUi.index = index;
+      paintTitleSelection();
+      activateTitleChoice(scene);
+    });
+  }
+
+  function paintChoices(choices) {
+    for (let i = 0; i < choices.length; i += 1) {
+      const choice = choices[i];
+      const selected = i === titleUi.index;
+      if (choice.kind === "locked") {
+        choice.button.setFillStyle(0x141820, 1);
+        choice.button.setStrokeStyle(selected ? 4 : 2, 0x5a6578, 1);
+        choice.text.setColor("#8b93a3");
+        continue;
+      }
+      const tabOn = choice.kind === "mode" && choice.mode === titleUi.mode;
+      choice.button.setFillStyle(selected || tabOn ? 0x8be9ff : 0x141820, 1);
+      choice.button.setStrokeStyle(selected ? 4 : 2, selected ? 0xf4f6fb : 0x8be9ff, 1);
+      choice.text.setColor(selected || tabOn ? "#102028" : "#f4f6fb");
+    }
+  }
+
+  function paintTitleSelection() {
+    if (!titleUi) {
+      return;
+    }
+    if (titleUi.iconGfx && titleUi.iconButtons) {
+      drawMenuIcons(titleUi.iconGfx, titleUi.iconButtons);
+    }
+    if (titleUi.mode !== "menu") {
+      paintChoices(titleUi.choices || []);
+    }
+  }
+
+  function panelHeading(scene, label, name) {
+    const text = scene.add.text(VIEW_W / 2, 138, label, {
+      fontFamily: FONT,
+      fontSize: "28px",
+      fontStyle: "bold",
+      color: "#f4f6fb"
+    });
+    text.setOrigin(0.5);
+    text.setDepth(14);
+    text.setName(name);
+    return text;
+  }
+
+  function refreshLevelButtons() {
+    if (!titleUi || !titleUi.levelChoices) {
+      return;
+    }
+    const unlocked = bridge.readUnlocked();
+    const floor2 = titleUi.levelChoices[1];
+    const open2 = unlocked >= 2;
+    floor2.kind = open2 ? "floor" : "locked";
+    floor2.floorId = 2;
+    floor2.text.setText(open2 ? "Floor 2: Factory" : "Floor 2: Factory (Locked)");
+    const floor3 = titleUi.levelChoices[2];
+    const open3 = unlocked >= 3;
+    floor3.kind = open3 ? "floor" : "locked";
+    floor3.floorId = 3;
+    floor3.text.setText(open3 ? "Floor 3: Power Core" : "Floor 3: Power Core (Locked)");
+    if (titleUi.levelNote) {
+      const note = unlocked >= 3 ? "Choose a floor." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
+      titleUi.levelNote.setText(note);
+    }
+  }
+
+  function refreshSettingsText() {
+    const rows = titleUi.settingToggles || [];
+    if (rows.length < 3) {
+      return;
+    }
+    rows[0].text.setText("Music: " + (bridge.musicOn ? "On" : "Off"));
+    rows[1].text.setText("Sound effects: " + (!bridge.muted ? "On" : "Off"));
+    rows[2].text.setText("Touch controls: " + (bridge.touchOn ? "On" : "Off"));
+  }
+
+  function clearBoardRows() {
+    const rows = titleUi.boardRows || [];
+    for (let i = 0; i < rows.length; i += 1) {
+      if (rows[i] && rows[i].scene) {
+        rows[i].destroy();
+      }
+    }
+    titleUi.boardRows = [];
+  }
+
+  function showTitleMode(scene, mode) {
+    titleUi.mode = mode;
+    titleUi.index = 0;
+    const menu = mode === "menu";
+    setGroup(titleUi.menuNodes, menu);
+    setGroup(titleUi.howNodes, mode === "how");
+    setGroup(titleUi.levelNodes, mode === "levels");
+    const more = mode === "board" || mode === "settings" || mode === "credits";
+    setGroup(titleUi.moreChrome, more);
+    setNodeLive(titleUi.shell, !menu);
+    setGroup(titleUi.boardNodes, mode === "board");
+    setGroup(titleUi.settingsNodes, mode === "settings");
+    setGroup(titleUi.creditsNodes, mode === "credits");
+    if (mode === "board") {
+      clearBoardRows();
+      titleUi.boardRows = bridge.addBoardRows(scene, 196, 196, 15);
+    } else {
+      clearBoardRows();
+    }
+    if (mode === "menu") {
+      titleUi.choices = titleUi.menuChoices;
+      titleUi.listName = "menu";
+      titleUi.index = 1;
+      bridge.setMusicTrack("title");
+    } else if (mode === "levels") {
+      refreshLevelButtons();
+      titleUi.choices = titleUi.playChoices;
+      titleUi.listName = "levels";
+      bridge.setMusicTrack("title");
+    } else if (mode === "how") {
+      titleUi.choices = titleUi.howChoices;
+      titleUi.listName = "how";
+      bridge.setMusicTrack("title");
+    } else if (mode === "settings") {
+      refreshSettingsText();
+      titleUi.choices = titleUi.settingChoices;
+      titleUi.listName = "settings";
+      for (let i = 0; i < titleUi.settingChoices.length; i += 1) {
+        if (titleUi.settingChoices[i].kind === "toggle") {
+          titleUi.index = i;
+          break;
+        }
+      }
+      bridge.setMusicTrack("title");
+    } else if (mode === "credits") {
+      titleUi.choices = titleUi.creditChoices;
+      titleUi.listName = "credits";
+      bridge.setMusicTrack("title");
+    } else {
+      titleUi.choices = titleUi.boardChoices;
+      titleUi.listName = "board";
+      bridge.setMusicTrack("leaderboard");
+    }
+    paintTitleSelection();
+  }
+
+  function activateTitleChoice(scene) {
+    const choice = titleUi.choices[titleUi.index];
+    if (!choice) {
+      return;
+    }
+    bridge.unlockAudio();
+    bridge.ensureMusicGraph();
+    if (choice.kind === "start") {
+      bridge.activeFloor = 1;
+      scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "floor") {
+      if (choice.floorId > bridge.readUnlocked()) {
+        return;
+      }
+      bridge.activeFloor = choice.floorId;
+      scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "locked") {
+      return;
+    }
+    if (choice.kind === "mode") {
+      showTitleMode(scene, choice.mode);
+      return;
+    }
+    if (choice.kind === "toggle") {
+      choice.toggle();
+      refreshSettingsText();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "back") {
+      showTitleMode(scene, "menu");
+    }
+  }
+
+  function onTitleKeyDown(event) {
+    bridge.unlockAudio();
+    bridge.ensureMusicGraph();
+    if (!titleUi || event.repeat) {
+      return;
+    }
+    const key = event.key || "";
+    if (key === "ArrowUp" || key === "w" || key === "W") {
+      titleTaps.push("up");
+    } else if (key === "ArrowDown" || key === "s" || key === "S") {
+      titleTaps.push("down");
+    } else if (key === "ArrowLeft" || key === "a" || key === "A") {
+      titleTaps.push("left");
+    } else if (key === "ArrowRight" || key === "d" || key === "D") {
+      titleTaps.push("right");
+    } else if (key === "Enter" || key === " ") {
+      titleTaps.push("go");
+    } else if (key === "Escape") {
+      titleTaps.push("back");
+    }
+  }
+
+  function applyTitleTap(scene, tap) {
+    if (!titleUi) {
+      return;
+    }
+    if (tap === "back") {
+      if (titleUi.mode !== "menu") {
+        showTitleMode(scene, "menu");
+      }
+      return;
+    }
+    const count = titleUi.choices.length;
+    if (!count) {
+      return;
+    }
+    const horizontal = titleUi.mode === "menu";
+    if (horizontal && (tap === "left" || tap === "up")) {
+      titleUi.index = (titleUi.index - 1 + count) % count;
+      paintTitleSelection();
+      return;
+    }
+    if (horizontal && (tap === "right" || tap === "down")) {
+      titleUi.index = (titleUi.index + 1) % count;
+      paintTitleSelection();
+      return;
+    }
+    const choice = titleUi.choices[titleUi.index];
+    if (choice && choice.kind === "toggle" && (tap === "left" || tap === "right" || tap === "go")) {
+      choice.toggle();
+      refreshSettingsText();
+      paintTitleSelection();
+      return;
+    }
+    if (!horizontal && tap === "up") {
+      titleUi.index = (titleUi.index - 1 + count) % count;
+      paintTitleSelection();
+      return;
+    }
+    if (!horizontal && tap === "down") {
+      titleUi.index = (titleUi.index + 1) % count;
+      paintTitleSelection();
+      return;
+    }
+    if (tap === "go") {
+      activateTitleChoice(scene);
+    }
+  }
+
+  function ensureActors(scene) {
+    VX.textures.makePlayerTexture(scene);
+    VX.textures.makeRookieTexture(scene);
+    VX.textures.makeJuniorTexture(scene);
+    VX.textures.makeGearRookieTexture(scene);
+    VX.textures.makePowerRookieTexture(scene);
+  }
+
+  function textureForKind(kind) {
+    if (kind === "gear") {
+      return "gear-rookie";
+    }
+    if (kind === "junior") {
+      return "junior";
+    }
+    if (kind === "power") {
+      return "power-rookie";
+    }
+    return "rookie";
+  }
+
+  function pickKind(enemies) {
+    const kinds = ["rookie", "junior", "gear", "power"];
+    const used = {};
+    for (let i = 0; i < enemies.length; i += 1) {
+      if (!enemies[i].falling) {
+        used[enemies[i].kind] = true;
+      }
+    }
+    const open = [];
+    for (let i = 0; i < kinds.length; i += 1) {
+      if (!used[kinds[i]]) {
+        open.push(kinds[i]);
+      }
+    }
+    const pool = open.length ? open : kinds;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function spawnEnemy(scene, enemies, x, kind) {
+    const picked = kind || pickKind(enemies);
+    const sprite = scene.add.image(x, FLOOR_Y, textureForKind(picked));
+    sprite.setOrigin(0.5, 1);
+    sprite.setDisplaySize(C.ROOKIE_SIZE, C.ROOKIE_SIZE);
+    sprite.setDepth(5);
+    sprite.setName("chase-enemy");
+    const bolt = scene.add.graphics();
+    bolt.setDepth(5);
+    bolt.setVisible(picked === "power");
+    enemies.push({
+      sprite: sprite,
+      bolt: bolt,
+      kind: picked,
+      x: x,
+      y: FLOOR_Y,
+      vy: 0,
+      falling: false
+    });
+  }
+
+  function drawBolt(enemy, time) {
+    const g = enemy.bolt;
+    g.clear();
+    if (enemy.kind !== "power") {
+      return;
+    }
+    const flick = Math.sin(time / 36 + enemy.x) * 3;
+    const x = enemy.x + 14;
+    const y = enemy.y - 30;
+    g.lineStyle(2, 0xf5e27a, 0.95);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + 7 + flick, y + 8);
+    g.lineTo(x + 1, y + 10);
+    g.lineTo(x + 10, y + 20);
+    g.strokePath();
+  }
+
+  function placeActor(actor) {
+    actor.sprite.setPosition(actor.x, actor.y);
+    if (actor.bolt) {
+      actor.bolt.setVisible(actor.kind === "power");
+    }
+  }
+
+  function updateChase(scene, dt) {
+    const chase = titleUi.chase;
+    const hero = chase.hero;
+    hero.x += HERO_SPEED * dt;
+    if (!hero.jumping && hero.y >= FLOOR_Y - 1 && hero.x >= TAKEOFF_X && hero.x < HOLE_L) {
+      hero.jumping = true;
+      hero.vy = JUMP_V;
+      chase.jumps += 1;
+    }
+    if (hero.jumping) {
+      hero.vy += JUMP_G * dt;
+      hero.y += hero.vy * dt;
+      if (hero.vy > 0 && hero.y >= FLOOR_Y) {
+        hero.y = FLOOR_Y;
+        hero.vy = 0;
+        hero.jumping = false;
+        if (hero.x > HOLE_L && hero.x < HOLE_R) {
+          chase.badLand = true;
+        }
+      }
+    } else {
+      hero.y = FLOOR_Y;
+    }
+    if (hero.x > VIEW_W + 36) {
+      hero.x = -40;
+      hero.y = FLOOR_Y;
+      hero.vy = 0;
+      hero.jumping = false;
+      chase.wraps += 1;
+    }
+    hero.sprite.setPosition(hero.x, hero.y);
+    const lines = chase.lines;
+    lines.clear();
+    if (!hero.jumping) {
+      lines.fillStyle(0xd5e6f5, 0.55);
+      lines.fillRect(hero.x - 36, hero.y - 22, 14, 3);
+      lines.fillRect(hero.x - 30, hero.y - 14, 12, 3);
+      lines.fillRect(hero.x - 38, hero.y - 8, 16, 3);
+    }
+    for (let i = chase.enemies.length - 1; i >= 0; i -= 1) {
+      const enemy = chase.enemies[i];
+      if (!enemy.falling) {
+        enemy.x += ENEMY_SPEED * dt;
+        enemy.y = FLOOR_Y;
+        if (enemy.x > HOLE_L + 8 && enemy.x < HOLE_R - 8) {
+          enemy.falling = true;
+          enemy.vy = 30;
+          chase.falls += 1;
+        }
+      } else {
+        enemy.vy += 1700 * dt;
+        enemy.y += enemy.vy * dt;
+      }
+      placeActor(enemy);
+      drawBolt(enemy, scene.time.now);
+      if (enemy.y > VIEW_H + 36) {
+        enemy.sprite.destroy();
+        enemy.bolt.destroy();
+        chase.enemies.splice(i, 1);
+        spawnEnemy(scene, chase.enemies, -50 - Math.random() * 90);
+      }
+    }
+  }
+
+  function showHenBubble(scene) {
+    if (!titleUi.hen || !titleUi.hen.sprite) {
+      return;
+    }
+    const hen = titleUi.hen;
+    if (hen.bubble) {
+      hen.bubble.destroy();
+      hen.bubble = null;
+    }
+    if (hen.label) {
+      hen.label.destroy();
+      hen.label = null;
+    }
+    const label = scene.add.text(0, 0, hen.line, {
+      fontFamily: FONT,
+      fontSize: "15px",
+      color: "#1c2230",
+      align: "center",
+      wordWrap: { width: 220 }
+    });
+    const w = Math.ceil(label.width + 18);
+    const h = Math.ceil(label.height + 12);
+    const bx = hen.sprite.x;
+    const top = hen.sprite.y - hen.sprite.displayHeight - 16 - h;
+    const bubble = scene.add.graphics();
+    bubble.fillStyle(0xf7f8fb, 0.97);
+    bubble.fillRoundedRect(bx - w / 2, top, w, h, 8);
+    bubble.fillTriangle(bx - 6, top + h, bx + 6, top + h, bx, top + h + 8);
+    bubble.setDepth(26);
+    label.setOrigin(0.5, 0);
+    label.setPosition(bx, top + 6);
+    label.setDepth(27);
+    hen.bubble = bubble;
+    hen.label = label;
+  }
+
+  function clearHen() {
+    const hen = titleUi.hen;
+    if (!hen) {
+      return;
+    }
+    if (hen.sprite) {
+      hen.sprite.destroy();
+    }
+    if (hen.bubble) {
+      hen.bubble.destroy();
+    }
+    if (hen.label) {
+      hen.label.destroy();
+    }
+    titleUi.hen = null;
+  }
+
+  function spawnHen(scene) {
+    clearHen();
+    const lines = C.TITLE_HOLE_LINES;
+    const line = lines[Math.floor(Math.random() * lines.length)];
+    const fall = Math.random() < 0.5;
+    const key = scene.textures.exists("hen-sit") ? "hen-sit" : "kitten-sit";
+    const x = 80 + Math.random() * 600;
+    const y = fall ? -90 : 120 + Math.random() * 180;
+    const sprite = scene.add.image(x, y, key);
+    sprite.setDepth(25);
+    sprite.setName("title-hen");
+    if (key === "hen-sit") {
+      sprite.setDisplaySize(64, 96);
+    } else {
+      sprite.setDisplaySize(52, 56);
+    }
+    sprite.setOrigin(0.5, 1);
+    titleUi.hen = {
+      sprite: sprite,
+      bubble: null,
+      label: null,
+      line: line,
+      mode: fall ? "fall" : "pop",
+      phase: fall ? "fall" : "pop",
+      timer: 0,
+      landY: fall ? 168 + Math.random() * 150 : y,
+      vy: 0,
+      hop: 0
+    };
+    titleUi.henLine = line;
+    titleUi.henMode = titleUi.hen.mode;
+    if (!fall) {
+      sprite.setScale(sprite.scaleX * 0.2, sprite.scaleY * 0.2);
+      titleUi.hen.fullW = key === "hen-sit" ? 64 : 52;
+      titleUi.hen.fullH = key === "hen-sit" ? 96 : 56;
+    }
+  }
+
+  function updateHen(scene, dt) {
+    const hen = titleUi.hen;
+    if (!hen || !hen.sprite) {
+      return;
+    }
+    if (hen.phase === "pop") {
+      hen.timer += dt;
+      const t = Math.min(1, hen.timer / 0.22);
+      hen.sprite.setDisplaySize(hen.fullW * t, hen.fullH * t);
+      if (t >= 1) {
+        hen.phase = "hold";
+        hen.timer = C.TITLE_HOLE_STAY_MS;
+        showHenBubble(scene);
+      }
+      return;
+    }
+    if (hen.phase === "fall") {
+      hen.vy += 1400 * dt;
+      hen.sprite.y += hen.vy * dt;
+      if (hen.sprite.y >= hen.landY) {
+        hen.sprite.y = hen.landY;
+        hen.phase = "hold";
+        hen.timer = C.TITLE_HOLE_STAY_MS;
+        showHenBubble(scene);
+      }
+      return;
+    }
+    if (hen.phase === "hold") {
+      hen.timer -= dt * 1000;
+      if (hen.timer <= 0) {
+        hen.phase = "out";
+        hen.timer = 0;
+        hen.dir = hen.sprite.x < VIEW_W / 2 ? -1 : 1;
+        if (scene.textures.exists("hen-run")) {
+          hen.sprite.setTexture("hen-run");
+          hen.sprite.setDisplaySize(96, 62);
+        }
+        hen.sprite.setFlipX(hen.dir < 0);
+        if (hen.bubble) {
+          hen.bubble.destroy();
+          hen.bubble = null;
+        }
+        if (hen.label) {
+          hen.label.destroy();
+          hen.label = null;
+        }
+      }
+      return;
+    }
+    hen.timer += dt;
+    hen.sprite.x += hen.dir * 280 * dt;
+    const hop = Math.abs(Math.sin(hen.timer * 14)) * 10;
+    hen.sprite.y = hen.landY - hop;
+    if (hen.sprite.x < -80 || hen.sprite.x > VIEW_W + 80) {
+      clearHen();
+    }
+  }
+
+  function pokeHole(scene) {
+    titleUi.holeClicks += 1;
+    titleUi.shakes += 1;
+    bridge.unlockAudio();
+    bridge.ensureMusicGraph();
+    bridge.playSound("rumble");
+    if (scene.cameras && scene.cameras.main) {
+      scene.cameras.main.shake(220, 0.01);
+    }
+    if (titleUi.holeClicks % 3 === 0) {
+      spawnHen(scene);
+    }
+    return {
+      clicks: titleUi.holeClicks,
+      shakes: titleUi.shakes,
+      hen: !!titleUi.hen,
+      line: titleUi.henLine || "",
+      mode: titleUi.henMode || ""
+    };
+  }
+
+  function preloadTitle() {
+    const scene = this;
+    drawSky(scene);
+    scene.starGfx = scene.add.graphics();
+    scene.starGfx.setDepth(1);
+    scene.starGfx.setName("title-stars");
+    scene.titleStars = buildStars();
+    drawStars(scene.starGfx, scene.titleStars, 0);
+    drawBuilding(scene);
+    scene.windowGfx = scene.add.graphics();
+    scene.windowGfx.setDepth(2);
+    scene.windowGfx.setName("title-windows");
+    drawWindows(scene.windowGfx, 0);
+    drawStreet(scene);
+    const barW = 280;
+    const barY = 250;
+    const back = scene.add.rectangle(VIEW_W / 2, barY, barW + 12, 16, 0x141820, 1);
+    back.setStrokeStyle(2, 0x8be9ff, 0.8);
+    back.setDepth(6);
+    back.setName("load-bar-back");
+    const fill = scene.add.rectangle(VIEW_W / 2 - barW / 2, barY, 8, 8, 0x8be9ff, 1);
+    fill.setOrigin(0, 0.5);
+    fill.setDepth(7);
+    fill.setName("load-bar-fill");
+    const label = scene.add.text(VIEW_W / 2, barY + 22, "Loading 0%", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      color: "#c9d4e4"
+    });
+    label.setOrigin(0.5);
+    label.setDepth(7);
+    label.setName("load-label");
+    scene.load.on("progress", function (value) {
+      const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
+      fill.width = Math.max(8, barW * value);
+      label.setText("Loading " + pct + "%");
+      scene.game.registry.set("bootProgress", pct);
+    });
+    if (!scene.textures.exists("hen-sit")) {
+      scene.load.image("hen-sit", "../assets/henfish-sitting.webp");
+    }
+    if (!scene.textures.exists("hen-run")) {
+      scene.load.image("hen-run", "../assets/henfish-pounce.webp");
+    }
+  }
+
+  function createTitle() {
+    const scene = this;
+    bridge.syncSettingsFromStorage();
+    bridge.ensureTouchSetting(scene);
+    bridge.setMusicTrack("title");
+    bridge.unlockAudio();
+    bridge.ensureMusicGraph();
+    const barBack = scene.children.getByName("load-bar-back");
+    const barFill = scene.children.getByName("load-bar-fill");
+    const barLabel = scene.children.getByName("load-label");
+    if (barBack) {
+      barBack.destroy();
+    }
+    if (barFill) {
+      barFill.destroy();
+    }
+    if (barLabel) {
+      barLabel.destroy();
+    }
+    scene.game.registry.set("bootProgress", 100);
+    ensureActors(scene);
+    VX.textures.makeShapeKitten(scene);
+
+    const logo = addLogo(scene);
+    const iconGfx = scene.add.graphics();
+    iconGfx.setDepth(9);
+    iconGfx.setName("title-buttons");
+    const iconButtons = [
+      { x: 200, y: 236, icon: "dash", mode: "how", name: "menu-how" },
+      { x: 480, y: 236, icon: "play", mode: "levels", name: "menu-play" },
+      { x: 760, y: 236, icon: "list", mode: "board", name: "menu-more" }
+    ];
+    const menuChoices = [];
+    const menuNodes = [iconGfx];
+    for (let i = 0; i < iconButtons.length; i += 1) {
+      const spec = iconButtons[i];
+      const zone = scene.add.rectangle(spec.x, spec.y, 118, 118, 0x000000, 0.001);
+      zone.setDepth(10);
+      zone.setName(spec.name);
+      handZone(zone, 118, 118);
+      const choice = { button: zone, text: { setColor: function () {} }, kind: "mode", mode: spec.mode };
+      wireChoice(scene, choice, i, "menu");
+      menuChoices.push(choice);
+      menuNodes.push(zone);
+    }
+
+    const hero = scene.add.image(360, FLOOR_Y, "vertixe");
+    hero.setOrigin(0.5, 1);
+    hero.setDisplaySize(40, 40);
+    hero.setDepth(6);
+    hero.setName("chase-vertixe");
+    const lines = scene.add.graphics();
+    lines.setDepth(5);
+    lines.setName("chase-lines");
+    const enemies = [];
+    spawnEnemy(scene, enemies, 70, "rookie");
+    spawnEnemy(scene, enemies, 160, "power");
+    spawnEnemy(scene, enemies, 250, "gear");
+
+    const hole = scene.add.rectangle((HOLE_L + HOLE_R) / 2, FLOOR_Y + 42, HOLE_R - HOLE_L, 84, 0x000000, 0.001);
+    hole.setDepth(20);
+    hole.setName("title-hole");
+    handZone(hole, HOLE_R - HOLE_L, 84);
+    hole.on("pointerup", function (pointer) {
+      if (pointer && !pointer.wasTouch && pointer.button !== 0) {
+        return;
+      }
+      pokeHole(scene);
+    });
+
+    const shell = scene.add.rectangle(VIEW_W / 2, 312, 820, 360, 0x0c1018, 0.94);
+    shell.setStrokeStyle(3, 0x8be9ff, 0.9);
+    shell.setDepth(12);
+    shell.setName("panel-shell");
+
+    const howHeading = panelHeading(scene, "How to Play", "how-heading");
+    const howBody = scene.add.text(VIEW_W / 2, 168, HOW_TO_PLAY_TEXT, {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#f4f6fb",
+      align: "center",
+      lineSpacing: 4
+    });
+    howBody.setOrigin(0.5, 0);
+    howBody.setDepth(14);
+    howBody.setName("how-body");
+    const howBack = makeChoice(scene, VIEW_W / 2, 448, 180, 40, "Back", "back-how");
+    howBack.kind = "back";
+    wireChoice(scene, howBack, 0, "how");
+
+    const levelHeading = panelHeading(scene, "Play", "levels-heading");
+    const levelNote = scene.add.text(VIEW_W / 2, 168, "Beat a floor to unlock the next one.", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      color: "#c9d4e4"
+    });
+    levelNote.setOrigin(0.5);
+    levelNote.setDepth(14);
+    levelNote.setName("levels-note");
+    const start = makeChoice(scene, VIEW_W / 2, 214, 420, 44, "Start Game", "play-start");
+    start.kind = "start";
+    wireChoice(scene, start, 0, "levels");
+    const floor1 = makeChoice(scene, VIEW_W / 2, 266, 420, 40, "Floor 1: Lobby Laboratory", "level-floor-1");
+    floor1.kind = "floor";
+    floor1.floorId = 1;
+    wireChoice(scene, floor1, 1, "levels");
+    const floor2 = makeChoice(scene, VIEW_W / 2, 314, 420, 40, "Floor 2: Factory (Locked)", "level-floor-2");
+    floor2.kind = "locked";
+    floor2.floorId = 2;
+    wireChoice(scene, floor2, 2, "levels");
+    const floor3 = makeChoice(scene, VIEW_W / 2, 362, 420, 40, "Floor 3: Power Core (Locked)", "level-floor-3");
+    floor3.kind = "locked";
+    floor3.floorId = 3;
+    wireChoice(scene, floor3, 3, "levels");
+    const levelBack = makeChoice(scene, VIEW_W / 2, 420, 180, 40, "Back", "back-levels");
+    levelBack.kind = "back";
+    wireChoice(scene, levelBack, 4, "levels");
+
+    function makeTab(x, label, mode, name, index) {
+      const tab = makeChoice(scene, x, 156, 180, 36, label, name);
+      tab.kind = "mode";
+      tab.mode = mode;
+      return tab;
+    }
+    const tabBoard = makeTab(250, "Leaderboard", "board", "tab-board");
+    const tabSettings = makeTab(480, "Settings", "settings", "tab-settings");
+    const tabCredits = makeTab(710, "Credits", "credits", "tab-credits");
+    const moreBack = makeChoice(scene, VIEW_W / 2, 448, 180, 40, "Back", "back-more");
+    moreBack.kind = "back";
+
+    const settingSpecs = [
+      { id: "setting-music", label: "Music: On", toggle: function () { bridge.applyMusicSetting(!bridge.musicOn); } },
+      { id: "setting-sfx", label: "Sound effects: On", toggle: function () { bridge.applySfxSetting(bridge.muted); } },
+      { id: "setting-touch", label: "Touch controls: On", toggle: function () { bridge.applyTouchSetting(!bridge.touchOn); } }
+    ];
+    const settingChoices = [];
+    const settingNodes = [];
+    for (let i = 0; i < settingSpecs.length; i += 1) {
+      const spec = settingSpecs[i];
+      const choice = makeChoice(scene, VIEW_W / 2, 230 + i * 58, 460, 46, spec.label, spec.id);
+      choice.kind = "toggle";
+      choice.toggle = spec.toggle;
+      choice.text.setName(spec.id);
+      settingChoices.push(choice);
+      settingNodes.push(choice.button, choice.text);
+    }
+
+    const creditsBody = scene.add.text(VIEW_W / 2, 240, "Game design by the VertiXe Team\n\nBuilt with Phaser", {
+      fontFamily: FONT,
+      fontSize: "22px",
+      color: "#f4f6fb",
+      align: "center"
+    });
+    creditsBody.setOrigin(0.5);
+    creditsBody.setDepth(14);
+    creditsBody.setName("credits-body");
+    const creditsNodes = [creditsBody];
+    if (scene.textures.exists("hen-sit")) {
+      const cameo = scene.add.image(760, 360, "hen-sit");
+      cameo.setDisplaySize(56, 84);
+      cameo.setDepth(14);
+      cameo.setName("credits-kitten");
+      cameo.on("pointerover", function () {
+        if (scene.textures.exists("hen-run")) {
+          cameo.setTexture("hen-run");
+          cameo.setDisplaySize(90, 58);
+        }
+      });
+      cameo.on("pointerout", function () {
+        cameo.setTexture("hen-sit");
+        cameo.setDisplaySize(56, 84);
+      });
+      cameo.setInteractive({ useHandCursor: true });
+      creditsNodes.push(cameo);
+    }
+
+    titleUi = {
+      mode: "menu",
+      index: 0,
+      listName: "menu",
+      choices: [],
+      logo: logo,
+      iconGfx: iconGfx,
+      iconButtons: iconButtons,
+      menuChoices: menuChoices,
+      menuNodes: menuNodes,
+      howChoices: [howBack],
+      shell: shell,
+      howNodes: [howHeading, howBody, howBack.button, howBack.text],
+      levelChoices: [floor1, floor2, floor3, levelBack],
+      playChoices: [start, floor1, floor2, floor3, levelBack],
+      levelNodes: [
+        levelHeading, levelNote,
+        start.button, start.text,
+        floor1.button, floor1.text,
+        floor2.button, floor2.text,
+        floor3.button, floor3.text,
+        levelBack.button, levelBack.text
+      ],
+      levelNote: levelNote,
+      settingChoices: settingChoices,
+      settingsNodes: settingNodes,
+      creditChoices: [],
+      creditsNodes: creditsNodes,
+      boardChoices: [],
+      boardNodes: [],
+      boardRows: [],
+      moreChrome: [],
+      holeClicks: 0,
+      shakes: 0,
+      hen: null,
+      henLine: "",
+      henMode: "",
+      pokeHole: function () {
+        return pokeHole(scene);
+      },
+      chase: {
+        hero: { sprite: hero, x: 360, y: FLOOR_Y, vy: 0, jumping: false },
+        enemies: enemies,
+        lines: lines,
+        jumps: 0,
+        wraps: 0,
+        falls: 0,
+        badLand: false
+      }
+    };
+    scene.titleUi = titleUi;
+
+    function wireTabs(listName, choices) {
+      const tabs = [tabBoard, tabSettings, tabCredits];
+      for (let i = 0; i < tabs.length; i += 1) {
+        wireChoice(scene, tabs[i], i, listName);
+        choices.push(tabs[i]);
+      }
+      wireChoice(scene, moreBack, choices.length, listName);
+      choices.push(moreBack);
+    }
+    const boardChoices = [];
+    wireTabs("board", boardChoices);
+    titleUi.boardChoices = boardChoices;
+    titleUi.boardNodes = [];
+    const settingsAll = [tabBoard, tabSettings, tabCredits];
+    for (let i = 0; i < settingsAll.length; i += 1) {
+      wireChoice(scene, settingsAll[i], i, "settings");
+    }
+    for (let i = 0; i < settingChoices.length; i += 1) {
+      wireChoice(scene, settingChoices[i], settingsAll.length, "settings");
+      settingsAll.push(settingChoices[i]);
+    }
+    wireChoice(scene, moreBack, settingsAll.length, "settings");
+    settingsAll.push(moreBack);
+    titleUi.settingToggles = settingChoices;
+    titleUi.settingChoices = settingsAll;
+    const creditChoices = [];
+    wireTabs("credits", creditChoices);
+    titleUi.creditChoices = creditChoices;
+    titleUi.moreChrome = [shell, tabBoard.button, tabBoard.text, tabSettings.button, tabSettings.text, tabCredits.button, tabCredits.text, moreBack.button, moreBack.text];
+
+    const codes = Phaser.Input.Keyboard.KeyCodes;
+    scene.input.keyboard.addCapture([
+      codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
+      codes.W, codes.A, codes.S, codes.D,
+      codes.SPACE, codes.ENTER, codes.ESC
+    ]);
+    titleTaps = [];
+    scene.input.keyboard.on("keydown", onTitleKeyDown);
+    scene.input.on("pointerdown", function () {
+      bridge.unlockAudio();
+      bridge.ensureMusicGraph();
+    });
+
+    showTitleMode(scene, "menu");
+  }
+
+  function updateTitle(time, delta) {
+    const scene = this;
+    if (!titleUi) {
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0, delta) / 1000);
+    if (scene.starGfx && scene.titleStars) {
+      drawStars(scene.starGfx, scene.titleStars, time);
+    }
+    if (scene.windowGfx) {
+      drawWindows(scene.windowGfx, time);
+    }
+    pulseLogo(titleUi.logo, time);
+    updateChase(scene, dt);
+    updateHen(scene, dt);
+    bridge.ensureMusicGraph();
+    const taps = titleTaps;
+    titleTaps = [];
+    for (let i = 0; i < taps.length; i += 1) {
+      applyTitleTap(scene, taps[i]);
+    }
+  }
+
+  VX.title = {
+    install: installTitle,
+    preload: preloadTitle,
+    create: createTitle,
+    update: updateTitle,
+    get showTitleMode() {
+      return showTitleMode;
+    },
+    get titleUi() {
+      return titleUi;
+    }
+  };
+})();

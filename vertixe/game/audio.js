@@ -86,6 +86,34 @@
     45, 45, 40, 40, 45, 0, 45, 0
   ];
 
+  // Title screen. Fast hero theme in C major. The logo bounces on this beat.
+  const TITLE_MELODY = [
+    76, 79, 84, 88, 84, 79, 84, 76,
+    81, 84, 88, 91, 88, 84, 81, 76,
+    77, 81, 84, 89, 84, 81, 77, 72,
+    76, 79, 84, 88, 91, 88, 84, 79
+  ];
+  const TITLE_BASS = [
+    40, 40, 47, 40, 40, 40, 47, 40,
+    45, 45, 52, 45, 45, 45, 52, 45,
+    41, 41, 48, 41, 41, 41, 48, 41,
+    40, 40, 47, 43, 40, 40, 36, 40
+  ];
+
+  // Leaderboard. A slower victory groove. Rests keep it chill.
+  const BOARD_MELODY = [
+    72, 0, 76, 0, 79, 0, 76, 72,
+    74, 0, 77, 0, 81, 0, 77, 74,
+    76, 0, 79, 84, 0, 79, 76, 72,
+    67, 0, 72, 0, 76, 0, 72, 67
+  ];
+  const BOARD_BASS = [
+    36, 0, 0, 43, 36, 0, 0, 43,
+    38, 0, 0, 45, 38, 0, 0, 45,
+    41, 0, 0, 48, 41, 0, 0, 36,
+    36, 0, 43, 0, 36, 0, 31, 0
+  ];
+
   function unlockAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) {
@@ -216,7 +244,7 @@
       if (pattern.buzz) {
         playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
       } else {
-        playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, "square", pattern.melodyPeak || 0.2);
+        playMusicNote(pattern.melody[i], when, eighth * 0.9, dest, pattern.melodyType || "square", pattern.melodyPeak || 0.2);
       }
       if (pattern.bass[i]) {
         playMusicNote(pattern.bass[i], when, eighth * 0.95, dest, pattern.bassType || "triangle", pattern.bassPeak || 0.24);
@@ -246,6 +274,29 @@
   }
 
   function musicPattern(which) {
+    if (which === "title") {
+      return {
+        bpm: C.TITLE_MUSIC_BPM,
+        melody: TITLE_MELODY,
+        bass: TITLE_BASS,
+        bassPeak: 0.28,
+        bounce: true,
+        hats: true,
+        melodyPeak: 0.16
+      };
+    }
+    if (which === "leaderboard") {
+      return {
+        bpm: C.LEADERBOARD_MUSIC_BPM,
+        melody: BOARD_MELODY,
+        bass: BOARD_BASS,
+        melodyType: "triangle",
+        bassType: "sine",
+        bassPeak: 0.18,
+        hats: false,
+        melodyPeak: 0.09
+      };
+    }
     const boss = which === "boss";
     if (bridge.activeFloor === 3) {
       return powerCorePattern(boss ? F3_BOSS_BPM : F3_LEVEL_BPM);
@@ -268,8 +319,16 @@
     }
     const levelPat = musicPattern("level");
     const bossPat = musicPattern("boss");
+    const titlePat = musicPattern("title");
+    const boardPat = musicPattern("leaderboard");
     schedulePattern(levelPat, bridge.levelCursor, bridge.levelGain, !!levelPat.hats);
     schedulePattern(bossPat, bridge.bossCursor, bridge.bossGain, bossPat.hats !== false);
+    if (bridge.titleGain && bridge.titleCursor) {
+      schedulePattern(titlePat, bridge.titleCursor, bridge.titleGain, !!titlePat.hats);
+    }
+    if (bridge.boardGain && bridge.boardCursor) {
+      schedulePattern(boardPat, bridge.boardCursor, bridge.boardGain, !!boardPat.hats);
+    }
   }
 
   function stopMusicLoop() {
@@ -295,10 +354,16 @@
       bridge.musicMaster.connect(bridge.audioCtx.destination);
       bridge.levelGain = bridge.audioCtx.createGain();
       bridge.bossGain = bridge.audioCtx.createGain();
-      bridge.levelGain.gain.value = bridge.musicTrack === "boss" ? 0 : 1;
+      bridge.titleGain = bridge.audioCtx.createGain();
+      bridge.boardGain = bridge.audioCtx.createGain();
+      bridge.levelGain.gain.value = bridge.musicTrack === "level" ? 1 : 0;
       bridge.bossGain.gain.value = bridge.musicTrack === "boss" ? 1 : 0;
+      bridge.titleGain.gain.value = bridge.musicTrack === "title" ? 1 : 0;
+      bridge.boardGain.gain.value = bridge.musicTrack === "leaderboard" ? 1 : 0;
       bridge.levelGain.connect(bridge.musicMaster);
       bridge.bossGain.connect(bridge.musicMaster);
+      bridge.titleGain.connect(bridge.musicMaster);
+      bridge.boardGain.connect(bridge.musicMaster);
     }
     if (!bridge.musicTimer) {
       const now = bridge.audioCtx.currentTime + 0.06;
@@ -306,6 +371,14 @@
       bridge.bossCursor.time = now;
       bridge.levelCursor.step = 0;
       bridge.bossCursor.step = 0;
+      if (bridge.titleCursor) {
+        bridge.titleCursor.time = now;
+        bridge.titleCursor.step = 0;
+      }
+      if (bridge.boardCursor) {
+        bridge.boardCursor.time = now;
+        bridge.boardCursor.step = 0;
+      }
       bridge.musicTimer = window.setInterval(scheduleMusic, 70);
       scheduleMusic();
       applyMusicGain();
@@ -340,18 +413,31 @@
   }
 
   function setMusicTrack(which) {
-    bridge.musicTrack = which === "boss" ? "boss" : "level";
+    if (which === "boss" || which === "title" || which === "leaderboard") {
+      bridge.musicTrack = which;
+    } else {
+      bridge.musicTrack = "level";
+    }
     if (!bridge.audioCtx || !bridge.levelGain || !bridge.bossGain) {
       return;
     }
     const now = bridge.audioCtx.currentTime;
     const t = now + C.MUSIC_CROSSFADE_SEC;
-    bridge.levelGain.gain.cancelScheduledValues(now);
-    bridge.bossGain.gain.cancelScheduledValues(now);
-    bridge.levelGain.gain.setValueAtTime(bridge.levelGain.gain.value, now);
-    bridge.bossGain.gain.setValueAtTime(bridge.bossGain.gain.value, now);
-    bridge.levelGain.gain.linearRampToValueAtTime(bridge.musicTrack === "level" ? 1 : 0, t);
-    bridge.bossGain.gain.linearRampToValueAtTime(bridge.musicTrack === "boss" ? 1 : 0, t);
+    const pairs = [
+      [bridge.levelGain, bridge.musicTrack === "level"],
+      [bridge.bossGain, bridge.musicTrack === "boss"],
+      [bridge.titleGain, bridge.musicTrack === "title"],
+      [bridge.boardGain, bridge.musicTrack === "leaderboard"]
+    ];
+    for (let i = 0; i < pairs.length; i += 1) {
+      const gain = pairs[i][0];
+      if (!gain) {
+        continue;
+      }
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(pairs[i][1] ? 1 : 0, t);
+    }
   }
 
   function tone(opts) {
@@ -441,6 +527,9 @@
       tone({ type: "square", from: 659, to: 659, dur: 0.09, vol: v * 0.45, delay: 0.08 });
       tone({ type: "square", from: 784, to: 784, dur: 0.1, vol: v * 0.5, delay: 0.16 });
       tone({ type: "square", from: 1046, to: 1046, dur: 0.16, vol: v * 0.45, delay: 0.26 });
+    } else if (name === "rumble") {
+      tone({ type: "sawtooth", from: 78, to: 34, dur: 0.2, vol: v * 0.42 });
+      tone({ type: "triangle", from: 48, to: 26, dur: 0.24, vol: v * 0.36, delay: 0.02 });
     }
   }
 

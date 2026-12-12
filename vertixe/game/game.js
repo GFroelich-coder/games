@@ -20,9 +20,9 @@
     return;
   }
 
-  // Shared modules. config.js, audio.js, textures.js, and test-hook.js load first.
+  // Shared modules. config.js, audio.js, textures.js, test-hook.js, and title.js load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.title || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -482,8 +482,7 @@
   // x and y are the top-left corner. Full steps reach the ground.
   // Thin shelves can be jumped through from below. arena floors are for the
   // boss room only: Rookies do not patrol them, so they stay out of that room.
-  // Hen-Fish's climb sits over open lobby ground, left of the glass-atrium lamp.
-  const F1_CLIMB = makeParkour(4500, GROUND_TOP, "f1");
+  // Floor 1 has no parkour climb. Hen-Fish waits on open lobby ground.
 
   let SOLIDS = [
     // Phase 1, the lobby, through the phase-2 gate. Same steps as the old lab.
@@ -537,7 +536,7 @@
 
     // Boss room floor. Rookies ignore it.
     ground(13350, WORLD_WIDTH - 13350, true)
-  ].concat(F1_CLIMB.solids);
+  ];
 
   // Where each Rookie starts. It walks the platform under its feet.
   // Anything that starts in the boss room would not come back. None do.
@@ -594,8 +593,8 @@
     { x: 13240, platformTop: GROUND_TOP, kind: "heal" }
   ];
 
-  // Hen-Fish sits on the thin ledge at the top of his climb.
-  let KITTEN_SPOT = F1_CLIMB.kitten;
+  // Hen-Fish hides on the lobby floor, on open ground between the last step and the atrium.
+  let KITTEN_SPOT = { x: 4280, platformTop: GROUND_TOP };
 
   let CHECKPOINT_SPOTS = [
     { x: 160, platformTop: GROUND_TOP },
@@ -610,8 +609,8 @@
   const F1_CABINETS = CABINETS;
   const F1_CHECKPOINTS = CHECKPOINT_SPOTS;
   const F1_KITTEN = KITTEN_SPOT;
-  const F1_HANGING = F1_CLIMB.spikes;
-  const F1_GEARS = [F1_CLIMB.gear];
+  const F1_HANGING = [];
+  const F1_GEARS = [];
   const F1_LAYOUT = {
     phase2: PHASE2_X,
     phase3: PHASE3_X,
@@ -700,13 +699,11 @@
     const world = liftX + 150;
     const arenaGroundX = F2_BOSS_DOOR_X - 80;
     const ammo = { kind: "ammo", ammo: AMMO_CABINET_AMOUNT };
-    // Beside the shelves the lifts already serve, plus one climb off the floor.
+    // Two climbs. The first starts on a shelf a gear lift already reaches.
+    // The second climbs off the floor.
     const f2Climbs = [
       makeParkour(3280, 760, "a"),
-      makeParkour(4480, 780, "b"),
-      makeParkour(6700, 640, "c"),
-      makeParkour(7120, GROUND_TOP, "d"),
-      makeParkour(12060, 620, "e")
+      makeParkour(7120, GROUND_TOP, "d")
     ];
     const climbSolids = f2Climbs.reduce(function (list, climb) {
       return list.concat(climb.solids);
@@ -797,8 +794,7 @@
         { x: F2_PHASE3_X, platformTop: GROUND_TOP },
         { x: F2_BOSS_CP_X, platformTop: GROUND_TOP }
       ],
-      // Five climbs. One kitten is chosen each run. Four start on a shelf
-      // a gear lift already reaches, then zigzag up. The fourth is a ground climb.
+      // Two climbs. One kitten is chosen each run.
       kittens: f2Climbs.map(function (climb) {
         return climb.kitten;
       }),
@@ -1057,6 +1053,7 @@
   let pauseIcon = null;
   let pauseNodes = null;
   let pauseIndex = 0;
+  let playTapQueue = [];
 
   let coyoteTimer = COYOTE_TIME_MS;
   let jumpBufferTimer = 0;
@@ -1161,10 +1158,15 @@
   let musicMaster = null;
   let levelGain = null;
   let bossGain = null;
+  let titleGain = null;
+  let boardGain = null;
   let musicTimer = null;
   let noiseBuf = null;
+  let resultsMusicWas = "level";
   const levelCursor = { time: 0, step: 0 };
   const bossCursor = { time: 0, step: 0 };
+  const titleCursor = { time: 0, step: 0 };
+  const boardCursor = { time: 0, step: 0 };
 
   let speakerIcon = null;
   let musicIcon = null;
@@ -4362,7 +4364,7 @@
         if (!validBoardRow(row)) {
           continue;
         }
-        const floor = row.floor === 2 ? 2 : 1;
+        const floor = row.floor === 3 ? 3 : row.floor === 2 ? 2 : 1;
         const at = typeof row.at === "number" && isFinite(row.at) ? row.at : 0;
         const id = typeof row.id === "number" && isFinite(row.id) ? row.id : at;
         clean.push({
@@ -5261,9 +5263,11 @@
     bossBar = null;
     ended = false;
     solidsGroup = null;
-    musicTrack = "level";
+    setMusicTrack("level");
     levelCursor.step = 0;
     bossCursor.step = 0;
+    titleCursor.step = 0;
+    boardCursor.step = 0;
     playTapQueue = [];
   }
 
@@ -6658,6 +6662,12 @@
     floatText(scene, kitten.sprite.x + 52, kitten.sprite.y - 24, "+" + shown(KITTEN_BONUS), "#ffe08a", 14);
     playSound("kitten");
     beginPerchShake();
+    // A perch shakes, then drops him with the ledge. On open ground there is
+    // no ledge, so he talks and then dashes off the way he does after a find.
+    if (!activePerch || activePerch.state !== "shake") {
+      kitten.state = "talk";
+      kitten.timer = KITTEN_TALK_MS;
+    }
   }
 
   function beginKittenRun(scene) {
@@ -7548,6 +7558,7 @@
   }
 
   function closeResultsBoard() {
+    const open = resultsBoardNodes.length > 0;
     for (let i = 0; i < resultsBoardNodes.length; i += 1) {
       const node = resultsBoardNodes[i];
       if (node && node.scene) {
@@ -7555,12 +7566,17 @@
       }
     }
     resultsBoardNodes = [];
+    if (open) {
+      setMusicTrack(resultsMusicWas || "level");
+    }
   }
 
   function openResultsBoard(scene) {
     if (resultsBoardNodes.length) {
       return;
     }
+    resultsMusicWas = musicTrack === "boss" || musicTrack === "level" ? musicTrack : "level";
+    setMusicTrack("leaderboard");
     const dim = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x07090e, 1);
     dim.setScrollFactor(0);
     dim.setDepth(100);
@@ -8964,636 +8980,6 @@
     shadow.setAlpha(grounded ? 0.4 : 0.16);
   }
 
-  const HOW_TO_PLAY_TEXT = [
-    "Move: Arrow keys, or A and D",
-    "Jump: Up, W, or Space. Tap once. Hold to hop again each landing.",
-    "Punch: Shift or F. A punch also opens file cabinets.",
-    "Gear Ratchet (Floor 2): hold F to charge, release to swing.",
-    "Fire the Black Cube Gun: hold E",
-    "Plasma Gun (Floor 3): unlimited yellow bolts, 2 seconds apart.",
-    "Pause: P or Esc",
-    "Mute sound effects: M",
-    "Music on or off: N",
-    "Show or hide touch controls: T",
-    "Touch screen: Left, Right, Punch, Jump, and Fire."
-  ].join("\n");
-
-  let titleUi = null;
-  let titleTaps = [];
-  let playTapQueue = [];
-
-  function drawTitleBackdrop(scene) {
-    const g = scene.add.graphics();
-    g.setDepth(0);
-    g.fillStyle(0x121722, 1);
-    g.fillRect(0, 0, VIEW_WIDTH, VIEW_HEIGHT);
-    g.fillStyle(0x0c1018, 1);
-    for (let x = 0; x < VIEW_WIDTH; x += 240) {
-      g.fillRect(x, 0, 12, VIEW_HEIGHT);
-    }
-    g.fillStyle(0x8be9ff, 0.16);
-    g.fillRect(0, VIEW_HEIGHT - 8, VIEW_WIDTH, 8);
-  }
-
-  function addWordmark(scene, y) {
-    const size = "68px";
-    function part(text, color) {
-      return scene.add.text(0, y, text, {
-        fontFamily: FONT,
-        fontSize: size,
-        fontStyle: "bold",
-        color: color,
-        stroke: "#10141e",
-        strokeThickness: 8
-      });
-    }
-    const verti = part("Verti", "#f4f6fb");
-    const xMark = part("X", "#8be9ff");
-    const e = part("e", "#f4f6fb");
-    const width = verti.width + xMark.width + e.width;
-    const start = VIEW_WIDTH / 2 - width / 2;
-    verti.setPosition(start, y);
-    xMark.setPosition(start + verti.width, y);
-    e.setPosition(start + verti.width + xMark.width, y);
-    verti.setDepth(2);
-    xMark.setDepth(2);
-    e.setDepth(2);
-    verti.setName("title-verti");
-    xMark.setName("title-x");
-    e.setName("title-e");
-    const sub = scene.add.text(VIEW_WIDTH / 2, y + 78, "Escape from the Cube Conspiracy", {
-      fontFamily: FONT,
-      fontSize: "26px",
-      fontStyle: "bold",
-      color: "#f4f6fb",
-      stroke: "#10141e",
-      strokeThickness: 4
-    });
-    sub.setOrigin(0.5, 0);
-    sub.setDepth(2);
-    sub.setName("title-sub");
-    return [verti, xMark, e, sub];
-  }
-
-  function preloadTitle() {
-    const scene = this;
-    drawTitleBackdrop(scene);
-    scene.titleWordmark = addWordmark(scene, 36);
-    const barW = 400;
-    const barY = 430;
-    const left = VIEW_WIDTH / 2 - barW / 2;
-    const back = scene.add.rectangle(VIEW_WIDTH / 2, barY, barW + 16, 22, 0x141820, 1);
-    back.setStrokeStyle(3, 0xd5deea, 0.95);
-    back.setDepth(6);
-    back.setName("load-bar-back");
-    const fill = scene.add.rectangle(left, barY, 8, 12, 0x8be9ff, 1);
-    fill.setOrigin(0, 0.5);
-    fill.setDepth(7);
-    fill.setName("load-bar-fill");
-    const label = scene.add.text(VIEW_WIDTH / 2, barY + 28, "Loading 0%", {
-      fontFamily: FONT,
-      fontSize: "16px",
-      color: "#c9d4e4"
-    });
-    label.setOrigin(0.5);
-    label.setDepth(7);
-    label.setName("load-label");
-    scene.load.on("progress", function (value) {
-      const pct = Math.max(0, Math.min(100, Math.round(value * 100)));
-      fill.width = Math.max(8, barW * value);
-      label.setText("Loading " + pct + "%");
-      scene.game.registry.set("bootProgress", pct);
-    });
-    if (!scene.textures.exists("hen-sit")) {
-      scene.load.image("hen-sit", "../assets/henfish-sitting.webp");
-    }
-    if (!scene.textures.exists("hen-run")) {
-      scene.load.image("hen-run", "../assets/henfish-pounce.webp");
-    }
-  }
-
-  function setMenuNode(node, on) {
-    if (!node || !node.setVisible) {
-      return;
-    }
-    if (!node.getData || !node.getData("menuHit")) {
-      node.setVisible(on);
-      return;
-    }
-    setHitLive(node, on, true);
-  }
-
-  function setMenuGroup(nodes, on) {
-    if (!nodes) {
-      return;
-    }
-    for (let i = 0; i < nodes.length; i += 1) {
-      setMenuNode(nodes[i], on);
-    }
-  }
-
-  function paintTitleSelection() {
-    if (!titleUi) {
-      return;
-    }
-    const choices = titleUi.choices || [];
-    for (let i = 0; i < choices.length; i += 1) {
-      const choice = choices[i];
-      const selected = i === titleUi.index;
-      if (choice.kind === "locked") {
-        choice.button.setFillStyle(0x141820, 1);
-        choice.button.setStrokeStyle(selected ? 4 : 2, 0x5a6578, 1);
-        choice.text.setColor("#8b93a3");
-        continue;
-      }
-      choice.button.setFillStyle(selected ? 0x8be9ff : 0x141820, 1);
-      choice.button.setStrokeStyle(selected ? 4 : 2, selected ? 0xf4f6fb : 0x8be9ff, 1);
-      choice.text.setColor(selected ? "#102028" : "#f4f6fb");
-    }
-  }
-
-  function makeChoiceButton(scene, x, y, w, h, label, name) {
-    const button = scene.add.rectangle(x, y, w, h, 0x141820, 1);
-    button.setStrokeStyle(2, 0x8be9ff, 1);
-    button.setDepth(8);
-    button.setName(name);
-    button.setData("menuHit", true);
-    button.setData("menuHand", true);
-    const text = scene.add.text(x, y, label, {
-      fontFamily: FONT,
-      fontSize: "22px",
-      fontStyle: "bold",
-      color: "#f4f6fb"
-    });
-    text.setOrigin(0.5);
-    text.setDepth(9);
-    text.setName(name + "-label");
-    return { button: button, text: text };
-  }
-
-  function wireChoice(scene, choice, index, listName) {
-    choice.button.on("pointerover", function () {
-      if (!titleUi || titleUi.listName !== listName) {
-        return;
-      }
-      titleUi.index = index;
-      paintTitleSelection();
-    });
-    // Release, not press. Hiding the button on press swallows the mouse-up
-    // and the next click never lands.
-    choice.button.on("pointerup", function (pointer) {
-      if (!choice.button.visible || !titleUi || titleUi.listName !== listName) {
-        return;
-      }
-      if (!pointer.wasTouch && pointer.button !== 0) {
-        return;
-      }
-      titleUi.index = index;
-      paintTitleSelection();
-      activateTitleChoice(scene);
-    });
-  }
-
-  function refreshLevelButtons() {
-    if (!titleUi || !titleUi.levelChoices || titleUi.levelChoices.length < 2) {
-      return;
-    }
-    const unlocked = readUnlocked();
-    const floor2 = titleUi.levelChoices[1];
-    const open2 = unlocked >= 2;
-    floor2.kind = open2 ? "floor" : "locked";
-    floor2.floorId = 2;
-    floor2.text.setText(open2 ? "Floor 2: Factory" : "Floor 2: Factory (Locked)");
-    if (titleUi.levelChoices.length >= 4) {
-      const floor3 = titleUi.levelChoices[2];
-      const open3 = unlocked >= 3;
-      floor3.kind = open3 ? "floor" : "locked";
-      floor3.floorId = 3;
-      floor3.text.setText(open3 ? "Floor 3: Power Core" : "Floor 3: Power Core (Locked)");
-    }
-    if (titleUi.levelNodes && titleUi.levelNodes[1] && titleUi.levelNodes[1].setText) {
-      const note = unlocked >= 3 ? "Choose a floor." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
-      titleUi.levelNodes[1].setText(note);
-    }
-  }
-
-  function refreshSettingsText() {
-    const rows = titleUi.settingChoices;
-    rows[0].text.setText("Music: " + (musicOn ? "On" : "Off"));
-    rows[1].text.setText("Sound effects: " + (!muted ? "On" : "Off"));
-    rows[2].text.setText("Touch controls: " + (touchOn ? "On" : "Off"));
-  }
-
-  function clearTitleBoardRows() {
-    const rows = titleUi.boardRows || [];
-    for (let i = 0; i < rows.length; i += 1) {
-      if (rows[i] && rows[i].scene) {
-        rows[i].destroy();
-      }
-    }
-    titleUi.boardRows = [];
-  }
-
-  function showTitleMode(scene, mode) {
-    titleUi.mode = mode;
-    titleUi.index = 0;
-    const menu = mode === "menu";
-    setMenuGroup(titleUi.wordmark, menu);
-    setMenuGroup(titleUi.menuNodes, menu);
-    setMenuGroup(titleUi.howNodes, mode === "how");
-    setMenuGroup(titleUi.levelNodes, mode === "levels");
-    setMenuGroup(titleUi.settingsNodes, mode === "settings");
-    setMenuGroup(titleUi.creditsNodes, mode === "credits");
-    setMenuGroup(titleUi.boardChrome, mode === "board");
-    if (mode === "board") {
-      clearTitleBoardRows();
-      titleUi.boardRows = addBoardRows(scene, 250, 150, 8);
-    } else {
-      clearTitleBoardRows();
-    }
-    if (mode === "menu") {
-      titleUi.choices = titleUi.menuChoices;
-      titleUi.listName = "menu";
-    } else if (mode === "levels") {
-      refreshLevelButtons();
-      titleUi.choices = titleUi.levelChoices;
-      titleUi.listName = "levels";
-    } else if (mode === "settings") {
-      refreshSettingsText();
-      titleUi.choices = titleUi.settingChoices;
-      titleUi.listName = "settings";
-    } else if (mode === "how") {
-      titleUi.choices = titleUi.howChoices;
-      titleUi.listName = "how";
-    } else if (mode === "credits") {
-      titleUi.choices = titleUi.creditChoices;
-      titleUi.listName = "credits";
-    } else {
-      titleUi.choices = titleUi.boardChoices;
-      titleUi.listName = "board";
-    }
-    paintTitleSelection();
-  }
-
-  function activateTitleChoice(scene) {
-    const choice = titleUi.choices[titleUi.index];
-    if (!choice) {
-      return;
-    }
-    if (choice.kind === "start") {
-      activeFloor = 1;
-      unlockAudio();
-      scene.scene.start("Play");
-      return;
-    }
-    if (choice.kind === "floor") {
-      if (choice.floorId > readUnlocked()) {
-        return;
-      }
-      activeFloor = choice.floorId;
-      unlockAudio();
-      scene.scene.start("Play");
-      return;
-    }
-    if (choice.kind === "locked") {
-      return;
-    }
-    if (choice.kind === "mode") {
-      showTitleMode(scene, choice.mode);
-      return;
-    }
-    if (choice.kind === "toggle") {
-      choice.toggle();
-      refreshSettingsText();
-      paintTitleSelection();
-      return;
-    }
-    if (choice.kind === "back") {
-      showTitleMode(scene, "menu");
-    }
-  }
-
-  function panelHeading(scene, label, name) {
-    const text = scene.add.text(VIEW_WIDTH / 2, 48, label, {
-      fontFamily: FONT,
-      fontSize: "36px",
-      fontStyle: "bold",
-      color: "#f4f6fb",
-      stroke: "#10141e",
-      strokeThickness: 5
-    });
-    text.setOrigin(0.5);
-    text.setDepth(8);
-    text.setName(name);
-    return text;
-  }
-
-  function panelBody(scene, y, copy, name) {
-    const text = scene.add.text(VIEW_WIDTH / 2, y, copy, {
-      fontFamily: FONT,
-      fontSize: "20px",
-      color: "#f4f6fb",
-      align: "center",
-      lineSpacing: 8
-    });
-    text.setOrigin(0.5, 0);
-    text.setDepth(8);
-    text.setName(name);
-    return text;
-  }
-
-  function ensureTouchSetting(scene) {
-    if (touchOn !== null) {
-      return;
-    }
-    const pref = readTouchPref();
-    if (pref === "on" || pref === "off") {
-      touchOn = pref === "on";
-    } else {
-      touchOn = deviceHasTouch(scene);
-    }
-  }
-
-  function createTitle() {
-    const scene = this;
-    syncSettingsFromStorage();
-    ensureTouchSetting(scene);
-    const barBack = scene.children.getByName("load-bar-back");
-    const barFill = scene.children.getByName("load-bar-fill");
-    const barLabel = scene.children.getByName("load-label");
-    if (barBack) {
-      barBack.destroy();
-    }
-    if (barFill) {
-      barFill.destroy();
-    }
-    if (barLabel) {
-      barLabel.destroy();
-    }
-    scene.game.registry.set("bootProgress", 100);
-
-    titleUi = {
-      mode: "menu",
-      index: 0,
-      listName: "menu",
-      choices: [],
-      wordmark: scene.titleWordmark || [],
-      menuNodes: [],
-      menuChoices: [],
-      howNodes: [],
-      howChoices: [],
-      levelNodes: [],
-      levelChoices: [],
-      settingsNodes: [],
-      settingChoices: [],
-      creditsNodes: [],
-      creditChoices: [],
-      boardChrome: [],
-      boardChoices: [],
-      boardRows: []
-    };
-    scene.titleUi = titleUi;
-
-    const codes = Phaser.Input.Keyboard.KeyCodes;
-    scene.titleKeys = {
-      up: scene.input.keyboard.addKey(codes.UP),
-      down: scene.input.keyboard.addKey(codes.DOWN),
-      left: scene.input.keyboard.addKey(codes.LEFT),
-      right: scene.input.keyboard.addKey(codes.RIGHT),
-      w: scene.input.keyboard.addKey(codes.W),
-      a: scene.input.keyboard.addKey(codes.A),
-      s: scene.input.keyboard.addKey(codes.S),
-      d: scene.input.keyboard.addKey(codes.D),
-      enter: scene.input.keyboard.addKey(codes.ENTER),
-      space: scene.input.keyboard.addKey(codes.SPACE),
-      esc: scene.input.keyboard.addKey(codes.ESC)
-    };
-    scene.input.keyboard.addCapture([
-      codes.UP, codes.DOWN, codes.LEFT, codes.RIGHT,
-      codes.W, codes.A, codes.S, codes.D,
-      codes.SPACE, codes.ENTER, codes.ESC
-    ]);
-    titleTaps = [];
-    scene.input.keyboard.on("keydown", onTitleKeyDown);
-    scene.input.on("pointerdown", unlockAudio);
-
-    const menuSpecs = [
-      { id: "menu-start", label: "Start", kind: "start" },
-      { id: "menu-levels", label: "Level Select", kind: "mode", mode: "levels" },
-      { id: "menu-how", label: "How to Play", kind: "mode", mode: "how" },
-      { id: "menu-settings", label: "Settings", kind: "mode", mode: "settings" },
-      { id: "menu-board", label: "Leaderboard", kind: "mode", mode: "board" },
-      { id: "menu-credits", label: "Credits", kind: "mode", mode: "credits" }
-    ];
-    for (let i = 0; i < menuSpecs.length; i += 1) {
-      const spec = menuSpecs[i];
-      const y = 176 + i * 50;
-      const choice = makeChoiceButton(scene, VIEW_WIDTH / 2, y, 320, 46, spec.label, spec.id);
-      choice.kind = spec.kind;
-      choice.mode = spec.mode;
-      wireChoice(scene, choice, i, "menu");
-      titleUi.menuChoices.push(choice);
-      titleUi.menuNodes.push(choice.button, choice.text);
-    }
-    const hint = scene.add.text(VIEW_WIDTH / 2, 500, "Arrow keys or W and S to move. Enter or click to choose.", {
-      fontFamily: FONT,
-      fontSize: "16px",
-      color: "#c9d4e4"
-    });
-    hint.setOrigin(0.5);
-    hint.setDepth(8);
-    hint.setName("menu-hint");
-    titleUi.menuNodes.push(hint);
-
-    const howHeading = panelHeading(scene, "How to Play", "how-heading");
-    const howBody = panelBody(scene, 110, HOW_TO_PLAY_TEXT, "how-body");
-    const howBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 470, 200, 48, "Back", "back-how");
-    howBack.kind = "back";
-    wireChoice(scene, howBack, 0, "how");
-    titleUi.howChoices = [howBack];
-    titleUi.howNodes = [howHeading, howBody, howBack.button, howBack.text];
-
-    const levelHeading = panelHeading(scene, "Level Select", "levels-heading");
-    const levelNote = panelBody(scene, 118, "Beat a floor to unlock the next one.", "levels-note");
-    const floor1 = makeChoiceButton(scene, VIEW_WIDTH / 2, 220, 460, 56, "Floor 1: Lobby Laboratory", "level-floor-1");
-    floor1.kind = "floor";
-    floor1.floorId = 1;
-    wireChoice(scene, floor1, 0, "levels");
-    const floor2 = makeChoiceButton(scene, VIEW_WIDTH / 2, 292, 460, 52, "Floor 2: Factory (Locked)", "level-floor-2");
-    floor2.kind = "locked";
-    floor2.floorId = 2;
-    wireChoice(scene, floor2, 1, "levels");
-    const floor3 = makeChoiceButton(scene, VIEW_WIDTH / 2, 356, 460, 52, "Floor 3: Power Core (Locked)", "level-floor-3");
-    floor3.kind = "locked";
-    floor3.floorId = 3;
-    wireChoice(scene, floor3, 2, "levels");
-    const levelBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 440, 200, 48, "Back", "back-levels");
-    levelBack.kind = "back";
-    wireChoice(scene, levelBack, 3, "levels");
-    titleUi.levelChoices = [floor1, floor2, floor3, levelBack];
-    titleUi.levelNodes = [
-      levelHeading, levelNote,
-      floor1.button, floor1.text,
-      floor2.button, floor2.text,
-      floor3.button, floor3.text,
-      levelBack.button, levelBack.text
-    ];
-    refreshLevelButtons();
-
-    const settingsHeading = panelHeading(scene, "Settings", "settings-heading");
-    const settingSpecs = [
-      {
-        id: "setting-music",
-        label: "Music: On",
-        toggle: function () {
-          applyMusicSetting(!musicOn);
-        }
-      },
-      {
-        id: "setting-sfx",
-        label: "Sound effects: On",
-        toggle: function () {
-          applySfxSetting(muted);
-        }
-      },
-      {
-        id: "setting-touch",
-        label: "Touch controls: On",
-        toggle: function () {
-          applyTouchSetting(!touchOn);
-        }
-      }
-    ];
-    const settingNodes = [settingsHeading];
-    for (let i = 0; i < settingSpecs.length; i += 1) {
-      const spec = settingSpecs[i];
-      const choice = makeChoiceButton(scene, VIEW_WIDTH / 2, 170 + i * 72, 520, 56, spec.label, spec.id + "-button");
-      choice.kind = "toggle";
-      choice.toggle = spec.toggle;
-      choice.text.setName(spec.id);
-      wireChoice(scene, choice, i, "settings");
-      titleUi.settingChoices.push(choice);
-      settingNodes.push(choice.button, choice.text);
-    }
-    const settingsBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 430, 200, 48, "Back", "back-settings");
-    settingsBack.kind = "back";
-    wireChoice(scene, settingsBack, settingSpecs.length, "settings");
-    titleUi.settingChoices.push(settingsBack);
-    settingNodes.push(settingsBack.button, settingsBack.text);
-    titleUi.settingsNodes = settingNodes;
-    refreshSettingsText();
-
-    const creditsHeading = panelHeading(scene, "Credits", "credits-heading");
-    const creditsBody = panelBody(
-      scene,
-      160,
-      "Game design by the VertiXe Team\n\nBuilt with Phaser",
-      "credits-body"
-    );
-    const creditsBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 360, 200, 48, "Back", "back-credits");
-    creditsBack.kind = "back";
-    wireChoice(scene, creditsBack, 0, "credits");
-    titleUi.creditChoices = [creditsBack];
-    titleUi.creditsNodes = [creditsHeading, creditsBody, creditsBack.button, creditsBack.text];
-    if (scene.textures.exists("hen-sit")) {
-      const cameo = scene.add.image(860, 450, "hen-sit");
-      cameo.setDisplaySize(70, 104);
-      cameo.setDepth(8);
-      cameo.setName("credits-kitten");
-      cameo.setData("menuHit", true);
-      cameo.setData("menuHand", true);
-      cameo.on("pointerover", function () {
-        if (scene.textures.exists("hen-run")) {
-          cameo.setTexture("hen-run");
-          cameo.setDisplaySize(110, 70);
-        }
-      });
-      cameo.on("pointerout", function () {
-        cameo.setTexture("hen-sit");
-        cameo.setDisplaySize(70, 104);
-      });
-      titleUi.creditsNodes.push(cameo);
-    }
-
-    const boardHeading = panelHeading(scene, "Leaderboard", "board-heading");
-    const boardBack = makeChoiceButton(scene, VIEW_WIDTH / 2, 490, 200, 48, "Back", "back-board");
-    boardBack.kind = "back";
-    wireChoice(scene, boardBack, 0, "board");
-    titleUi.boardChoices = [boardBack];
-    titleUi.boardChrome = [boardHeading, boardBack.button, boardBack.text];
-
-    showTitleMode(scene, "menu");
-  }
-
-  function onTitleKeyDown(event) {
-    unlockAudio();
-    if (!titleUi || event.repeat) {
-      return;
-    }
-    const key = event.key || "";
-    if (key === "ArrowUp" || key === "w" || key === "W") {
-      titleTaps.push("up");
-    } else if (key === "ArrowDown" || key === "s" || key === "S") {
-      titleTaps.push("down");
-    } else if (key === "ArrowLeft" || key === "a" || key === "A") {
-      titleTaps.push("left");
-    } else if (key === "ArrowRight" || key === "d" || key === "D") {
-      titleTaps.push("right");
-    } else if (key === "Enter" || key === " ") {
-      titleTaps.push("go");
-    } else if (key === "Escape") {
-      titleTaps.push("back");
-    }
-  }
-
-  function applyTitleTap(scene, tap) {
-    if (!titleUi) {
-      return;
-    }
-    if (tap === "back") {
-      if (titleUi.mode !== "menu") {
-        showTitleMode(scene, "menu");
-      }
-      return;
-    }
-    const count = titleUi.choices.length;
-    if (!count) {
-      return;
-    }
-    if (tap === "up") {
-      titleUi.index = (titleUi.index - 1 + count) % count;
-      paintTitleSelection();
-      return;
-    }
-    if (tap === "down") {
-      titleUi.index = (titleUi.index + 1) % count;
-      paintTitleSelection();
-      return;
-    }
-    const choice = titleUi.choices[titleUi.index];
-    if (choice && choice.kind === "toggle" && (tap === "left" || tap === "right" || tap === "go")) {
-      choice.toggle();
-      refreshSettingsText();
-      paintTitleSelection();
-      return;
-    }
-    if (tap === "go") {
-      activateTitleChoice(scene);
-    }
-  }
-
-  function updateTitle() {
-    const scene = this;
-    if (!titleUi) {
-      return;
-    }
-    const taps = titleTaps;
-    titleTaps = [];
-    for (let i = 0; i < taps.length; i += 1) {
-      applyTitleTap(scene, taps[i]);
-    }
-  }
-
   // Headless checks open the game with ?test=1. Players do not see this.
   function jumpProfile() {
     const dt = 1 / 60;
@@ -10010,10 +9396,7 @@
       { kind: "kitten", index: 0 },
       { kind: "kitten", index: 1 },
       { kind: "cabinet", index: 6 },
-      { kind: "kitten", index: 2 },
-      { kind: "kitten", index: 3 },
       { kind: "cabinet", index: 10 },
-      { kind: "kitten", index: 4 },
       { kind: "boss" }
     ];
   }
@@ -10790,7 +10173,7 @@
       secretScore: function () { return secretScore; },
       shots: function () { return shots; },
       showEnding: function () { return showEnding; },
-      showTitleMode: function () { return showTitleMode; },
+      showTitleMode: function () { return VX.title.showTitleMode; },
       speech: function () { return speech; },
       spikeStrips: function () { return spikeStrips; },
       spikeTickMs: function () { return spikeTickMs; },
@@ -10804,7 +10187,9 @@
       timeBonusPoints: function () { return timeBonusPoints; },
       timeLeftMs: function () { return timeLeftMs; },
       timerText: function () { return timerText; },
-      titleUi: function () { return titleUi; },
+      titleGain: function () { return titleGain; },
+      titleUi: function () { return VX.title.titleUi; },
+      boardGain: function () { return boardGain; },
       touchFireHeld: function () { return touchFireHeld; },
       touchOn: function () { return touchOn; },
       tryFire: function () { return tryFire; },
@@ -10881,9 +10266,15 @@
     scene: [
       {
         key: "Title",
-        preload: preloadTitle,
-        create: createTitle,
-        update: updateTitle
+        preload: function () {
+          VX.title.preload.call(this);
+        },
+        create: function () {
+          VX.title.create.call(this);
+        },
+        update: function (time, delta) {
+          VX.title.update.call(this, time, delta);
+        }
       },
       {
         key: "Play",
@@ -10893,6 +10284,37 @@
       }
     ]
   };
+
+  function ensureTouchSetting(scene) {
+    if (touchOn !== null) {
+      return;
+    }
+    const pref = readTouchPref();
+    if (pref === "on" || pref === "off") {
+      touchOn = pref === "on";
+    } else {
+      touchOn = deviceHasTouch(scene);
+    }
+  }
+
+  VX.title.install({
+    get activeFloor() { return activeFloor; },
+    set activeFloor(value) { activeFloor = value; },
+    get musicOn() { return musicOn; },
+    get muted() { return muted; },
+    get touchOn() { return touchOn; },
+    readUnlocked: readUnlocked,
+    unlockAudio: unlockAudio,
+    ensureMusicGraph: ensureMusicGraph,
+    setMusicTrack: setMusicTrack,
+    playSound: playSound,
+    applyMusicSetting: applyMusicSetting,
+    applySfxSetting: applySfxSetting,
+    applyTouchSetting: applyTouchSetting,
+    syncSettingsFromStorage: syncSettingsFromStorage,
+    ensureTouchSetting: ensureTouchSetting,
+    addBoardRows: addBoardRows
+  });
 
   VX.audio.install({
     get audioCtx() { return audioCtx; },
@@ -10916,6 +10338,12 @@
     set noiseBuf(value) { noiseBuf = value; },
     get levelCursor() { return levelCursor; },
     get bossCursor() { return bossCursor; },
+    get titleGain() { return titleGain; },
+    set titleGain(value) { titleGain = value; },
+    get boardGain() { return boardGain; },
+    set boardGain(value) { boardGain = value; },
+    get titleCursor() { return titleCursor; },
+    get boardCursor() { return boardCursor; },
     get gamePaused() { return gamePaused; },
     get activeFloor() { return activeFloor; },
     writeStoredFlag: writeStoredFlag,
