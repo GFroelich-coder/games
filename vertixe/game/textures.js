@@ -371,6 +371,32 @@
     });
   }
 
+  function makeRhombusGun(scene) {
+    ensureTexture(scene, "rhombus-gun", 32, 14, function (g) {
+      g.fillStyle(0x1a1e28, 1);
+      g.fillRoundedRect(1, 3, 22, 8, 2);
+      g.fillStyle(0x0a0c12, 1);
+      g.fillRect(16, 5, 14, 4);
+      g.fillStyle(0x3a4250, 1);
+      g.fillRect(4, 5, 8, 4);
+      g.fillStyle(0xe23b3b, 1);
+      g.fillRect(8, 6, 3, 2);
+    });
+  }
+
+  function makeRhombusBolt(scene) {
+    ensureTexture(scene, "rhombus-bolt", C.RHOMBUS_W, C.RHOMBUS_H, function (g) {
+      const w = C.RHOMBUS_W;
+      const h = C.RHOMBUS_H;
+      g.fillStyle(0x101218, 1);
+      g.fillTriangle(0, h / 2, w / 2, 0, w, h / 2);
+      g.fillTriangle(0, h / 2, w / 2, h, w, h / 2);
+      g.lineStyle(1, 0x2a3140, 1);
+      g.strokeTriangle(0, h / 2, w / 2, 0, w, h / 2);
+      g.strokeTriangle(0, h / 2, w / 2, h, w, h / 2);
+    });
+  }
+
   function makePlayerTexture(scene) {
     if (scene.textures.exists("vertixe")) {
       return;
@@ -407,6 +433,8 @@
     makeShapeKitten: makeShapeKitten,
     makeGearTexture: makeGearTexture,
     makeQuadraTexture: makeQuadraTexture,
-    makePlayerTexture: makePlayerTexture
+    makePlayerTexture: makePlayerTexture,
+    makeRhombusGun: makeRhombusGun,
+    makeRhombusBolt: makeRhombusBolt
   };
 })();

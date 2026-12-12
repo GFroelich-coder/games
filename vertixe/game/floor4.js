@@ -110,6 +110,7 @@
       ],
       cabinets: [
         { x: 360, platformTop: G, kind: "heal" },
+        { x: 520, platformTop: G, kind: "upgrade" },
         { x: 1240, platformTop: G, kind: "ooze" },
         { x: 2100, platformTop: G, kind: "ammo", ammo: 8 },
         { x: 3000, platformTop: G, kind: "wave" },
@@ -331,12 +332,14 @@
       paintKey(run.keys[i], i * 200);
     }
     addGate(scene, layout);
-    scene.add.text(48, 790, "MUTATION FACILITY", {
+    const title = scene.add.text(48, 790, "MUTATION FACILITY", {
       fontFamily: C.FONT,
       fontSize: "22px",
       fontStyle: "bold",
       color: "#7dff9a"
-    }).setDepth(4);
+    });
+    title.setDepth(5);
+    title.setName("floor-title");
     scene.add.text(48, 822, "Punch cabinets. Bounce pads throw you up to the DNA keys.", {
       fontFamily: C.FONT,
       fontSize: "16px",
@@ -1042,6 +1045,9 @@
       amount = C.WAVE_DAMAGE;
     } else if (bridge.hasOoze) {
       amount = C.OOZE_DAMAGE;
+    }
+    if (bridge.scaleDamage) {
+      amount = bridge.scaleDamage(amount);
     }
     const before = boss.hp;
     const dealt = Math.min(before, amount);
