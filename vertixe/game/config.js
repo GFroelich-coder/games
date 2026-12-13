@@ -790,6 +790,9 @@
   // 300 HP. Crushers hang over the hall. The Electric Flail and the
   // Black Rhombus Gun are in the cabinets. Titan Crusher waits past
   // a fortified wall that only the flail can break.
+  // He hops to a new spot, telegraphs with floor cracks, then slams
+  // a stepped steel wave. Every third slam sticks him. Hits always
+  // land. Stuck hits deal double.
   // ------------------------------------------------------------
 
   const F5_MAX_HEALTH = 300;
@@ -805,21 +808,30 @@
   const RHOMBUS_W = 22;
   const RHOMBUS_H = 10;
   const RHOMBUS_START_AMMO = 16;
-  const TITAN_MAX_HP = 500;
+  const TITAN_MAX_HP = 750;
   const TITAN_SCORE = 2000;
   const TITAN_W = 148;
   const TITAN_H = 92;
   const TITAN_GAP_MS = 1500;
   const TITAN_DAZE_MS = 3000;
   const TITAN_WARN_MS = 700;
+  const TITAN_WARN_LIFT = 84;
   const TITAN_SLAM_MS = 280;
-  const TITAN_SHOCK_MS = 1100;
-  const TITAN_SHOCK_SPEED = 420;
-  const TITAN_SHOCK_W = 86;
-  const TITAN_SHOCK_H = 22;
+  const TITAN_HOP_MS = 760;
+  const TITAN_HOP_H = 112;
+  // Extra safe floor past the four-block wave, so a hop lands well inside the walls.
+  const TITAN_HOP_MARGIN = 56;
+  const TITAN_HOP_MIN_SEP = 160;
+  const TITAN_STUCK_SINK = 16;
+  const TITAN_KNOCK_UP = -560;
+  const TITAN_WAVE_W = 52;
+  const TITAN_WAVE_HEIGHTS = [100, 76, 52, 28];
+  const TITAN_WAVE_STAGGER_MS = 180;
+  const TITAN_WAVE_RISE_MS = 160;
+  const TITAN_WAVE_HOLD_MS = 240;
+  const TITAN_WAVE_SINK_MS = 180;
+  const TITAN_SHOCK_MS = (TITAN_WAVE_HEIGHTS.length - 1) * TITAN_WAVE_STAGGER_MS + TITAN_WAVE_RISE_MS + TITAN_WAVE_HOLD_MS + TITAN_WAVE_SINK_MS;
   const TITAN_SHOCK_DAMAGE = 20;
-  const TITAN_CHARGE_SPEED = 460;
-  const TITAN_CHARGE_DAMAGE = 26;
   const CRUSHER_W = 84;
   const CRUSHER_H = 52;
   const CRUSHER_HANG = 168;
@@ -1216,14 +1228,22 @@
     TITAN_GAP_MS: TITAN_GAP_MS,
     TITAN_DAZE_MS: TITAN_DAZE_MS,
     TITAN_WARN_MS: TITAN_WARN_MS,
+    TITAN_WARN_LIFT: TITAN_WARN_LIFT,
     TITAN_SLAM_MS: TITAN_SLAM_MS,
+    TITAN_HOP_MS: TITAN_HOP_MS,
+    TITAN_HOP_H: TITAN_HOP_H,
+    TITAN_HOP_MARGIN: TITAN_HOP_MARGIN,
+    TITAN_HOP_MIN_SEP: TITAN_HOP_MIN_SEP,
+    TITAN_STUCK_SINK: TITAN_STUCK_SINK,
+    TITAN_KNOCK_UP: TITAN_KNOCK_UP,
+    TITAN_WAVE_W: TITAN_WAVE_W,
+    TITAN_WAVE_HEIGHTS: TITAN_WAVE_HEIGHTS,
+    TITAN_WAVE_STAGGER_MS: TITAN_WAVE_STAGGER_MS,
+    TITAN_WAVE_RISE_MS: TITAN_WAVE_RISE_MS,
+    TITAN_WAVE_HOLD_MS: TITAN_WAVE_HOLD_MS,
+    TITAN_WAVE_SINK_MS: TITAN_WAVE_SINK_MS,
     TITAN_SHOCK_MS: TITAN_SHOCK_MS,
-    TITAN_SHOCK_SPEED: TITAN_SHOCK_SPEED,
-    TITAN_SHOCK_W: TITAN_SHOCK_W,
-    TITAN_SHOCK_H: TITAN_SHOCK_H,
     TITAN_SHOCK_DAMAGE: TITAN_SHOCK_DAMAGE,
-    TITAN_CHARGE_SPEED: TITAN_CHARGE_SPEED,
-    TITAN_CHARGE_DAMAGE: TITAN_CHARGE_DAMAGE,
     CRUSHER_W: CRUSHER_W,
     CRUSHER_H: CRUSHER_H,
     CRUSHER_HANG: CRUSHER_HANG,

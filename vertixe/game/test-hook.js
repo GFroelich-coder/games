@@ -2161,6 +2161,8 @@
           }
           check(this.bootFloor(5), "floor 5 boot");
           check(api.MAX_HEALTH === 300 && api.health === 300, "floor 5 hp " + api.health);
+          check(api.boss && api.boss.kind === "titan" && api.boss.maxHp === 750 && api.boss.hp === 750, "titan starts at 750 (" + (api.boss && api.boss.maxHp) + "/" + (api.boss && api.boss.hp) + ")");
+          check(cfg.TITAN_MAX_HP === 750, "config titan hp");
           check(!api.hasFlail && !api.hasRhombus, "floor 5 starts with fists");
           check(api.f5Built && api.f5Built.kittens.length === 4, "Hen-Fish spots");
           check(api.f5Built.crushers.length >= 3, "crushers missing");
@@ -2244,39 +2246,176 @@
           check(api.shots.length === blocked, "rhombus fired during reload");
           api.tickWeaponClock(cfg.RHOMBUS_RELOAD_MS);
           check(!api.reloading && api.magRounds === Math.min(cfg.RHOMBUS_MAG_SIZE, api.ammo) && api.ammo < reserve, "rhombus mag refilled " + api.magRounds + " ammo " + api.ammo);
+          let charged = false;
+          const stepBoss = function (ms) {
+            F.updateBoss(api.player.scene, ms, 0);
+            const st = api.boss.state;
+            if (st === "charge" || st === "chargeWarn") {
+              charged = true;
+            }
+          };
+          const blocksAt = function (index) {
+            const all = F.snapshot().blocks || [];
+            const found = [];
+            for (let i = 0; i < all.length; i += 1) {
+              if (all[i].index === index) {
+                found.push(all[i]);
+              }
+            }
+            return found;
+          };
           api.boss.started = true;
-          api.boss.state = "slam";
-          api.boss.timer = 10;
+          api.boss.beaten = false;
+          api.boss.hp = api.boss.maxHp;
+          api.boss.slamCount = 0;
+          api.boss.x = api.boss.homeX;
           api.boss.y = api.boss.homeY;
-          F.updateBoss(api.player.scene, 40, 0);
-          check(F.snapshot().bossState === "shock" && F.snapshot().shock, "ground slam shockwave");
+          stand(api.boss.arenaLeft + 30, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          api.boss.state = "charge";
+          api.boss.dir = api.player.x < api.boss.x ? -1 : 1;
+          stepBoss(400);
+          check(api.boss.state === "hop", "charge was refused (" + api.boss.state + ")");
+          check(Math.abs(api.boss.x - api.player.x) > 100, "charge chased VertiXe");
+          api.boss.hp = api.boss.maxHp;
+          api.boss.slamCount = 0;
+          api.boss.x = api.boss.homeX;
+          api.boss.y = api.boss.homeY;
+          api.boss.state = "intro";
+          api.boss.timer = 30;
+          stepBoss(50);
+          check(F.snapshot().bossState === "hop", "intro opens with a hop (" + F.snapshot().bossState + ")");
+          const hopFrom = api.boss.hopFromX;
+          const hopTo = api.boss.hopToX;
+          const inset = cfg.TITAN_W / 2 + cfg.TITAN_WAVE_W * cfg.TITAN_WAVE_HEIGHTS.length + cfg.TITAN_HOP_MARGIN;
+          check(Math.abs(hopTo - hopFrom) >= cfg.TITAN_HOP_MIN_SEP, "hop separation " + hopFrom + " -> " + hopTo);
+          check(hopTo >= api.boss.arenaLeft + inset - 1 && hopTo <= api.boss.arenaRight - inset + 1, "hop stays inside the arena " + hopTo);
+          check(Math.abs(hopTo - api.player.x) > 120, "hop aimed at VertiXe");
+          stepBoss(cfg.TITAN_HOP_MS / 2);
+          check(F.snapshot().bossState === "hop" && api.boss.y < api.boss.homeY - cfg.TITAN_HOP_H * 0.7, "parabolic hop " + api.boss.y);
+          stepBoss(cfg.TITAN_HOP_MS / 2 + 40);
+          check(F.snapshot().bossState === "slamWarn" && F.snapshot().cracks, "telegraph cracks (" + F.snapshot().bossState + ")");
+          check(Math.abs(F.snapshot().crackLeft - cfg.TITAN_WAVE_W * 4) <= 2, "left crack span " + F.snapshot().crackLeft);
+          check(Math.abs(F.snapshot().crackRight - cfg.TITAN_WAVE_W * 4) <= 2, "right crack span " + F.snapshot().crackRight);
+          stepBoss(cfg.TITAN_WARN_MS + 20);
+          check(F.snapshot().bossState === "slam", "wind-up becomes the slam (" + F.snapshot().bossState + ")");
+          check(api.boss.y < api.boss.homeY - 20, "slam leaves the floor " + api.boss.y);
+          stepBoss(cfg.TITAN_SLAM_MS + 20);
+          const born = F.snapshot();
+          check(born.bossState === "shock" && born.shock && born.blocks.length === 8, "eight stepped blocks (" + born.blocks.length + ")");
+          check(born.slamCount === 1, "first slam counted (" + born.slamCount + ")");
+          const heights = {};
+          for (let b = 0; b < born.blocks.length; b += 1) {
+            const block = born.blocks[b];
+            heights[block.index] = block.h;
+            check(block.lo >= api.boss.arenaLeft - 0.5 && block.hi <= api.boss.arenaRight + 0.5, "block left the arena");
+          }
+          check(heights[0] === 100 && heights[1] === 76 && heights[2] === 52 && heights[3] === 28, "stepped heights " + heights[0] + "/" + heights[1] + "/" + heights[2] + "/" + heights[3]);
+          stepBoss(cfg.TITAN_WAVE_RISE_MS * 0.45);
+          const early = blocksAt(0)[0];
+          const outerEarly = blocksAt(3)[0];
+          check(early && early.phase === "rise" && early.p > 0.2, "inner block rises first (" + (early && early.phase) + " " + (early && early.p) + ")");
+          check(outerEarly && outerEarly.phase === "wait", "outer block waits (" + (outerEarly && outerEarly.phase) + ")");
           api.health = 300;
           api.invincibleTimer = 0;
-          stand(api.boss.x, cfg.GROUND_TOP - 160);
-          F.updateBoss(api.player.scene, 16, 0);
-          check(api.health === 300, "shock hit a jump");
-          stand(api.boss.x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          stand(early.x, cfg.GROUND_TOP - 160);
+          stepBoss(20);
+          check(api.health === 300, "wave hit a high jump");
           api.invincibleTimer = 0;
-          F.updateBoss(api.player.scene, 16, 0);
-          check(300 - api.health === cfg.TITAN_SHOCK_DAMAGE, "shock on the ground " + api.health);
-          api.boss.state = "shock";
-          api.boss.timer = 10;
-          F.updateBoss(api.player.scene, 40, 0);
-          check(F.snapshot().bossState === "gap" && F.snapshot().nextAttack === "charge" && F.snapshot().timer === cfg.TITAN_GAP_MS, "gap after slam");
-          api.boss.state = "charge";
-          api.boss.dir = 1;
-          api.boss.hitPlayer = true;
-          api.boss.x = api.boss.arenaRight - cfg.TITAN_W;
-          F.updateBoss(api.player.scene, 500, 0);
-          const dazed = F.snapshot();
-          check(dazed.bossState === "daze" && dazed.stars && dazed.timer === cfg.TITAN_DAZE_MS, "charge stun " + dazed.bossState + " " + dazed.timer);
-          api.hasFlail = true;
-          const flailHp = api.boss.hp;
+          stand(early.x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          stepBoss(30);
+          check(300 - api.health === cfg.TITAN_SHOCK_DAMAGE, "wave hit on the ground " + api.health);
+          check(api.player.body && Math.abs(api.player.body.velocity.y - cfg.TITAN_KNOCK_UP) < 1, "knock-up " + (api.player.body && api.player.body.velocity.y));
+          const framed = api.health;
+          stepBoss(40);
+          check(api.health === framed, "wave hit through invulnerability");
+          const liveHp = api.boss.hp;
           api.damageBoss("punch");
-          check(flailHp - api.boss.hp === cfg.FLAIL_DAMAGE, "flail on Titan Crusher");
-          const gunHp = api.boss.hp;
+          check(liveHp - api.boss.hp === cfg.FLAIL_DAMAGE, "1x flail during the wave (" + (liveHp - api.boss.hp) + ")");
+          const shotLive = api.boss.hp;
           api.damageBoss("shot");
-          check(gunHp - api.boss.hp === cfg.RHOMBUS_DAMAGE, "rhombus on Titan Crusher");
+          check(shotLive - api.boss.hp === cfg.RHOMBUS_DAMAGE, "1x rhombus during the wave (" + (shotLive - api.boss.hp) + ")");
+          stand(api.boss.arenaLeft + 24, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          const aside = api.health;
+          stepBoss(cfg.TITAN_WAVE_STAGGER_MS * 3);
+          const laterIn = blocksAt(0)[0];
+          const laterOut = blocksAt(3)[0];
+          check(laterIn && (laterIn.phase === "sink" || laterIn.phase === "done"), "inner block sank (" + (laterIn && laterIn.phase) + ")");
+          check(laterOut && (laterOut.phase === "rise" || laterOut.phase === "hold"), "outer block followed (" + (laterOut && laterOut.phase) + ")");
+          api.invincibleTimer = 0;
+          stand(laterOut.x, cfg.GROUND_TOP - laterOut.h - cfg.PLAYER_SIZE / 2 - 12);
+          stepBoss(20);
+          check(api.health === aside, "jump clears the short outer block");
+          api.invincibleTimer = 0;
+          stand(laterOut.x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          stepBoss(20);
+          check(aside - api.health === cfg.TITAN_SHOCK_DAMAGE, "outer block hit on the ground " + api.health);
+          stand(api.boss.arenaLeft + 24, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          stepBoss(cfg.TITAN_SHOCK_MS);
+          check(F.snapshot().bossState === "gap" && F.snapshot().nextAttack === "hop" && !F.snapshot().shock, "gap after slam 1 (" + F.snapshot().bossState + ")");
+          stepBoss(cfg.TITAN_GAP_MS + 20);
+          check(F.snapshot().bossState === "hop", "hop between slams");
+          stepBoss(cfg.TITAN_HOP_MS + 20);
+          check(F.snapshot().bossState === "slamWarn" && F.snapshot().cracks, "second telegraph");
+          stepBoss(cfg.TITAN_WARN_MS + 20);
+          stepBoss(cfg.TITAN_SLAM_MS + 20);
+          check(F.snapshot().slamCount === 2 && F.snapshot().bossState === "shock", "second slam (" + F.snapshot().slamCount + " " + F.snapshot().bossState + ")");
+          stepBoss(cfg.TITAN_SHOCK_MS + 20);
+          check(F.snapshot().bossState === "gap", "gap after slam 2 (" + F.snapshot().bossState + ")");
+          stepBoss(cfg.TITAN_GAP_MS + 20);
+          stepBoss(cfg.TITAN_HOP_MS + 20);
+          stepBoss(cfg.TITAN_WARN_MS + 20);
+          stepBoss(cfg.TITAN_SLAM_MS + 20);
+          check(F.snapshot().slamCount === 3 && F.snapshot().bossState === "shock", "third slam (" + F.snapshot().slamCount + ")");
+          stepBoss(cfg.TITAN_SHOCK_MS + 20);
+          const stuck = F.snapshot();
+          check(stuck.bossState === "daze" && stuck.stars && stuck.timer === cfg.TITAN_DAZE_MS, "stuck after the third slam (" + stuck.bossState + " " + stuck.timer + ")");
+          check(Math.abs(stuck.sunk - cfg.TITAN_STUCK_SINK) < 0.5, "sunk into the floor " + stuck.sunk);
+          const stuckHp = api.boss.hp;
+          api.damageBoss("punch");
+          check(stuckHp - api.boss.hp === cfg.FLAIL_DAMAGE * 2, "2x flail while stuck (" + (stuckHp - api.boss.hp) + ")");
+          const stuckShot = api.boss.hp;
+          api.damageBoss("shot");
+          check(stuckShot - api.boss.hp === cfg.RHOMBUS_DAMAGE * 2, "2x rhombus while stuck (" + (stuckShot - api.boss.hp) + ")");
+          let bonus = false;
+          const popups = api.player.scene.children.list;
+          for (let p = 0; p < popups.length; p += 1) {
+            if (popups[p].text === "2x!") {
+              bonus = true;
+            }
+          }
+          check(bonus, "2x popup");
+          stepBoss(cfg.TITAN_DAZE_MS - 80);
+          check(F.snapshot().bossState === "daze" && api.boss.timer <= 80 && api.boss.timer > 0, "stuck holds for 3 seconds (" + api.boss.timer + ")");
+          stepBoss(120);
+          check(F.snapshot().bossState === "hop" && F.snapshot().slamCount === 0, "pops free (" + F.snapshot().bossState + " count " + F.snapshot().slamCount + ")");
+          check(Math.abs(api.boss.y - api.boss.homeY) < 2, "back out of the floor");
+          const freed = api.boss.hp;
+          api.damageBoss("punch");
+          check(freed - api.boss.hp === cfg.FLAIL_DAMAGE, "1x after he pops free (" + (freed - api.boss.hp) + ")");
+          api.boss.state = "slam";
+          api.boss.timer = 8;
+          api.boss.slamCount = 0;
+          api.boss.x = api.boss.arenaRight - 16;
+          stepBoss(30);
+          const clip = F.snapshot();
+          check(clip.bossState === "shock", "clip slam spawned a wave");
+          let clipRight = 0;
+          let clipLeft = 0;
+          for (let b = 0; b < clip.blocks.length; b += 1) {
+            const block = clip.blocks[b];
+            check(block.lo >= api.boss.arenaLeft - 0.5 && block.hi <= api.boss.arenaRight + 0.5, "clipped block crossed the wall");
+            if (block.side > 0) {
+              clipRight += 1;
+            } else {
+              clipLeft += 1;
+            }
+          }
+          check(clipRight < 4 && clipLeft === 4, "wave stops at the arena wall (" + clipLeft + "/" + clipRight + ")");
+          api.boss.timer = 5;
+          stepBoss(20);
+          api.boss.x = api.boss.homeX;
+          api.boss.y = api.boss.homeY;
+          check(!charged, "Titan Crusher entered a charge");
           api.boss.hp = 8;
           api.damageBoss("punch");
           check(api.boss.beaten && api.boss.state === "sputter", "defeat did not break the escape");
@@ -2286,12 +2425,13 @@
             if (F.ESCAPE_LINES.indexOf(api.boss.lastLine) >= 0) {
               sawLine = true;
             }
-            if (api.boss.state === "flee" || api.boss.state === "gone") {
+            if (api.boss.state === "gone") {
               break;
             }
           }
           check(sawLine, "escape line " + (api.boss.lastLine || ""));
-          check(api.boss.state === "flee" || api.boss.state === "gone", "cube did not flee " + api.boss.state);
+          check(api.boss.state === "gone", "cube did not flee " + api.boss.state);
+          check(this.state().liftOpen === true, "lift to floor 6 stayed shut");
           const kittenX = api.kitten && api.kitten.sprite ? api.kitten.sprite.x : 0;
           if (api.kitten && api.kitten.sprite) {
             const cam = api.player.scene.cameras.main;
