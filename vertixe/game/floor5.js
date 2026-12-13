@@ -1,5 +1,6 @@
 // Floor 5, the Cube Citadel. Layout, Crushers, the fortified wall,
-// Titan Crusher, and the lines Professor Cube says when his escape breaks.
+// Titan Crusher (hop, stepped ground wave, stuck after every third slam),
+// and the lines Professor Cube says when his escape breaks.
 // game.js calls floor5.install, then build / draw / spawn / tick / updateBoss.
 (function () {
   "use strict";
@@ -620,9 +621,7 @@
     stars.setVisible(false);
     stars.setName("titan-stars");
     for (let i = 0; i < 3; i += 1) {
-      const star = scene.add.circle((i - 1) * 16, 0, 5, 0xffe08a, 1);
-      star.setStrokeStyle(2, 0xfff6c2, 1);
-      stars.add(star);
+      stars.add(makeStar(scene, (i - 1) * 18, 0));
     }
     const vaultX = bridge.arenaRight() - 70;
     const vault = scene.add.rectangle(vaultX, C.GROUND_TOP - 70, 36, 140, 0x141820);
@@ -664,10 +663,289 @@
       professorFree: false,
       lastLine: "",
       hitPlayer: false,
+      slamCount: 0,
+      hopMark: 0,
+      hopFromX: homeX,
+      hopToX: homeX,
+      hopMs: 0,
+      shockElapsed: 0,
       arenaLeft: bridge.arenaLeft(),
       arenaRight: bridge.arenaRight(),
       vaultX: vaultX
     };
+  }
+
+  function makeStar(scene, x, y) {
+    const g = scene.add.graphics();
+    g.fillStyle(0xffe08a, 1);
+    g.fillTriangle(x, y - 8, x + 2.4, y - 1.4, x - 2.4, y - 1.4);
+    g.fillTriangle(x + 8, y, x + 1.4, y - 2.4, x + 1.4, y + 2.4);
+    g.fillTriangle(x, y + 8, x + 2.4, y + 1.4, x - 2.4, y + 1.4);
+    g.fillTriangle(x - 8, y, x - 1.4, y - 2.4, x - 1.4, y + 2.4);
+    g.fillStyle(0xfff6c2, 1);
+    g.fillCircle(x, y, 1.7);
+    return g;
+  }
+
+  function hopReach() {
+    return C.TITAN_W / 2 + C.TITAN_WAVE_W * C.TITAN_WAVE_HEIGHTS.length + C.TITAN_HOP_MARGIN;
+  }
+
+  function pickHopX(boss) {
+    const reach = hopReach();
+    let left = boss.arenaLeft + reach;
+    let right = boss.arenaRight - reach;
+    if (right - left < 80) {
+      const mid = (boss.arenaLeft + boss.arenaRight) / 2;
+      left = mid - 40;
+      right = mid + 40;
+    }
+    const spots = [left, (left + right) / 2, right];
+    let mark = ((boss.hopMark || 0) + 1) % spots.length;
+    let target = spots[mark];
+    if (Math.abs(target - boss.x) < C.TITAN_HOP_MIN_SEP) {
+      mark = (mark + 1) % spots.length;
+      target = spots[mark];
+    }
+    boss.hopMark = mark;
+    return target;
+  }
+
+  function beginHop() {
+    const boss = bridge.boss;
+    boss.state = "hop";
+    boss.hopFromX = boss.x;
+    boss.hopToX = pickHopX(boss);
+    boss.hopMs = C.TITAN_HOP_MS;
+    boss.timer = C.TITAN_HOP_MS;
+    boss.dir = boss.hopToX < boss.x ? -1 : 1;
+    boss.y = boss.homeY;
+    boss.shakeX = 0;
+    boss.wobble = 0;
+    boss.nextAttack = "slam";
+    clearShock();
+    clearCracks();
+    hideStuck();
+  }
+
+  function waveLayout(boss) {
+    const width = C.TITAN_WAVE_W;
+    const heights = C.TITAN_WAVE_HEIGHTS;
+    const blocks = [];
+    const half = C.TITAN_W / 2;
+    for (let s = 0; s < 2; s += 1) {
+      const side = s === 0 ? -1 : 1;
+      for (let i = 0; i < heights.length; i += 1) {
+        const near = boss.x + side * (half + i * width);
+        const far = boss.x + side * (half + (i + 1) * width);
+        const lo = Math.min(near, far);
+        const hi = Math.max(near, far);
+        const clipLo = Math.max(lo, boss.arenaLeft);
+        const clipHi = Math.min(hi, boss.arenaRight);
+        if (clipHi - clipLo < 8) {
+          continue;
+        }
+        blocks.push({
+          side: side,
+          index: i,
+          x: (clipLo + clipHi) / 2,
+          w: clipHi - clipLo,
+          h: heights[i],
+          lo: clipLo,
+          hi: clipHi
+        });
+      }
+    }
+    return blocks;
+  }
+
+  function sideSpans(blocks) {
+    const spans = [];
+    for (let s = 0; s < 2; s += 1) {
+      const side = s === 0 ? -1 : 1;
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let i = 0; i < blocks.length; i += 1) {
+        if (blocks[i].side !== side) {
+          continue;
+        }
+        if (blocks[i].lo < lo) {
+          lo = blocks[i].lo;
+        }
+        if (blocks[i].hi > hi) {
+          hi = blocks[i].hi;
+        }
+      }
+      if (hi > lo) {
+        spans.push({ lo: lo, hi: hi, side: side });
+      }
+    }
+    return spans;
+  }
+
+  function traceCrack(g, lo, hi, salt) {
+    let x = lo;
+    let flip = salt;
+    g.beginPath();
+    g.moveTo(lo, C.GROUND_TOP - 1);
+    while (x < hi) {
+      x += 16;
+      const y = C.GROUND_TOP - 1 + (flip % 2 === 0 ? -7 : 5);
+      g.lineTo(Math.min(x, hi), y);
+      flip += 1;
+    }
+    g.strokePath();
+  }
+
+  function ensureCracks(scene) {
+    const run = ensureRuntime();
+    if (run.cracks && run.cracks.scene) {
+      return run.cracks;
+    }
+    const g = scene.add.graphics();
+    g.setDepth(7);
+    g.setName("titan-cracks");
+    g.setVisible(false);
+    run.cracks = g;
+    return g;
+  }
+
+  function paintCracks(scene, time) {
+    const boss = bridge.boss;
+    if (!boss || !scene) {
+      return;
+    }
+    const g = ensureCracks(scene);
+    const blocks = waveLayout(boss);
+    const spans = sideSpans(blocks);
+    g.clear();
+    g.setVisible(spans.length > 0);
+    const pulse = 0.62 + 0.38 * Math.abs(Math.sin((time || 0) / 70));
+    let left = 0;
+    let right = 0;
+    for (let i = 0; i < spans.length; i += 1) {
+      const span = spans[i];
+      const w = span.hi - span.lo;
+      if (span.side < 0) {
+        left = w;
+      } else {
+        right = w;
+      }
+      g.fillStyle(0xff2418, 0.34 * pulse);
+      g.fillRect(span.lo, C.GROUND_TOP - 12, w, 16);
+      g.lineStyle(6, 0xff1c12, 0.55 * pulse);
+      traceCrack(g, span.lo, span.hi, 0);
+      g.lineStyle(2, 0xfff0a0, 0.95 * pulse);
+      traceCrack(g, span.lo, span.hi, 1);
+    }
+    const run = ensureRuntime();
+    run.crackLeft = left;
+    run.crackRight = right;
+  }
+
+  function clearCracks() {
+    const run = runtime;
+    if (!run) {
+      return;
+    }
+    if (run.cracks) {
+      run.cracks.clear();
+      run.cracks.setVisible(false);
+    }
+    run.crackLeft = 0;
+    run.crackRight = 0;
+  }
+
+  function ensureStuck(scene) {
+    const run = ensureRuntime();
+    if (run.stuckCover && run.stuckCover.scene) {
+      return run;
+    }
+    const cover = scene.add.rectangle(0, C.GROUND_TOP + 30, C.TITAN_W + 36, 60, 0x1a1014, 1);
+    cover.setDepth(11);
+    cover.setVisible(false);
+    cover.setName("titan-stuck-cover");
+    const lip = scene.add.rectangle(0, C.GROUND_TOP + 3, C.TITAN_W + 36, 6, 0xe23b3b, 1);
+    lip.setDepth(12);
+    lip.setVisible(false);
+    lip.setName("titan-stuck-lip");
+    const cracks = scene.add.graphics();
+    cracks.setDepth(13);
+    cracks.setVisible(false);
+    cracks.setName("titan-stuck-cracks");
+    run.stuckCover = cover;
+    run.stuckLip = lip;
+    run.stuckCracks = cracks;
+    return run;
+  }
+
+  function paintStuck(time) {
+    const boss = bridge.boss;
+    const scene = boss && boss.root ? boss.root.scene : null;
+    if (!boss || !scene) {
+      return;
+    }
+    const run = ensureStuck(scene);
+    run.stuckCover.setPosition(boss.x, C.GROUND_TOP + 30);
+    run.stuckCover.setVisible(true);
+    run.stuckLip.setPosition(boss.x, C.GROUND_TOP + 3);
+    run.stuckLip.setVisible(true);
+    const g = run.stuckCracks;
+    g.clear();
+    g.setVisible(true);
+    const pulse = 0.7 + 0.3 * Math.abs(Math.sin((time || 0) / 80));
+    const half = C.TITAN_W / 2 + 28;
+    g.fillStyle(0xff2a18, 0.4 * pulse);
+    g.fillRect(boss.x - half, C.GROUND_TOP - 8, half * 2, 12);
+    g.lineStyle(3, 0xff3a18, pulse);
+    g.beginPath();
+    g.moveTo(boss.x - half, C.GROUND_TOP);
+    g.lineTo(boss.x - 36, C.GROUND_TOP - 8);
+    g.lineTo(boss.x - 8, C.GROUND_TOP + 2);
+    g.lineTo(boss.x + 18, C.GROUND_TOP - 9);
+    g.lineTo(boss.x + half, C.GROUND_TOP);
+    g.strokePath();
+    g.lineStyle(2, 0xfff0a0, 0.85 * pulse);
+    g.beginPath();
+    g.moveTo(boss.x - half + 10, C.GROUND_TOP - 1);
+    g.lineTo(boss.x - 20, C.GROUND_TOP - 6);
+    g.lineTo(boss.x + 12, C.GROUND_TOP - 2);
+    g.lineTo(boss.x + half - 8, C.GROUND_TOP - 7);
+    g.strokePath();
+  }
+
+  function hideStuck() {
+    const run = runtime;
+    if (!run) {
+      return;
+    }
+    if (run.stuckCover) {
+      run.stuckCover.setVisible(false);
+    }
+    if (run.stuckLip) {
+      run.stuckLip.setVisible(false);
+    }
+    if (run.stuckCracks) {
+      run.stuckCracks.clear();
+      run.stuckCracks.setVisible(false);
+    }
+  }
+
+  function enterDaze() {
+    const boss = bridge.boss;
+    boss.state = "daze";
+    boss.timer = C.TITAN_DAZE_MS;
+    boss.y = boss.homeY + C.TITAN_STUCK_SINK;
+    if (boss.root) {
+      boss.root.y = boss.y;
+    }
+    boss.shakeX = 0;
+    boss.wobble = 0;
+    if (boss.stars) {
+      boss.stars.setVisible(true);
+    }
+    paintStuck(0);
+    bridge.playSound("stuck");
   }
 
   function paintTitan(time) {
@@ -686,76 +964,164 @@
       } else {
         boss.body.setFillStyle(0x3a4250);
       }
-      const warn = boss.state === "slamWarn" || boss.state === "chargeWarn";
+      const warn = boss.state === "slamWarn";
       const hot = warn && Math.floor((time || 0) / 90) % 2 === 0;
-      boss.lamp.setFillStyle(hot || boss.state === "charge" ? 0xff4a3a : 0x5a1820, 1);
+      boss.lamp.setFillStyle(hot ? 0xff4a3a : 0x5a1820, 1);
     }
     if (boss.stars) {
+      const overhead = (boss.state === "daze" ? boss.homeY : boss.y) - C.TITAN_H / 2 - 28;
       boss.stars.setVisible(boss.state === "daze" && !boss.professorFree);
-      boss.stars.setPosition(boss.x, boss.y - C.TITAN_H / 2 - 22);
+      boss.stars.setPosition(boss.x, overhead);
       boss.stars.angle = ((time || 0) / 8) % 360;
+    }
+    if (!boss.professorFree && boss.state === "daze") {
+      paintStuck(time || 0);
+    } else if (!boss.professorFree) {
+      hideStuck();
+    }
+    if (!boss.professorFree && boss.state === "slamWarn" && boss.root.scene) {
+      paintCracks(boss.root.scene, time || 0);
     }
     boss.root.setData("state", boss.state);
     boss.root.setData("hp", Math.max(0, Math.round(boss.hp)));
   }
 
-  function enterGap(next) {
+  function enterGap() {
     const boss = bridge.boss;
     boss.state = "gap";
     boss.timer = C.TITAN_GAP_MS;
-    boss.nextAttack = next;
+    boss.nextAttack = "hop";
     boss.shakeX = 0;
     boss.wobble = 0;
     boss.y = boss.homeY;
     clearShock();
+    clearCracks();
   }
 
   function clearShock() {
     const run = runtime;
-    if (run && run.shock && run.shock.sprite) {
-      run.shock.sprite.destroy();
-      run.shock = null;
+    const shock = run && run.shock;
+    if (!shock) {
+      return;
     }
+    const blocks = shock.blocks || [];
+    for (let i = 0; i < blocks.length; i += 1) {
+      if (blocks[i].root) {
+        blocks[i].root.destroy();
+      }
+    }
+    if (shock.mask) {
+      shock.mask.destroy();
+    }
+    run.shock = null;
+  }
+
+  function blockMotion(index, elapsed) {
+    const start = index * C.TITAN_WAVE_STAGGER_MS;
+    const t = elapsed - start;
+    const rise = C.TITAN_WAVE_RISE_MS;
+    const hold = C.TITAN_WAVE_HOLD_MS;
+    const sink = C.TITAN_WAVE_SINK_MS;
+    if (t <= 0) {
+      return { p: 0, phase: "wait" };
+    }
+    if (t < rise) {
+      const u = t / rise;
+      return { p: 1 - (1 - u) * (1 - u), phase: "rise" };
+    }
+    if (t < rise + hold) {
+      return { p: 1, phase: "hold" };
+    }
+    if (t < rise + hold + sink) {
+      return { p: 1 - (t - rise - hold) / sink, phase: "sink" };
+    }
+    return { p: 0, phase: "done" };
   }
 
   function spawnShock(scene) {
     clearShock();
     const boss = bridge.boss;
-    const dir = boss.dir < 0 ? -1 : 1;
-    const y = C.GROUND_TOP - C.TITAN_SHOCK_H / 2;
-    const wave = scene.add.rectangle(boss.x, y, C.TITAN_SHOCK_W, C.TITAN_SHOCK_H, 0xe23b3b, 0.92);
-    wave.setStrokeStyle(2, 0xfff3a0, 0.9);
-    wave.setDepth(8);
-    wave.setName("titan-shock");
-    ensureRuntime().shock = { sprite: wave, dir: dir, x: boss.x, hit: false };
+    const spec = waveLayout(boss);
+    const blocks = [];
+    for (let i = 0; i < spec.length; i += 1) {
+      const item = spec[i];
+      const root = scene.add.container(item.x, C.GROUND_TOP + item.h);
+      root.setDepth(8);
+      root.setName("titan-wave");
+      root.setVisible(false);
+      const body = scene.add.rectangle(0, -item.h / 2, item.w, item.h, 0x243044, 1);
+      body.setStrokeStyle(4, 0xff3a18, 1);
+      const vein = scene.add.rectangle(0, -item.h * 0.62, Math.max(8, item.w - 18), Math.max(8, item.h * 0.28), 0xff4a22, 0.95);
+      const rim = scene.add.rectangle(0, -item.h + 5, Math.max(8, item.w - 10), 6, 0xffd27a, 1);
+      root.add([body, vein, rim]);
+      root.setData("p", 0);
+      root.setData("phase", "wait");
+      root.setData("index", item.index);
+      root.setData("side", item.side);
+      item.root = root;
+      blocks.push(item);
+    }
+    const mid = (boss.arenaLeft + boss.arenaRight) / 2;
+    const span = boss.arenaRight - boss.arenaLeft;
+    const mask = scene.add.rectangle(mid, C.GROUND_TOP + 100, span + 4, 200, 0x1a1014, 1);
+    mask.setDepth(9);
+    mask.setName("titan-wave-mask");
+    ensureRuntime().shock = { blocks: blocks, mask: mask, elapsed: 0 };
   }
 
-  function shockHitsPlayer() {
-    const run = runtime;
-    const shock = run && run.shock;
+  function placeBlock(block, motion) {
+    const p = motion.p;
+    block.root.y = C.GROUND_TOP + (1 - p) * block.h;
+    block.root.setVisible(p > 0.04);
+    block.root.setData("p", p);
+    block.root.setData("phase", motion.phase);
+  }
+
+  function blockHitsPlayer(block, p) {
     const player = bridge.player;
-    if (!shock || shock.hit || !player || !player.body) {
-      return;
+    if (!player || !player.body || p <= 0.08) {
+      return false;
     }
-    const feet = player.body.bottom;
-    if (feet < C.GROUND_TOP - C.TITAN_SHOCK_H - 10) {
-      return;
+    const visH = block.h * p;
+    const rectX = block.x;
+    const rectY = C.GROUND_TOP - visH / 2;
+    const overlapX = Math.abs(player.x - rectX) < C.PLAYER_SIZE / 2 + block.w / 2 - 2;
+    const overlapY = Math.abs(player.y - rectY) < C.PLAYER_SIZE / 2 + visH / 2 - 2;
+    if (!overlapX || !overlapY) {
+      return false;
     }
-    if (Math.abs(player.x - shock.x) > C.TITAN_SHOCK_W / 2 + C.PLAYER_SIZE / 2) {
-      return;
-    }
-    shock.hit = true;
-    bridge.hurt(shock.x, C.TITAN_SHOCK_DAMAGE);
+    return launchFromShock(block.x);
   }
 
-  function moveShock(delta) {
+  function launchFromShock(fromX) {
+    const player = bridge.player;
+    const scene = player.scene;
+    const before = scene.children.list.length;
+    const yBefore = player.y;
+    bridge.hurt(fromX, C.TITAN_SHOCK_DAMAGE);
+    if (scene.children.list.length > before && player.y === yBefore && player.body) {
+      player.setVelocityY(C.TITAN_KNOCK_UP);
+      return true;
+    }
+    return false;
+  }
+
+  function moveShock() {
     const shock = runtime && runtime.shock;
-    if (!shock || !shock.sprite) {
+    if (!shock || !shock.blocks) {
       return;
     }
-    shock.x += shock.dir * C.TITAN_SHOCK_SPEED * delta / 1000;
-    shock.sprite.x = shock.x;
-    shockHitsPlayer();
+    const elapsed = shock.elapsed || 0;
+    let launched = false;
+    for (let i = 0; i < shock.blocks.length; i += 1) {
+      const block = shock.blocks[i];
+      const motion = blockMotion(block.index, elapsed);
+      placeBlock(block, motion);
+      const live = motion.phase === "rise" || motion.phase === "hold";
+      if (!launched && live && blockHitsPlayer(block, motion.p)) {
+        launched = true;
+      }
+    }
   }
 
   function pickLine(list) {
@@ -772,7 +1138,10 @@
     boss.timer = SPUTTER_MS;
     boss.shakeX = 0;
     boss.wobble = 0;
+    boss.y = boss.homeY;
     clearShock();
+    clearCracks();
+    hideStuck();
     if (boss.stars) {
       boss.stars.setVisible(false);
     }
@@ -802,14 +1171,39 @@
     }
     paintTitan(time || 0);
     if (boss.state === "asleep" || boss.state === "wait") {
+      boss.slamCount = 0;
+      boss.y = boss.homeY;
+      boss.shakeX = 0;
+      boss.wobble = 0;
+      clearShock();
+      clearCracks();
+      hideStuck();
       return;
     }
+    if (boss.state === "charge" || boss.state === "chargeWarn") {
+      beginHop();
+    }
     if (boss.state === "intro") {
+      boss.slamCount = 0;
       boss.timer -= delta;
       if (boss.timer <= 0) {
+        beginHop();
+      }
+      return;
+    }
+    if (boss.state === "hop") {
+      boss.timer -= delta;
+      const total = boss.hopMs || C.TITAN_HOP_MS;
+      const t = Math.max(0, Math.min(1, 1 - Math.max(0, boss.timer) / total));
+      boss.x = boss.hopFromX + (boss.hopToX - boss.hopFromX) * t;
+      boss.y = boss.homeY - Math.sin(t * Math.PI) * C.TITAN_HOP_H;
+      if (boss.timer <= 0) {
+        boss.x = boss.hopToX;
+        boss.y = boss.homeY;
         boss.state = "slamWarn";
         boss.timer = C.TITAN_WARN_MS;
-        boss.nextAttack = "slam";
+        boss.shakeX = 0;
+        paintCracks(scene, time || 0);
         bridge.playSound("telegraph");
       }
       return;
@@ -817,32 +1211,36 @@
     if (boss.state === "gap") {
       boss.timer -= delta;
       if (boss.timer <= 0) {
-        boss.state = boss.nextAttack === "charge" ? "chargeWarn" : "slamWarn";
-        boss.timer = C.TITAN_WARN_MS;
-        bridge.playSound("telegraph");
+        beginHop();
       }
       return;
     }
     if (boss.state === "slamWarn") {
       boss.timer -= delta;
-      boss.shakeX = Math.sin((time || 0) / 20) * 5;
+      const warnT = Math.max(0, Math.min(1, 1 - Math.max(0, boss.timer) / C.TITAN_WARN_MS));
+      boss.y = boss.homeY - Math.sin(warnT * Math.PI * 0.5) * C.TITAN_WARN_LIFT;
+      boss.shakeX = Math.sin((time || 0) / 22) * 4;
       if (boss.timer <= 0) {
         boss.state = "slam";
         boss.timer = C.TITAN_SLAM_MS;
         boss.shakeX = 0;
+        clearCracks();
       }
       return;
     }
     if (boss.state === "slam") {
       boss.timer -= delta;
-      const t = 1 - Math.max(0, boss.timer) / C.TITAN_SLAM_MS;
-      boss.y = boss.homeY + (C.GROUND_TOP - C.TITAN_H / 2 - boss.homeY) * Math.min(1, t);
+      const t = Math.max(0, Math.min(1, 1 - Math.max(0, boss.timer) / C.TITAN_SLAM_MS));
+      const fromY = boss.homeY - C.TITAN_WARN_LIFT;
+      boss.y = fromY + (boss.homeY - fromY) * t;
       if (boss.timer <= 0) {
-        boss.y = C.GROUND_TOP - C.TITAN_H / 2;
+        boss.y = boss.homeY;
+        boss.slamCount = (boss.slamCount || 0) + 1;
         boss.state = "shock";
         boss.timer = C.TITAN_SHOCK_MS;
-        const dx = bridge.player ? bridge.player.x - boss.x : 1;
-        boss.dir = dx < 0 ? -1 : 1;
+        boss.shockElapsed = 0;
+        boss.shakeX = 0;
+        clearCracks();
         spawnShock(scene);
         bridge.playSound("thud");
       }
@@ -850,56 +1248,28 @@
     }
     if (boss.state === "shock") {
       boss.timer -= delta;
-      moveShock(delta);
+      boss.shockElapsed = (boss.shockElapsed || 0) + delta;
+      if (runtime && runtime.shock) {
+        runtime.shock.elapsed = boss.shockElapsed;
+      }
+      moveShock();
       if (boss.timer <= 0) {
-        enterGap("charge");
-      }
-      return;
-    }
-    if (boss.state === "chargeWarn") {
-      boss.timer -= delta;
-      boss.shakeX = Math.sin((time || 0) / 16) * 6;
-      if (boss.lamp) {
-        boss.lamp.setFillStyle(0xff4a3a, 1);
-      }
-      const dx = bridge.player ? bridge.player.x - boss.x : boss.dir;
-      if (Math.abs(dx) > 8) {
-        boss.dir = dx < 0 ? -1 : 1;
-      }
-      if (boss.timer <= 0) {
-        boss.state = "charge";
-        boss.shakeX = 0;
-        boss.hitPlayer = false;
-        boss.y = boss.homeY;
-      }
-      return;
-    }
-    if (boss.state === "charge") {
-      boss.x += boss.dir * C.TITAN_CHARGE_SPEED * delta / 1000;
-      const limit = boss.dir < 0 ? boss.arenaLeft + C.TITAN_W / 2 : boss.arenaRight - C.TITAN_W / 2;
-      const hitWall = boss.dir < 0 ? boss.x <= limit : boss.x >= limit;
-      if (!boss.hitPlayer && bridge.player && Math.abs(bridge.player.x - boss.x) < (C.TITAN_W + C.PLAYER_SIZE) / 2 - 6 &&
-          Math.abs(bridge.player.y - boss.y) < (C.TITAN_H + C.PLAYER_SIZE) / 2) {
-        boss.hitPlayer = true;
-        bridge.hurt(boss.x, C.TITAN_CHARGE_DAMAGE);
-      }
-      if (hitWall) {
-        boss.x = limit;
-        boss.state = "daze";
-        boss.timer = C.TITAN_DAZE_MS;
-        boss.shakeX = 0;
-        if (boss.stars) {
-          boss.stars.setVisible(true);
+        clearShock();
+        if ((boss.slamCount || 0) >= 3) {
+          enterDaze();
+        } else {
+          enterGap();
         }
-        bridge.playSound("stuck");
       }
       return;
     }
     if (boss.state === "daze") {
       boss.timer -= delta;
-      boss.wobble = Math.sin((time || 0) / 40) * 4;
+      boss.y = boss.homeY + C.TITAN_STUCK_SINK;
+      boss.wobble = Math.sin((time || 0) / 50) * 2;
       if (boss.timer <= 0 && boss.hp > 0 && !boss.beaten) {
-        enterGap("slam");
+        boss.slamCount = 0;
+        beginHop();
       }
       return;
     }
@@ -971,19 +1341,27 @@
     }
   }
 
-  function damageTitan(kind) {
-    const boss = bridge.boss;
+  function titanCanDamage(boss) {
     if (!boss || boss.kind !== "titan" || !boss.started || boss.beaten) {
       return false;
     }
-    if (boss.state !== "daze") {
+    return boss.state !== "sputter" && boss.state !== "broke" && boss.state !== "talk" && boss.state !== "flee" && boss.state !== "gone";
+  }
+
+  function damageTitan(kind) {
+    const boss = bridge.boss;
+    if (!titanCanDamage(boss)) {
       return false;
     }
+    const stuck = boss.state === "daze";
     let amount = C.PUNCH_DAMAGE;
     if (kind === "shot") {
       amount = C.RHOMBUS_DAMAGE;
     } else if (bridge.hasFlail) {
       amount = C.FLAIL_DAMAGE;
+    }
+    if (stuck) {
+      amount *= 2;
     }
     if (bridge.scaleDamage) {
       amount = bridge.scaleDamage(amount);
@@ -992,10 +1370,17 @@
     const dealt = Math.min(before, amount);
     boss.hp = Math.max(0, before - dealt);
     boss.flash = C.BOSS_FLASH_MS;
-    bridge.showDamage(boss.root.scene, boss.x, boss.y - C.TITAN_H / 2 - 8, dealt, "enemy");
+    const scene = boss.root.scene;
+    if (stuck) {
+      const popY = boss.y - C.TITAN_H / 2 - 36;
+      bridge.floatText(scene, boss.x, popY, String(dealt), "#ffe08a", 20);
+      bridge.floatText(scene, boss.x + 28, popY - 20, "2x!", "#ffe08a", 18);
+    } else {
+      bridge.showDamage(scene, boss.x, boss.y - C.TITAN_H / 2 - 8, dealt, "enemy");
+    }
     bridge.updateBossBar();
     if (boss.hp <= 0) {
-      beginDefeat(boss.root.scene);
+      beginDefeat(scene);
     }
     return dealt > 0;
   }
@@ -1015,6 +1400,23 @@
         });
       }
     }
+    const blocks = [];
+    if (run && run.shock && run.shock.blocks) {
+      for (let i = 0; i < run.shock.blocks.length; i += 1) {
+        const block = run.shock.blocks[i];
+        blocks.push({
+          index: block.index,
+          side: block.side,
+          x: block.x,
+          w: block.w,
+          h: block.h,
+          lo: block.lo,
+          hi: block.hi,
+          p: block.root ? block.root.getData("p") || 0 : 0,
+          phase: block.root ? block.root.getData("phase") || "wait" : "wait"
+        });
+      }
+    }
     return {
       crushers: crushers,
       wall: !!(run && run.wall && !run.wall.broken),
@@ -1022,10 +1424,17 @@
       prompt: run && run.wall && run.wall.label ? run.wall.label.text : "",
       bossState: boss && boss.kind === "titan" ? boss.state : "",
       bossHp: boss && boss.kind === "titan" ? boss.hp : 0,
+      maxHp: boss && boss.kind === "titan" ? boss.maxHp : 0,
+      slamCount: boss && boss.slamCount ? boss.slamCount : 0,
       nextAttack: boss && boss.nextAttack ? boss.nextAttack : "",
       timer: boss ? boss.timer : 0,
       stars: !!(boss && boss.stars && boss.stars.visible),
-      shock: !!(run && run.shock && run.shock.sprite && run.shock.sprite.visible),
+      shock: blocks.length > 0,
+      blocks: blocks,
+      cracks: !!(run && run.cracks && run.cracks.visible),
+      crackLeft: run && run.crackLeft ? run.crackLeft : 0,
+      crackRight: run && run.crackRight ? run.crackRight : 0,
+      sunk: boss && boss.homeY != null ? boss.y - boss.homeY : 0,
       lastLine: boss && boss.lastLine ? boss.lastLine : "",
       gapMs: C.TITAN_GAP_MS,
       dazeMs: C.TITAN_DAZE_MS
