@@ -95,7 +95,7 @@
       },
       startFloor: function (id) {
         const n = Number(id);
-        api.activeFloor = n === 5 ? 5 : n === 4 ? 4 : n === 3 ? 3 : n === 2 ? 2 : 1;
+        api.activeFloor = n === 6 ? 6 : n === 5 ? 5 : n === 4 ? 4 : n === 3 ? 3 : n === 2 ? 2 : 1;
         const running = this.game.scene.getScene("Play");
         if (running && running.scene.isActive()) {
           api.stopMusicLoop();
@@ -2536,6 +2536,307 @@
             check(this.bootFloor(floor), "recheck floor " + floor);
             check(window.VertiXeTest.state().floor === floor, "recheck state " + floor);
           }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditFloor6: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        const F = window.VertiXe.floor6;
+        const sceneOf = function () {
+          return api.player.scene;
+        };
+        const stand = function (x, y) {
+          api.facing = 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        const openKind = function (kind) {
+          const list = api.cabinets;
+          for (let i = 0; i < list.length; i += 1) {
+            if (list[i].getData("kind") === kind && !list[i].getData("opened")) {
+              api.openCabinet(list[i]);
+              return true;
+            }
+          }
+          return false;
+        };
+        const pump = function (ms) {
+          F.updateBoss(sceneOf(), ms, 0);
+        };
+        const hasText = function (text) {
+          const kids = sceneOf().children.list;
+          for (let i = 0; i < kids.length; i += 1) {
+            if (kids[i].text === text) {
+              return true;
+            }
+          }
+          return false;
+        };
+        try {
+          check(!!F && F.LINES.intro.indexOf("ULTIMATE PROFESSOR CUBE") > 0, "Floor 6 module missing");
+          check(F.LINES.phase2 === "Okay, THAT tickled. Time to turn up the lasers!", "phase 2 line");
+          check(F.LINES.phase3 === "My antenna gets 900 bars of pure LIGHTNING. Can your phone do that?", "phase 3 line");
+          check(F.LINES.defeat === "No, no, NO! My beautiful cube body... I'm shrinking!", "defeat line");
+          check(F.LINES.copter === "Ha! Nobody can stop my getaway cop—", "copter line");
+          check(F.LINES.brothers === "Going somewhere, Professor? The Square Brothers are back together!", "brothers line");
+          check(F.CAT_LINES.length === 4, "cat lines");
+          check(this.bootFloor(5), "floor 5 boot");
+          check(api.boss && api.boss.kind === "titan", "titan missing");
+          api.boss.started = true;
+          api.boss.hp = 8;
+          api.damageBoss("punch");
+          let fled = false;
+          for (let i = 0; i < 80; i += 1) {
+            window.VertiXe.floor5.updateBoss(sceneOf(), 100, i * 100);
+            if (api.boss.state === "gone") {
+              fled = true;
+              break;
+            }
+          }
+          check(fled && this.state().liftOpen === true, "floor 5 lift did not open");
+          stand(api.LIFT_X + 29, cfg.GROUND_TOP - 60);
+          this.step(8);
+          for (let i = 0; i < 30 && this.state().floor !== 6; i += 1) {
+            this.step(2);
+          }
+          check(this.state().floor === 6, "lift did not open Floor 6 (" + this.state().floor + ")");
+          check(this.bootFloor(6), "floor 6 boot");
+          check(this.state().floor === 6, "floor 6 state");
+          check(api.MAX_HEALTH === cfg.F6_MAX_HEALTH && api.health === cfg.F6_MAX_HEALTH, "floor 6 hp " + api.health);
+          check(api.boss && api.boss.kind === "ultimate" && api.boss.maxHp === 1500 && api.boss.hp === 1500, "boss hp " + (api.boss && api.boss.maxHp));
+          check(cfg.ULTIMATE_MAX_HP === 1500, "config hp");
+          const built = api.f6Built;
+          check(built && built.platforms.length >= 12 && built.platforms.length <= 14, "platform count " + (built && built.platforms.length));
+          check(built.kittens.length === 4, "hen spots");
+          const kinds = {};
+          for (let i = 0; i < built.rookies.length; i += 1) {
+            kinds[built.rookies[i].kind] = true;
+          }
+          check(kinds.rookie && kinds.junior && kinds.gear && kinds.power && kinds["power-junior"], "enemy kinds");
+          let oneWay = 0;
+          for (let i = 0; i < built.solids.length; i += 1) {
+            if (built.solids[i].oneWay) {
+              oneWay += 1;
+            }
+          }
+          check(oneWay >= built.platforms.length, "one-way solids " + oneWay);
+          const title = sceneOf().children.getByName("floor-title");
+          check(title && title.text === "TRANSFORMATION CORE", "title " + (title && title.text));
+          check(!!sceneOf().children.getByName("roof-sky"), "night sky");
+          check(!!sceneOf().children.getByName("helipad"), "helipad");
+          check(!!sceneOf().children.getByName("helicopter"), "helicopter");
+          check(!!sceneOf().children.getByName("antenna"), "antenna");
+          check(!!sceneOf().children.getByName("cube-corp-sign"), "cube corp sign");
+          const prompt = sceneOf().children.getByName("weapon-rack-prompt");
+          check(!!prompt && prompt.text.indexOf("WEAPON RACK") >= 0 && prompt.text.indexOf("melee") >= 0 && prompt.text.indexOf("gun") >= 0, "rack prompt");
+          let lobby = false;
+          const kids = sceneOf().children.list;
+          for (let i = 0; i < kids.length; i += 1) {
+            if ((kids[i].text || "").indexOf("LOBBY") >= 0) {
+              lobby = true;
+            }
+          }
+          check(!lobby, "floor 6 shows the lobby name");
+          check(openKind("upgrade"), "upgrade cabinet");
+          check(api.playerUpgrade && api.playerUpgrade.kind === "white", "white boost");
+          check(api.upgradeFrame && api.upgradeFrame.getData("thick") === 8 && api.upgradeFrame.getData("kind") === "white", "white border");
+          check(api.player.displayWidth === cfg.PLAYER_SIZE, "body size");
+          check(api.playerRunSpeed() === cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED * cfg.UPGRADE_WHITE_SPEED, "white speed");
+          api.health = 200;
+          api.invincibleTimer = 0;
+          api.hurt(api.player.x + 10, 20);
+          check(200 - api.health === Math.round(20 * cfg.UPGRADE_WHITE_ARMOR), "white armor");
+          const flail = F.snapshot().rack.filter(function (item) { return item.kind === "flail"; })[0];
+          stand(flail.x - 46, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          api.startPunch();
+          check(api.hasFlail === true && F.snapshot().melee === "flail", "flail from the rack");
+          check(F.equipGun("plasma") === true && api.hasPlasma && !api.hasGun && !api.hasWave && !api.hasRhombus, "plasma from the rack");
+          check(F.equipGun("wave") === true && api.hasWave && api.ammo === cfg.WAVE_MAX_AMMO && api.magRounds === cfg.WAVE_MAG_SIZE, "wave load " + api.ammo + "/" + api.magRounds);
+          check(F.equipGun("rhombus") === true && api.hasRhombus && api.ammo === cfg.RHOMBUS_START_AMMO && api.magRounds === cfg.RHOMBUS_MAG_SIZE, "rhombus load");
+          check(F.equipGun("cube") === true && api.hasGun && !api.hasPlasma && api.ammo === cfg.GUN_STARTING_AMMO && api.magRounds === cfg.GUN_MAG_SIZE, "cube gun load");
+          check(F.equipMelee("ooze") === true && api.hasOoze && !api.hasFlail, "ooze gloves");
+          check(F.equipMelee("fists") === true && !api.hasOoze && !api.hasFlail, "back to fists");
+          api.boss.started = true;
+          check(F.equipGun("plasma") === false && api.hasGun === true, "rack locked in the arena");
+          check(this.bootFloor(6), "fresh floor 6");
+          const plat = api.f6Built.platforms[4];
+          const px = plat.x + plat.w / 2;
+          stand(px, plat.y + 48);
+          api.player.body.setVelocity(0, -980);
+          this.step(16);
+          check(api.player.y < plat.y, "one-way did not let him up (" + Math.round(api.player.y) + " vs " + plat.y + ")");
+          stand(px, plat.y - cfg.PLAYER_SIZE / 2 - 20);
+          api.player.body.setVelocity(0, 520);
+          this.step(18);
+          check(Math.abs(api.player.body.bottom - plat.y) < 14, "did not land (" + Math.round(api.player.body.bottom) + ")");
+          const landed = api.player.body.bottom;
+          api.player.body.setVelocity(0, 780);
+          this.step(24);
+          check(Math.abs(api.player.body.bottom - plat.y) < 16, "dropped through (" + Math.round(api.player.body.bottom) + " from " + Math.round(landed) + ")");
+          api.boss.started = true;
+          api.boss.beaten = false;
+          api.boss.hp = 1500;
+          api.boss.phase = 1;
+          api.boss.invuln = false;
+          api.boss.state = "gap";
+          api.boss.glow = cfg.ULTIMATE_COLOR_1;
+          const bands = F.snapshot().bands;
+          const mid = function (band) { return (band.top + band.bottom) / 2; };
+          stand(api.boss.x - 30, mid(bands.goggles));
+          const gHp = api.boss.hp;
+          api.damageBoss("punch");
+          check(gHp - api.boss.hp === cfg.PUNCH_DAMAGE * 2, "goggles 2x (" + (gHp - api.boss.hp) + ")");
+          check(hasText("2x!"), "2x popup");
+          stand(api.boss.x - 30, mid(bands.chest));
+          const cHp = api.boss.hp;
+          api.damageBoss("punch");
+          check(cHp - api.boss.hp === Math.round(cfg.PUNCH_DAMAGE * 1.5), "chest 1.5x (" + (cHp - api.boss.hp) + ")");
+          check(hasText("1.5x!"), "1.5x popup");
+          stand(api.boss.x - 30, mid(bands.coat));
+          const oHp = api.boss.hp;
+          api.damageBoss("punch");
+          check(oHp - api.boss.hp === cfg.PUNCH_DAMAGE, "coat 1x (" + (oHp - api.boss.hp) + ")");
+          check(api.boss.hp > 1000 && api.boss.phase === 1, "still phase 1 after chip damage");
+          api.boss.hp = 1500;
+          api.boss.phase = 1;
+          api.boss.state = "asleep";
+          api.boss.spokeIntro = false;
+          api.boss.started = true;
+          pump(40);
+          check(api.boss.lastLine === F.LINES.intro && api.boss.state === "intro", "intro line (" + api.boss.state + ")");
+          const haven = api.f6Built.haven;
+          stand(haven.x + haven.w / 2, haven.y - cfg.PLAYER_SIZE / 2);
+          api.invincibleTimer = 600000;
+          api.boss.state = "gap";
+          api.boss.timer = 20;
+          api.boss.spokeIntro = true;
+          let unsafe = false;
+          let guard = 0;
+          while (guard < 90 && F.snapshot().seen[1].indexOf("claw") < 0) {
+            pump(400);
+            const snap = F.snapshot();
+            if (snap.active.length && !snap.safe) {
+              unsafe = true;
+            }
+            if (snap.maxActive > 1) {
+              unsafe = true;
+            }
+            guard += 1;
+          }
+          const seen1 = F.snapshot().seen[1];
+          check(seen1.indexOf("rain") >= 0 && seen1.indexOf("summon") >= 0 && seen1.indexOf("claw") >= 0, "phase 1 attacks " + seen1.join(","));
+          check(seen1.indexOf("laser") < 0 && seen1.indexOf("zap") < 0, "phase 1 extra attacks " + seen1.join(","));
+          check(F.snapshot().summoned >= 1 && F.snapshot().summoned <= 3, "summon count " + F.snapshot().summoned);
+          const known = { rookie: 1, junior: 1, gear: 1, power: 1, "power-junior": 1 };
+          const summonedKinds = F.snapshot().summonKinds;
+          check(summonedKinds.length >= 1 && known[summonedKinds[0]], "summon kind " + summonedKinds[0]);
+          check(!F.snapshot().overlapped && !unsafe, "phase 1 overlapped or covered the haven");
+          const clone = api.rookies.filter(function (rookie) { return rookie.isBossClone && rookie.state === "live"; })[0];
+          check(!!clone, "summoned enemy missing");
+          if (clone) {
+            const drops = api.pickups.length;
+            api.beginDefeat(clone);
+            check(api.pickups.length === drops + 1, "summon ammo drop");
+          }
+          api.boss.hp = 1000;
+          pump(40);
+          check(api.boss.phase === 2 && api.boss.glow === cfg.ULTIMATE_COLOR_2 && api.boss.cracks === 2, "phase 2 color " + api.boss.phase + " " + api.boss.glow);
+          check(api.boss.state === "phase" && api.boss.invuln && api.boss.lastLine === F.LINES.phase2, "phase 2 line");
+          const held = api.boss.hp;
+          api.damageBoss("punch");
+          check(api.boss.hp === held, "phase change was not invulnerable");
+          pump(cfg.ULTIMATE_PHASE_MS + 80);
+          check(!api.boss.invuln, "phase 2 stayed invulnerable");
+          guard = 0;
+          while (guard < 80 && F.snapshot().seen[2].indexOf("laser") < 0) {
+            pump(400);
+            guard += 1;
+          }
+          const seen2 = F.snapshot().seen[2];
+          check(seen2.indexOf("laser") >= 0, "phase 2 laser " + seen2.join(","));
+          check(seen2.indexOf("zap") < 0, "zap in phase 2");
+          api.boss.hp = 500;
+          pump(40);
+          check(api.boss.phase === 3 && api.boss.glow === cfg.ULTIMATE_COLOR_3 && api.boss.cracks === 3, "phase 3 color");
+          check(api.boss.lastLine === F.LINES.phase3, "phase 3 line");
+          pump(cfg.ULTIMATE_PHASE_MS + 80);
+          guard = 0;
+          while (guard < 50 && !F.snapshot().overlapped) {
+            pump(200);
+            const snap = F.snapshot();
+            if (snap.active.length && !snap.safe) {
+              unsafe = true;
+            }
+            guard += 1;
+          }
+          const pair = F.snapshot().overlapPair;
+          check(F.snapshot().overlapped && pair.length === 2 && pair[0] !== pair[1], "phase 3 overlap " + pair.join("+"));
+          check(F.snapshot().seen[3].indexOf("zap") >= 0, "phase 3 zap " + F.snapshot().seen[3].join(","));
+          check(!unsafe, "an attack covered the safe spot");
+          api.startKitten(sceneOf());
+          api.boss.state = "gap";
+          api.boss.invuln = false;
+          api.boss.hp = 8;
+          api.boss.beaten = false;
+          stand(api.boss.x - 30, mid(F.snapshot().bands.coat));
+          api.damageBoss("punch");
+          check(api.boss.beaten && api.boss.state === "shrink" && api.boss.lastLine === F.LINES.defeat, "shrink line (" + api.boss.state + ")");
+          pump(cfg.ULTIMATE_SHRINK_MS + 40);
+          check(api.boss.state === "run", "did not run (" + api.boss.state + ")");
+          pump(cfg.ULTIMATE_RUN_MS + 80);
+          check(api.boss.state === "copter" && api.boss.lastLine === F.LINES.copter, "helicopter line (" + api.boss.state + " " + api.boss.lastLine + ")");
+          pump(cfg.ULTIMATE_TALK_MS + 40);
+          check(api.boss.state === "brothers" && api.boss.lastLine === F.LINES.brothers, "brothers line (" + api.boss.state + ")");
+          check(!!sceneOf().children.getByName("brother-blockster"), "blockster");
+          check(!!sceneOf().children.getByName("brother-edge"), "edge");
+          check(!!sceneOf().children.getByName("brother-quadra"), "quadra");
+          check(!!sceneOf().children.getByName("brother-rhombo"), "rhombo");
+          pump(cfg.ULTIMATE_TALK_MS + 40);
+          check(api.boss.state === "sunrise", "sunrise did not start (" + api.boss.state + ")");
+          pump(cfg.ULTIMATE_SUN_MS / 2);
+          check(F.snapshot().sun > 0.3, "sunrise " + F.snapshot().sun);
+          pump(cfg.ULTIMATE_SUN_MS);
+          check(api.boss.state === "victory", "victory state " + api.boss.state);
+          const results = sceneOf().children.getByName("results-title");
+          const hen = sceneOf().children.getByName("results-hen");
+          const back = sceneOf().children.getByName("results-title-button");
+          check(results && results.text === "Victory!", "victory screen " + (results && results.text));
+          check(hen && hen.text === "Hen-Fish found: 1", "hen count " + (hen && hen.text));
+          check(!!back, "title button");
+          check(sceneOf().children.getByName("results-total") != null, "final score line");
+          window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
+          api.naming = true;
+          api.nameSaved = false;
+          api.nameEntry = "ROOF";
+          api.finalScore = 616161;
+          api.finalElapsedMs = 12000;
+          api.submitName();
+          const saved = api.readLeaderboard();
+          check(saved.length > 0 && saved[0].floor === 6 && saved[0].name === "ROOF", "leaderboard save");
+          api.openResultsBoard(sceneOf());
+          check(this.boardNodes().some(function (node) { return node.text === "Floor 6"; }), "leaderboard display");
+          const levelPat = api.musicPattern("level");
+          const bossPat = api.musicPattern("boss");
+          check(levelPat.night && bossPat.epic && bossPat.bpm > levelPat.bpm && levelPat.melody === bossPat.melody, "roof music");
+          check(levelPat.bpm === 96 && bossPat.bpm === 164, "roof bpm " + levelPat.bpm + "/" + bossPat.bpm);
           check(errors.length === 0, "console errors: " + errors.join(" | "));
         } finally {
           console.error = origErr;
