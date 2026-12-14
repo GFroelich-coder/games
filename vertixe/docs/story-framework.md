@@ -47,11 +47,18 @@ Professor Cube does not get a separate fight at the end of a chapter. He is pilo
 | 3 | Power Core | The tower's energy plant. Humming, sparking generators. Quadra is locked near them. Mostly Power Rookies and Juniors, with a few Gear Rookies. Electric floor panels (yellow pulse, rare red, and a green/blue wall button). Three power switches open her cell. | Quadra | Plasma Gun | Professor Cube on a Tesla coil | Short fixed arena laser on the landing spot (green 15 / blue 30). It fires only when the button matches. The laser's color flips after each repair. The coil takes the hit only while it is down. Yellow and red attacks reach the shelves. | Electric pogo stick that keeps zapping him |
 | 4 | Mutation Facility | Glowing green goo vats, bubbling test tubes, cracked lab walls. Ooze and slime stay in the scenery. Auto-bounce pads. Three glowing DNA keys. Power Juniors. | Rhombo | Ooze Gloves and Wave Gun | Mutant Prime (Professor Cube) | Shielded while clones live. Clearing a wave sticks him for 2–4 seconds. | Mega Drill (down into the floor, then up through the ceiling) |
 | 5 | Cube Citadel | Dark steel fortress, red warning lights, security lasers, armored walls, and Crushers over the path | The siblings are already free. Cube is cornered. | Electric Flail and Black Rhombus Gun | Titan Crusher (Professor Cube) | Hop-and-Slam: a stepped ground wave. Every 3rd slam sticks him for 3 seconds, and hits then deal 2x | Escape device breaks. He speaks and flees into the Transformation Core |
+| 6 | Transformation Core | Night rooftop. Helipad, antenna, and a neon CUBE CORP sign. Floating one-way platforms in the arena | All four siblings are already free. They return for the ending | Weapon rack: any earlier melee plus any earlier gun | Ultimate Professor Cube | 1,500 HP. Cube Rain, summons, claw swipes, then lasers, then antenna lightning. Hits anywhere: coat 1x, chest 1.5x, goggles 2x | He shrinks, runs for the helicopter, and the Square Brothers stop him |
 
 ## Final Chapter: The Transformation Core
-The transformation machine is complete and Professor Cube reveals his master plan.
-Twist: he has secretly collected data from every mini-boss fight. His goal was never the mini-bosses; it was himself. He enters the Transformation Core, it overloads, and he emerges as Ultimate Professor Cube, a giant mechanical scientist square.
-Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cubes, Clones, Ground Shockwaves. The battle tests everything the player learned.
+The transformation machine is complete. Professor Cube's goal was himself. On the skyscraper roof at night he becomes Ultimate Professor Cube, a giant mechanical scientist square: goggles, corner bolts, a white lab coat, and two long clawed arms.
+
+The climb up to him is short. Familiar enemies patrol the roof. One cabinet is the white VertiXe Upgrade. A weapon rack just before the arena lets VertiXe punch any melee he has used (fists, Ooze Gloves, or the Electric Flail) and any gun (Black Cube Gun, Plasma Gun, Wave Gun, or Black Rhombus Gun). He can swap them until he steps into the arena. The arena is filled with floating platforms. He can jump up through them and land on top. He cannot drop down through them.
+
+Ultimate Professor Cube has 1,500 HP in three phases of 500. His glow is blue, then purple, then red, and the cracks in his body grow each time. A short invulnerable moment plays his line between phases. VertiXe can hit him anywhere during the fight. A hit on the lab coat is normal damage, the chest is 1.5x, and the goggles are 2x.
+
+Phase 1 rains small cubes and calls in one to three familiar enemies, who drop a little ammo. A claw swipe crosses one row of platforms. Phase 2 adds a laser from his goggles: a thin aim line, then a beam he can jump or stand above or below. Phase 3 powers the roof antenna. Target marks appear, then lightning strikes them. Attacks come faster each phase. In phase 3 two different attacks can overlap, and a safe spot always remains.
+
+When he falls he shrinks back to his normal size, runs for the helicopter on the helipad, and the four rescued siblings — Blockster, Edge, Quadra, and Rhombo — jump in and stop him. The night sky becomes a sunrise over the city. The victory screen shows the final score, how many Hen-Fish were found, and a button back to the title. The score saves to the leaderboard the same way as the other floors.
 
 ## Weapons
 - Fists: starting weapon, unlimited
@@ -62,7 +69,7 @@ Final boss uses all mini-boss final powers: Cage Traps, Hyper Dash, Electric Cub
 - Wave Gun (Ch 4): replaces the shooter. 35 damage, a piercing energy wave, a 12-shot magazine, and a 1-second reload. Total ammo can pass 16. Mutant Prime's clones drop a little ammo.
 - Electric Flail (Ch 5): replaces melee. A chain of rings and a spiked ball with lightning around it. 35 damage, a longer reach than fists, and a brief zap stun. It is the only weapon that smashes the fortified wall in front of Titan Crusher.
 - Black Rhombus Gun (Ch 5): replaces the shooter. A dark horizontal-barrel blaster that fires sharp black diamond bolts. 28 damage, fast shots, a 16-shot magazine, and a 1-second reload. The HUD reads Mag 16/16 | Ammo X, and total ammo can pass 16.
-- VertiXe Upgrades: one special file cabinet on each floor (1 through 5). Picking it up draws a thick colored border around VertiXe's white square without changing his size. The boost lasts for the rest of that floor and clears when the next floor starts. Floor 1 is a red armor boost (+40 max HP and less damage taken). Floor 2 is a yellow speed boost. Floor 3 is a green fire and reload boost. Floor 4 is a purple damage boost. Floor 5 is a gold all-around boost (a little armor, speed, and damage).
+- VertiXe Upgrades: one special file cabinet on each floor (1 through 6). Picking it up draws a thick colored border around VertiXe's white square without changing his size. The boost lasts for the rest of that floor and clears when the next floor starts. Floor 1 is a red armor boost (+40 max HP and less damage taken). Floor 2 is a yellow speed boost. Floor 3 is a green fire and reload boost. Floor 4 is a purple damage boost. Floor 5 is a gold all-around boost (a little armor, speed, and damage). Floor 6 is a glowing white all-around boost, a little stronger than the gold one.
 - Upgrades Reset (called "a very important Henry rule" in the original doc): when a chapter ends, temporary upgrades and power-ups disappear. Players must find new upgrades on each floor, which keeps exploration important.
 
 ## Enemies
@@ -86,7 +93,7 @@ VertiXe starts with 300 HP and only his fists. The hall is a dark steel fortress
 
 A cracked fortified wall blocks Titan Crusher. Only the Electric Flail can smash it. Titan Crusher has 750 HP and Professor Cube is piloting it. He can be damaged the whole fight. He hops in an arc to a landmark inside the arena, well clear of the walls. Red glowing cracks then mark the floor to his left and right. He slams, and four steel blocks rise on each side: tallest beside him (about 100, 76, 52, and 28 pixels) and stepping down toward safe ground. They ripple outward, hold, and sink. The wave stops at the arena walls. VertiXe dodges by leaving that range or jumping the shorter outer blocks. A block that connects deals shockwave damage and knocks him up. After the first two slams there is a short recovery, then another hop. The third slam sticks Titan Crusher partway into the floor for 3 seconds, with cracks and spinning stars overhead. Hits during that stuck window deal double damage, with a 2x popup. He then pops free and starts the next three slams.
 
-When the machine falls, Cube tries his escape device. It sputters and breaks. Cornered, he says one of five lines and runs through the vault door toward Floor 6, the Transformation Core.
+When the machine falls, Cube tries his escape device. It sputters and breaks. Cornered, he says one of five lines and runs through the vault door. The lift there opens onto Floor 6, the Transformation Core.
 
 16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, 16 attacks before Edge's cooldown, 16 ammo for the Wave Gun's total pool, and 16 shots in the Black Rhombus Gun's magazine.
 
@@ -101,7 +108,7 @@ When the machine falls, Cube tries his escape device. It sputters and breaks. Co
 A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required.
 
 ## Ending
-Professor Cube is defeated, the siblings are safe, the machine is destroyed. The heroes find a sealed blueprint on Cube's desk labeled PROJECT QB. It's never explained. Fade to black: "To Be Continued..."
+Ultimate Professor Cube shrinks back to his ordinary size and runs for the escape helicopter. Blockster, Edge, Quadra, and Rhombo jump in and stop him. The roof goes from night to sunrise. A victory screen shows the score and whether Hen-Fish was found, with a button back to the title.
 
 ## MVP (build first)
 1. VertiXe movement

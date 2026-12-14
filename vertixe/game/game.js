@@ -1,6 +1,6 @@
 // VertiXe. Floor 1 is the lobby laboratory. Floor 2 is the factory.
 // Floor 3 is the Power Core. Floor 4 is the Mutation Facility.
-// Floor 5 is the Cube Citadel.
+// Floor 5 is the Cube Citadel. Floor 6 is the Transformation Core.
 // Each floor starts him with his fists.
 // A file cabinet can hand him the Black Cube Gun. On Floor 2, another cabinet
 // hands him the Gear Ratchet, which replaces the fist. On Floor 3 he finds the
@@ -22,9 +22,9 @@
     return;
   }
 
-  // Shared modules. config, audio, textures, floors 4 and 5, the test hook, and title load first.
+  // Shared modules. config, audio, textures, floors 4 through 6, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.floor4 || !VX.floor5 || !VX.title || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -630,6 +630,8 @@
   let f3Built = null;
   let f4Built = null;
   let f5Built = null;
+  let f6Built = null;
+  let floorHop = false;
   let spikeStrips = [];
   let hangingSpecs = [];
   let climbGears = [];
@@ -680,6 +682,9 @@
   function readUnlocked() {
     try {
       const n = parseInt(window.localStorage.getItem(UNLOCK_KEY), 10);
+      if (n >= 6) {
+        return 6;
+      }
       if (n >= 5) {
         return 5;
       }
@@ -987,7 +992,29 @@
   }
 
   function applyFloor(id) {
-    activeFloor = id === 5 ? 5 : id === 4 ? 4 : id === 3 ? 3 : id === 2 ? 2 : 1;
+    activeFloor = id === 6 ? 6 : id === 5 ? 5 : id === 4 ? 4 : id === 3 ? 3 : id === 2 ? 2 : 1;
+    if (activeFloor === 6) {
+      const built = VX.floor6.build();
+      f6Built = built;
+      PHASE2_X = built.phase2;
+      PHASE3_X = built.phase3;
+      BOSS_CP_X = built.bossCp;
+      BOSS_DOOR_X = built.door;
+      ARENA_LEFT = built.arenaLeft;
+      ARENA_RIGHT = built.arenaRight;
+      LIFT_X = built.liftX;
+      WORLD_WIDTH = built.world;
+      SOLIDS = built.solids;
+      ROOKIE_SPOTS = built.rookies;
+      CABINETS = built.cabinets;
+      CHECKPOINT_SPOTS = built.checkpoints;
+      const pick = Math.floor(Math.random() * built.kittens.length);
+      KITTEN_SPOT = built.kittens[pick];
+      hangingSpecs = built.hanging;
+      climbGears = built.gears;
+      MAX_HEALTH = C.F6_MAX_HEALTH;
+      return;
+    }
     if (activeFloor === 5) {
       const built = VX.floor5.build();
       f5Built = built;
@@ -1507,6 +1534,11 @@
         spots.push(["kitten-spot", f5Built.kittens[i].x, f5Built.kittens[i].platformTop]);
       }
     }
+    if (activeFloor === 6 && f6Built) {
+      for (let i = 0; i < f6Built.kittens.length; i += 1) {
+        spots.push(["kitten-spot", f6Built.kittens[i].x, f6Built.kittens[i].platformTop]);
+      }
+    }
     for (let i = 0; i < spots.length; i += 1) {
       if (!platformUnder(spots[i][1], spots[i][2])) {
         console.error("LEVEL spot is floating: " + spots[i][0] + " " + spots[i][1] + " " + spots[i][2]);
@@ -1579,7 +1611,7 @@
     const bar = scene.add.rectangle(VIEW_WIDTH / 2, VIEW_HEIGHT - HINT_BAR_HEIGHT / 2, VIEW_WIDTH, HINT_BAR_HEIGHT, 0x090b10, 0.78);
     bar.setScrollFactor(0);
     bar.setDepth(20);
-    const hintCopy = activeFloor === 5 ? VX.floor5.HINT : activeFloor === 4 ? VX.floor4.HINT : activeFloor === 3 ? CORE_HINT : activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
+    const hintCopy = activeFloor === 6 ? VX.floor6.HINT : activeFloor === 5 ? VX.floor5.HINT : activeFloor === 4 ? VX.floor4.HINT : activeFloor === 3 ? CORE_HINT : activeFloor === 2 ? FACTORY_HINT : KEYBOARD_HINT;
     hintText = scene.add.text(16, VIEW_HEIGHT - HINT_BAR_HEIGHT + 8, hintCopy, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -2120,6 +2152,9 @@
     if (floor === 5) {
       return { floor: 5, kind: "gold", color: 0xffb000, css: "#ffb000", banner: "Gold Boost!" };
     }
+    if (floor === 6) {
+      return { floor: 6, kind: "white", color: 0xffffff, css: "#ffffff", banner: "White Boost!" };
+    }
     return { floor: 1, kind: "armor", color: 0xe23b3b, css: "#e23b3b", banner: "Red Armor!" };
   }
 
@@ -2132,6 +2167,9 @@
     }
     if (playerUpgrade.kind === "gold") {
       return C.UPGRADE_GOLD_SPEED;
+    }
+    if (playerUpgrade.kind === "white") {
+      return C.UPGRADE_WHITE_SPEED;
     }
     return 1;
   }
@@ -2146,6 +2184,9 @@
     if (playerUpgrade.kind === "gold") {
       return C.UPGRADE_GOLD_DAMAGE;
     }
+    if (playerUpgrade.kind === "white") {
+      return C.UPGRADE_WHITE_DAMAGE;
+    }
     return 1;
   }
 
@@ -2158,6 +2199,9 @@
     }
     if (playerUpgrade.kind === "gold") {
       return C.UPGRADE_GOLD_ARMOR;
+    }
+    if (playerUpgrade.kind === "white") {
+      return C.UPGRADE_WHITE_ARMOR;
     }
     return 1;
   }
@@ -2206,10 +2250,12 @@
       updateHealthBar();
     }
     if (upgradeFrame) {
-      upgradeFrame.setStrokeStyle(5, spec.color, 1);
+      const thick = spec.kind === "white" ? 8 : 5;
+      upgradeFrame.setStrokeStyle(thick, spec.color, 1);
       upgradeFrame.setVisible(true);
       upgradeFrame.setData("color", spec.color);
       upgradeFrame.setData("kind", spec.kind);
+      upgradeFrame.setData("thick", thick);
     }
     floatText(scene, x, y, spec.banner, spec.css, 18);
     playSound("upgrade");
@@ -2465,7 +2511,7 @@
   }
 
   function addBlocksterCage(scene) {
-    if (activeFloor === 5) {
+    if (activeFloor === 5 || activeFloor === 6) {
       return;
     }
     if (activeFloor === 4) {
@@ -2668,6 +2714,9 @@
       return;
     }
     lift.open = true;
+    if (activeFloor === 5 && lift.label) {
+      lift.label.setText("FLOOR 6");
+    }
     drawLift();
     openBossDoor();
     openArenaExit();
@@ -3732,6 +3781,10 @@
   }
 
   function addBoss(scene) {
+    if (activeFloor === 6) {
+      VX.floor6.addBoss(scene);
+      return;
+    }
     if (activeFloor === 5) {
       VX.floor5.addBoss(scene);
       return;
@@ -3911,7 +3964,7 @@
   }
 
   function addBossBar(scene) {
-    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 5 ? "TITAN CRUSHER" : activeFloor === 4 ? "MUTANT PRIME" : activeFloor === 3 ? "TESLA COIL" : activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
+    const label = scene.add.text(BOSS_BAR_X, 14, activeFloor === 6 ? "ULTIMATE CUBE" : activeFloor === 5 ? "TITAN CRUSHER" : activeFloor === 4 ? "MUTANT PRIME" : activeFloor === 3 ? "TESLA COIL" : activeFloor === 2 ? "GEAR BOSS" : "ROOKIE CAPTAIN", {
       fontFamily: FONT,
       fontSize: "13px",
       fontStyle: "bold",
@@ -3927,7 +3980,7 @@
     fill.setOrigin(0, 0.5);
     fill.setScrollFactor(0);
     fill.setDepth(27);
-    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 5 ? C.TITAN_MAX_HP : activeFloor === 4 ? C.PRIME_MAX_HP : activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 6 ? C.ULTIMATE_MAX_HP : activeFloor === 5 ? C.TITAN_MAX_HP : activeFloor === 4 ? C.PRIME_MAX_HP : activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -4014,6 +4067,9 @@
   }
 
   function damageBoss(kind) {
+    if (boss && boss.kind === "ultimate") {
+      return VX.floor6.damageUltimate(kind);
+    }
     if (boss && boss.kind === "titan") {
       return VX.floor5.damageTitan(kind);
     }
@@ -4053,6 +4109,10 @@
 
   function beginBossDefeat(scene) {
     if (!boss || boss.beaten) {
+      return;
+    }
+    if (boss.kind === "ultimate") {
+      VX.floor6.beginDefeat(scene);
       return;
     }
     if (boss.kind === "titan") {
@@ -4442,6 +4502,10 @@
       updateCoilBoss(scene, delta, time);
       return;
     }
+    if (boss.kind === "ultimate") {
+      VX.floor6.updateBoss(scene, delta, time);
+      return;
+    }
     if (boss.kind === "titan") {
       VX.floor5.updateBoss(scene, delta, time);
       return;
@@ -4806,7 +4870,7 @@
         if (!validBoardRow(row)) {
           continue;
         }
-        const floor = row.floor === 5 ? 5 : row.floor === 4 ? 4 : row.floor === 3 ? 3 : row.floor === 2 ? 2 : 1;
+        const floor = row.floor === 6 ? 6 : row.floor === 5 ? 5 : row.floor === 4 ? 4 : row.floor === 3 ? 3 : row.floor === 2 ? 2 : 1;
         const at = typeof row.at === "number" && isFinite(row.at) ? row.at : 0;
         const id = typeof row.id === "number" && isFinite(row.id) ? row.id : at;
         clean.push({
@@ -4864,7 +4928,7 @@
       timeMs: Math.max(0, Math.round(timeMs)),
       at: id,
       id: id,
-      floor: activeFloor === 5 ? 5 : activeFloor === 4 ? 4 : activeFloor === 3 ? 3 : activeFloor === 2 ? 2 : 1,
+      floor: activeFloor === 6 ? 6 : activeFloor === 5 ? 5 : activeFloor === 4 ? 4 : activeFloor === 3 ? 3 : activeFloor === 2 ? 2 : 1,
       date: scoreDateNow()
     });
     const next = sortBoard(board).slice(0, LEADERBOARD_LIMIT);
@@ -5647,6 +5711,10 @@
     if (VX.floor5) {
       VX.floor5.reset();
     }
+    if (VX.floor6) {
+      VX.floor6.reset();
+    }
+    floorHop = false;
     panelMode = "green";
     panelContact = false;
     panelTickMs = 0;
@@ -5796,7 +5864,9 @@
     }
     syncSettingsFromStorage();
     checkLevelSpots();
-    if (activeFloor === 5) {
+    if (activeFloor === 6) {
+      VX.floor6.draw(scene);
+    } else if (activeFloor === 5) {
       VX.floor5.draw(scene);
     } else if (activeFloor === 4) {
       VX.floor4.draw(scene);
@@ -5896,6 +5966,9 @@
     if (activeFloor === 5) {
       addSpikes(scene);
       VX.floor5.spawn(scene);
+    }
+    if (activeFloor === 6) {
+      VX.floor6.spawn(scene);
     }
     scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
@@ -6657,6 +6730,9 @@
       }
     }
     if (boss && punchOverlapsBox(boss.x, boss.y, (boss.w || BOSS_W) / 2, (boss.h || BOSS_H) / 2)) {
+      if (boss.kind === "ultimate") {
+        boss.hitY = player.y;
+      }
       if (damageBoss("punch")) {
         punched = true;
       }
@@ -6676,7 +6752,10 @@
     if (punchCoreGadgets()) {
       punched = true;
     }
-    if (hasFlail && player && VX.floor5.tryWall(player.scene)) {
+    if (hasFlail && player && activeFloor === 5 && VX.floor5.tryWall(player.scene)) {
+      punched = true;
+    }
+    if (activeFloor === 6 && VX.floor6.tryRack()) {
       punched = true;
     }
     if (!punched) {
@@ -6705,6 +6784,9 @@
       }
     }
     if (boss && punchOverlapsBox(boss.x, boss.y, (boss.w || BOSS_W) / 2, (boss.h || BOSS_H) / 2)) {
+      if (boss.kind === "ultimate") {
+        boss.hitY = player.y;
+      }
       if (damageBoss("punch")) {
         punched = true;
       }
@@ -7069,6 +7151,9 @@
       const list = lists[n];
       for (let i = 0; i < list.length; i += 1) {
         const solid = list[i];
+        if (solid.oneWay && activeFloor === 6) {
+          continue;
+        }
         if (x + half > solid.x && x - half < solid.x + solid.w &&
             y + half > solid.y && y - half < solid.y + solid.h) {
           return true;
@@ -7133,6 +7218,9 @@
         const hit = Math.abs(x - boss.x) < (boss.w || BOSS_W) / 2 + half &&
           Math.abs(y - boss.y) < (boss.h || BOSS_H) / 2 + half;
         if (hit) {
+          if (boss.kind === "ultimate") {
+            boss.hitY = y;
+          }
           const landed = damageBoss("shot");
           if (shot.pierce) {
             if (landed) {
@@ -7201,7 +7289,7 @@
     kitten.state = "found";
     kitten.timer = 0;
     kitten.sprite.y = kitten.baseY;
-    const lines = activeFloor === 5 ? VX.floor5.CAT_LINES : activeFloor === 4 ? VX.floor4.CAT_LINES : activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
+    const lines = activeFloor === 6 ? VX.floor6.CAT_LINES : activeFloor === 5 ? VX.floor5.CAT_LINES : activeFloor === 4 ? VX.floor4.CAT_LINES : activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
     const line = lines[Math.floor(Math.random() * lines.length)];
     kitten.line = line;
     showKittenBubble(scene, line);
@@ -8102,7 +8190,7 @@
     for (let i = 0; i < board.length; i += 1) {
       const row = board[i];
       const y = top + headerGap + i * rowStep;
-      const floorLabel = row.floor === 5 ? "Floor 5" : row.floor === 4 ? "Floor 4" : row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
+      const floorLabel = row.floor === 6 ? "Floor 6" : row.floor === 5 ? "Floor 5" : row.floor === 4 ? "Floor 4" : row.floor === 3 ? "Floor 3" : row.floor === 2 ? "Floor 2" : "Floor 1";
       const isLatest = !!(latest && row.id === latest.id);
       if (isLatest) {
         latestRank = i;
@@ -8265,6 +8353,8 @@
       writeUnlocked(4);
     } else if (activeFloor === 4) {
       writeUnlocked(5);
+    } else if (activeFloor === 6) {
+      writeUnlocked(6);
     }
     finalScore = pointsEarned() + timeBonusPoints();
     finalElapsedMs = runElapsedMs;
@@ -8287,7 +8377,7 @@
     dim.setDepth(80);
     dim.setInteractive();
     dim.setName("results-dim");
-    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 5 ? "Floor 5 Complete!" : activeFloor === 4 ? "Floor 4 Complete!" : activeFloor === 3 ? "Floor 3 Complete!" : activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
+    const title = scene.add.text(VIEW_WIDTH / 2, 32, activeFloor === 6 ? "Victory!" : activeFloor === 5 ? "Floor 5 Complete!" : activeFloor === 4 ? "Floor 4 Complete!" : activeFloor === 3 ? "Floor 3 Complete!" : activeFloor === 2 ? "Floor 2 Complete!" : "Floor 1 Complete!", {
       fontFamily: FONT,
       fontSize: "34px",
       fontStyle: "bold",
@@ -8302,26 +8392,40 @@
     const rescued = scene.add.text(
       VIEW_WIDTH / 2,
       72,
-      activeFloor === 5 ? VX.floor5.RESCUED_TEXT : activeFloor === 4 ? VX.floor4.RESCUED_TEXT : activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
+      activeFloor === 6 ? VX.floor6.RESCUED_TEXT : activeFloor === 5 ? VX.floor5.RESCUED_TEXT : activeFloor === 4 ? VX.floor4.RESCUED_TEXT : activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
       {
         fontFamily: FONT,
         fontSize: "22px",
         fontStyle: "bold",
-        color: activeFloor === 5 ? "#ffb000" : activeFloor === 4 ? "#d7b3ff" : activeFloor === 3 ? "#3cba6a" : activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
+        color: activeFloor === 6 ? "#f4f6fb" : activeFloor === 5 ? "#ffb000" : activeFloor === 4 ? "#d7b3ff" : activeFloor === 3 ? "#3cba6a" : activeFloor === 2 ? "#f5d90a" : "#ffd0c9"
       }
     );
     rescued.setOrigin(0.5);
     rescued.setScrollFactor(0);
     rescued.setDepth(86);
+    if (activeFloor === 6) {
+      const found = secretScore > 0 ? 1 : 0;
+      const henLine = scene.add.text(VIEW_WIDTH / 2, 102, "Hen-Fish found: " + found, {
+        fontFamily: FONT,
+        fontSize: "18px",
+        fontStyle: "bold",
+        color: "#ffe08a"
+      });
+      henLine.setOrigin(0.5);
+      henLine.setScrollFactor(0);
+      henLine.setDepth(86);
+      henLine.setName("results-hen");
+    }
 
     const clock = formatCountdown();
     const enemyLabel = activeFloor === 1 ? "Rookies" : "Enemies";
-    const bossLabel = activeFloor === 5 ? "Titan Crusher" : activeFloor === 4 ? "Mutant Prime" : activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
-    addResultLine(scene, 108, enemyLabel, shown(rookiePoints), "results-rookies", false);
-    addResultLine(scene, 136, bossLabel, shown(bossPoints), "results-boss", false);
-    addResultLine(scene, 164, "Secret", shown(secretScore), "results-secret", false);
-    addResultLine(scene, 192, "Time bonus (" + clock + ")", shown(timeBonusPoints()), "results-time", false);
-    addResultLine(scene, 228, "Total", shown(finalScore), "results-total", true);
+    const bossLabel = activeFloor === 6 ? "Ultimate Professor Cube" : activeFloor === 5 ? "Titan Crusher" : activeFloor === 4 ? "Mutant Prime" : activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
+    const scoreY = activeFloor === 6 ? 128 : 108;
+    addResultLine(scene, scoreY, enemyLabel, shown(rookiePoints), "results-rookies", false);
+    addResultLine(scene, scoreY + 28, bossLabel, shown(bossPoints), "results-boss", false);
+    addResultLine(scene, scoreY + 56, "Secret", shown(secretScore), "results-secret", false);
+    addResultLine(scene, scoreY + 84, "Time bonus (" + clock + ")", shown(timeBonusPoints()), "results-time", false);
+    addResultLine(scene, scoreY + 120, "Total", shown(finalScore), "results-total", true);
 
     if (naming) {
       namePrompt = scene.add.text(VIEW_WIDTH / 2, 264, "Top 10. Enter a name or initials.", {
@@ -8456,6 +8560,17 @@
     scene.scene.start("Play");
   }
 
+  function continueToFloor6(scene) {
+    if (floorHop) {
+      return;
+    }
+    floorHop = true;
+    writeUnlocked(6);
+    activeFloor = 6;
+    stopMusicLoop();
+    scene.scene.start("Play");
+  }
+
   function publishState(scene) {
     scene.registry.set("touchOn", !!touchOn);
     scene.registry.set("musicOn", !!musicOn);
@@ -8580,7 +8695,7 @@
   }
 
   function addSpikes(scene) {
-    const rows = activeFloor === 5 && f5Built ? f5Built.spikes : activeFloor === 4 && f4Built ? f4Built.spikes : activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
+    const rows = activeFloor === 6 ? (f6Built ? f6Built.spikes : []) : activeFloor === 5 && f5Built ? f5Built.spikes : activeFloor === 4 && f4Built ? f4Built.spikes : activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
     if (!rows) {
       return;
     }
@@ -9521,6 +9636,9 @@
     if (activeFloor === 5) {
       VX.floor5.tick(scene, delta, time);
     }
+    if (activeFloor === 6) {
+      VX.floor6.tick(scene, delta, time);
+    }
     tryStartBoss(scene);
     updateBoss(scene, delta, time);
     updateBlockster(time, delta);
@@ -9557,7 +9675,11 @@
     }
     paintTouchButtons();
     if (playerInLift()) {
-      showEnding(scene);
+      if (activeFloor === 5) {
+        continueToFloor6(scene);
+      } else if (activeFloor !== 6) {
+        showEnding(scene);
+      }
     }
     recoverPlayerWalls(delta, true);
     if (checkpointSafeMs > 0) {
@@ -9650,6 +9772,9 @@
     }
     if (hasFlail && activeFloor === 5) {
       VX.floor5.syncFlail(punchExtend());
+    }
+    if (hasFlail && activeFloor === 6) {
+      VX.floor6.syncFlail(punchExtend());
     }
     shadow.setPosition(player.x, player.y + PLAYER_SIZE / 2 + 3);
     shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
@@ -10878,8 +11003,10 @@
       playerRunSpeed: function () { return playerRunSpeed; },
       f4Built: function () { return f4Built; },
       f5Built: function () { return f5Built; },
+      f6Built: function () { return f6Built; },
       continueToFloor4: function () { return continueToFloor4; },
       continueToFloor5: function () { return continueToFloor5; },
+      continueToFloor6: function () { return continueToFloor6; },
       stopMusicLoop: function () { return stopMusicLoop; },
       submitName: function () { return submitName; },
       timeBonusPoints: function () { return timeBonusPoints; },
@@ -11107,6 +11234,65 @@
     punchOverlaps: punchOverlapsBox,
     scaleDamage: scaleDamage,
     textureFor: textureFor,
+    awardBoss: function (points) {
+      bossPoints += points;
+      bossDefeated = true;
+      updateScoreHud();
+    },
+    arenaLeft: function () { return ARENA_LEFT; },
+    arenaRight: function () { return ARENA_RIGHT; }
+  });
+
+  VX.floor6.install({
+    get activeFloor() { return activeFloor; },
+    get player() { return player; },
+    get rookies() { return rookies; },
+    get shots() { return shots; },
+    get boss() { return boss; },
+    set boss(value) { boss = value; },
+    get solidsGroup() { return solidsGroup; },
+    get dynamicSolids() { return dynamicSolids; },
+    get ammo() { return ammo; },
+    set ammo(value) { ammo = value; },
+    get hasRhombus() { return hasRhombus; },
+    set hasRhombus(value) { hasRhombus = value; },
+    get hasFlail() { return hasFlail; },
+    set hasFlail(value) { hasFlail = value; },
+    get hasOoze() { return hasOoze; },
+    set hasOoze(value) { hasOoze = value; },
+    get hasGun() { return hasGun; },
+    set hasGun(value) { hasGun = value; },
+    get hasWave() { return hasWave; },
+    set hasWave(value) { hasWave = value; },
+    get hasPlasma() { return hasPlasma; },
+    set hasPlasma(value) { hasPlasma = value; },
+    get fireCooldown() { return fireCooldown; },
+    set fireCooldown(value) { fireCooldown = value; },
+    get facing() { return facing; },
+    get punchFacing() { return punchFacing; },
+    get speech() { return speech; },
+    get gunIcon() { return gunIcon; },
+    get playerUpgrade() { return playerUpgrade; },
+    get upgradeFrame() { return upgradeFrame; },
+    playSound: playSound,
+    floatText: floatText,
+    showSpeech: showSpeech,
+    clearSpeech: clearSpeech,
+    showDamage: showDamage,
+    addAmmo: addAmmo,
+    armLoaded: armLoaded,
+    showAmmoHud: showAmmoHud,
+    updateAmmoHud: updateAmmoHud,
+    applyTouchVisibility: applyTouchVisibility,
+    hurt: hurt,
+    spawnRookie: spawnRookie,
+    hideBossBar: hideBossBar,
+    updateBossBar: updateBossBar,
+    showBossBar: showBossBar,
+    setMusicTrack: setMusicTrack,
+    showEnding: showEnding,
+    punchOverlaps: punchOverlapsBox,
+    scaleDamage: scaleDamage,
     awardBoss: function (points) {
       bossPoints += points;
       bossDefeated = true;

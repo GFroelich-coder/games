@@ -397,6 +397,17 @@
     });
   }
 
+  function makeRainCube(scene) {
+    ensureTexture(scene, "rain-cube", 16, 16, function (g) {
+      g.fillStyle(0x8d97a8, 1);
+      g.fillRect(1, 1, 14, 14);
+      g.fillStyle(0xd5deea, 1);
+      g.fillRect(3, 3, 10, 4);
+      g.lineStyle(1, 0x3aa0ff, 1);
+      g.strokeRect(1, 1, 14, 14);
+    });
+  }
+
   function makePlayerTexture(scene) {
     if (scene.textures.exists("vertixe")) {
       return;
@@ -435,6 +446,7 @@
     makeQuadraTexture: makeQuadraTexture,
     makePlayerTexture: makePlayerTexture,
     makeRhombusGun: makeRhombusGun,
-    makeRhombusBolt: makeRhombusBolt
+    makeRhombusBolt: makeRhombusBolt,
+    makeRainCube: makeRainCube
   };
 })();

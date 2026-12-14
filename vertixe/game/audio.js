@@ -74,6 +74,22 @@
     34, 0, 41, 34, 37, 0, 34, 32,
     29, 0, 34, 29, 32, 0, 34, 29
   ];
+  // Rooftop at night. A wide, quiet tune. The final fight plays the same
+  // notes faster, with a brighter harmony on top.
+  const F6_LEVEL_BPM = 96;
+  const F6_BOSS_BPM = 164;
+  const F6_LEVEL_MELODY = [
+    67, 70, 74, 79, 74, 70, 77, 74,
+    65, 69, 72, 77, 72, 69, 65, 62,
+    70, 74, 77, 82, 79, 74, 70, 67,
+    64, 67, 72, 76, 72, 67, 64, 60
+  ];
+  const F6_LEVEL_BASS = [
+    36, 0, 36, 43, 36, 0, 40, 36,
+    33, 0, 33, 40, 33, 0, 36, 33,
+    38, 0, 38, 45, 38, 0, 41, 38,
+    36, 0, 40, 36, 43, 0, 36, 31
+  ];
   // Mutation Facility. A lopsided bouncy lab groove. The boss loop is the
   // same notes, just faster, so the fight speeds up without changing the tune.
   const F4_LEVEL_BPM = 100;
@@ -277,6 +293,10 @@
         playBuzzLead(pattern.melody[i], when, eighth * 0.42, dest, pattern.melodyPeak || 0.12);
       } else if (pattern.iron) {
         playIronLead(pattern.melody[i], when, eighth * 0.8, dest, pattern.melodyPeak || 0.11);
+      } else if (pattern.epic) {
+        playEpicLead(pattern.melody[i], when, eighth * 0.85, dest, pattern.melodyPeak || 0.16);
+      } else if (pattern.night) {
+        playNightLead(pattern.melody[i], when, eighth * 0.9, dest, pattern.melodyPeak || 0.12);
       } else if (pattern.slime) {
         playSlimeLead(pattern.melody[i], when, eighth * 0.7, dest, pattern.melodyPeak || 0.14);
       } else {
@@ -361,6 +381,75 @@
     grit.stop(when + dur + 0.02);
   }
 
+  function playNightLead(midi, when, dur, dest, peak) {
+    if (!midi || !bridge.audioCtx || !dest || !bridge.musicOn) {
+      return;
+    }
+    const osc = bridge.audioCtx.createOscillator();
+    const gain = bridge.audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(midiHz(midi), when);
+    const top = Math.max(0.0002, peak);
+    gain.gain.setValueAtTime(0.0001, when);
+    gain.gain.exponentialRampToValueAtTime(top, when + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.06, dur));
+    osc.connect(gain);
+    gain.connect(dest);
+    osc.start(when);
+    osc.stop(when + dur + 0.03);
+    const spark = bridge.audioCtx.createOscillator();
+    const sparkGain = bridge.audioCtx.createGain();
+    spark.type = "sine";
+    spark.frequency.setValueAtTime(midiHz(midi + 12), when);
+    const sparkTop = Math.max(0.0002, peak * 0.28);
+    sparkGain.gain.setValueAtTime(0.0001, when);
+    sparkGain.gain.exponentialRampToValueAtTime(sparkTop, when + 0.01);
+    sparkGain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.04, dur * 0.55));
+    spark.connect(sparkGain);
+    sparkGain.connect(dest);
+    spark.start(when);
+    spark.stop(when + dur + 0.02);
+  }
+
+  function playEpicLead(midi, when, dur, dest, peak) {
+    if (!midi || !bridge.audioCtx || !dest || !bridge.musicOn) {
+      return;
+    }
+    const voices = [
+      { add: 0, type: "square", mul: 1 },
+      { add: 7, type: "triangle", mul: 0.45 },
+      { add: 12, type: "square", mul: 0.22 }
+    ];
+    for (let v = 0; v < voices.length; v += 1) {
+      const voice = voices[v];
+      const osc = bridge.audioCtx.createOscillator();
+      const gain = bridge.audioCtx.createGain();
+      osc.type = voice.type;
+      osc.frequency.setValueAtTime(midiHz(midi + voice.add), when);
+      const top = Math.max(0.0002, peak * voice.mul);
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(top, when + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.05, dur));
+      osc.connect(gain);
+      gain.connect(dest);
+      osc.start(when);
+      osc.stop(when + dur + 0.03);
+    }
+  }
+
+  function roofPattern(bpm, epic) {
+    return {
+      bpm: bpm,
+      melody: F6_LEVEL_MELODY,
+      bass: F6_LEVEL_BASS,
+      bassPeak: epic ? 0.36 : 0.26,
+      hats: true,
+      night: !epic,
+      epic: !!epic,
+      melodyPeak: epic ? 0.16 : 0.11
+    };
+  }
+
   function fortressPattern(bpm) {
     return {
       bpm: bpm,
@@ -424,6 +513,9 @@
       };
     }
     const boss = which === "boss";
+    if (bridge.activeFloor === 6) {
+      return roofPattern(boss ? F6_BOSS_BPM : F6_LEVEL_BPM, boss);
+    }
     if (bridge.activeFloor === 5) {
       return fortressPattern(boss ? F5_BOSS_BPM : F5_LEVEL_BPM);
     }
