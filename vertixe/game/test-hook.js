@@ -2842,6 +2842,375 @@
           console.error = origErr;
         }
         return { ok: fail.length === 0, failures: fail };
+      },
+      auditGamepad: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const pageErrors = [];
+        const onPageError = function (event) {
+          pageErrors.push(event && event.message ? event.message : "page error");
+        };
+        window.addEventListener("error", onPageError);
+        const cfg = window.VertiXe.config;
+        const gp = window.VertiXe.gamepad;
+        const savedBoard = window.localStorage.getItem(cfg.LEADERBOARD_KEY);
+        const savedLatest = window.localStorage.getItem(cfg.LEADERBOARD_LATEST_KEY);
+        let list = [];
+        let origGet = null;
+        const pad = {
+          id: "VertiXe Test Pad (STANDARD GAMEPAD Vendor: 0000 Product: 0000)",
+          index: 0,
+          connected: true,
+          mapping: "standard",
+          timestamp: 1,
+          axes: [0, 0, 0, 0],
+          buttons: []
+        };
+        for (let i = 0; i < 16; i += 1) {
+          pad.buttons.push({ pressed: false, value: 0 });
+        }
+        const emptyPad = {
+          id: "Empty Pad",
+          index: 0,
+          connected: true,
+          mapping: "",
+          timestamp: 1,
+          axes: [1, 0, 0, 0],
+          buttons: []
+        };
+        function setBtn(index, down) {
+          pad.buttons[index].pressed = !!down;
+          pad.buttons[index].value = down ? 1 : 0;
+          pad.timestamp += 1;
+        }
+        function clearPad() {
+          for (let i = 0; i < pad.buttons.length; i += 1) {
+            setBtn(i, false);
+          }
+          pad.axes[0] = 0;
+          pad.axes[1] = 0;
+          pad.axes[2] = 0;
+          pad.axes[3] = 0;
+        }
+        function connect() {
+          clearPad();
+          list = [pad];
+        }
+        function disconnect() {
+          list = [];
+        }
+        const sceneOf = function () {
+          return api.player && api.player.scene;
+        };
+        const vx = function () {
+          return api.player && api.player.body ? api.player.body.velocity.x : 0;
+        };
+        const vy = function () {
+          return api.player && api.player.body ? api.player.body.velocity.y : 0;
+        };
+        const settle = function () {
+          clearPad();
+          for (let i = 0; i < 40; i += 1) {
+            this.step(1);
+            if (api.player.body && api.player.body.blocked.down && Math.abs(vy()) < 8 && Math.abs(vx()) < 8) {
+              return true;
+            }
+          }
+          return !!(api.player.body && api.player.body.blocked.down);
+        };
+        try {
+          check(!!gp && typeof gp.poll === "function", "gamepad module missing");
+          if (!gp) {
+            return { ok: false, failures: fail };
+          }
+          if (navigator.getGamepads) {
+            origGet = navigator.getGamepads.bind(navigator);
+          }
+          navigator.getGamepads = function () {
+            return list;
+          };
+          gp.setProvider(function () {
+            return list;
+          });
+          disconnect();
+          let title = this.game.scene.getScene("Title");
+          if (!title || !title.scene.isActive()) {
+            this.goTitle();
+            this.step(20);
+            title = this.game.scene.getScene("Title");
+          }
+          check(!!(title && title.scene.isActive() && api.titleUi), "title scene missing");
+          if (title && title.scene.isActive() && api.titleUi) {
+            check(!!title.input.gamepad, "title gamepad plugin missing");
+            connect();
+            this.step(2);
+            const cue = title.children.getByName("controller-cue");
+            check(!!cue && cue.text === "Controller connected", "connect cue missing");
+            check(api.titleUi.mode === "menu" && api.titleUi.index === 1, "title highlight start " + (api.titleUi && api.titleUi.index));
+            setBtn(14, true);
+            this.step(1);
+            check(api.titleUi.index === 0, "dpad left highlight " + api.titleUi.index);
+            this.step(2);
+            check(api.titleUi.index === 0, "dpad left repeated");
+            setBtn(14, false);
+            this.step(1);
+            pad.axes[0] = 0.9;
+            this.step(1);
+            check(api.titleUi.index === 1, "stick right highlight " + api.titleUi.index);
+            this.step(1);
+            check(api.titleUi.index === 1, "stick right repeated");
+            pad.axes[0] = 0;
+            this.step(1);
+            setBtn(0, true);
+            this.step(1);
+            check(api.titleUi.mode === "levels", "A did not open Play (" + api.titleUi.mode + ")");
+            const startBtn = title.children.getByName("play-start");
+            check(!!startBtn && startBtn.lineWidth >= 4, "play highlight " + (startBtn && startBtn.lineWidth));
+            setBtn(0, false);
+            this.step(1);
+            setBtn(13, true);
+            this.step(1);
+            check(api.titleUi.index === 1, "play panel down " + api.titleUi.index);
+            setBtn(13, false);
+            this.step(1);
+            setBtn(1, true);
+            this.step(1);
+            check(api.titleUi.mode === "menu", "B did not leave Play (" + api.titleUi.mode + ")");
+            setBtn(1, false);
+            this.step(1);
+            const howCopy = title.children.getByName("how-controls");
+            api.showTitleMode(title, "how");
+            this.step(1);
+            const copyNode = title.children.getByName("how-controls");
+            const copy = (copyNode && copyNode.text) || (howCopy && howCopy.text) || "";
+            check(copy.indexOf("left stick") >= 0 && copy.indexOf("Start") >= 0, "how-to-play controller copy");
+            setBtn(1, true);
+            this.step(1);
+            check(api.titleUi.mode === "menu", "B did not leave How to Play");
+            setBtn(1, false);
+          }
+          disconnect();
+          this.step(1);
+          check(this.bootFloor(1), "floor 1 did not boot");
+          const play = sceneOf();
+          check(!!(play && play.input.gamepad), "play gamepad plugin missing");
+          connect();
+          this.step(2);
+          const playCue = play.children.getByName("controller-cue");
+          check(!!playCue && playCue.text === "Controller connected", "play connect cue");
+          const grounded = settle.call(this);
+          check(grounded, "did not settle on the floor");
+          const x0 = api.player.x;
+          pad.axes[0] = -0.2;
+          this.step(6);
+          check(Math.abs(api.player.x - x0) < 4, "deadzone leaked " + (api.player.x - x0));
+          pad.axes[0] = -0.85;
+          this.step(8);
+          check(api.player.x < x0 - 8 && vx() < 0, "stick left " + api.player.x + " vx " + vx());
+          pad.axes[0] = 0.85;
+          const x1 = api.player.x;
+          this.step(8);
+          check(api.player.x > x1 + 8 && vx() > 0, "stick right " + api.player.x);
+          pad.axes[0] = 0;
+          this.step(4);
+          setBtn(14, true);
+          const x2 = api.player.x;
+          this.step(8);
+          check(api.player.x < x2 - 8 && vx() < 0, "dpad left");
+          setBtn(14, false);
+          setBtn(15, true);
+          const x3 = api.player.x;
+          this.step(8);
+          check(api.player.x > x3 + 8 && vx() > 0, "dpad right");
+          setBtn(15, false);
+          settle.call(this);
+          const yBefore = api.player.y;
+          setBtn(0, true);
+          this.step(3);
+          check(vy() < -200 && api.player.y < yBefore, "A jump vy " + vy());
+          const jumpsWhileHeld = { n: 0, prev: vy() };
+          for (let i = 0; i < 110; i += 1) {
+            this.step(1);
+            const now = vy();
+            if (jumpsWhileHeld.prev > -40 && now < -200) {
+              jumpsWhileHeld.n += 1;
+            }
+            jumpsWhileHeld.prev = now;
+          }
+          check(jumpsWhileHeld.n >= 1, "hold A did not hop again (" + jumpsWhileHeld.n + ")");
+          clearPad();
+          settle.call(this);
+          setBtn(0, true);
+          this.step(1);
+          setBtn(0, false);
+          const releaseHops = { n: 0, prev: vy() };
+          for (let i = 0; i < 110; i += 1) {
+            this.step(1);
+            const now = vy();
+            if (releaseHops.prev > -40 && now < -200) {
+              releaseHops.n += 1;
+            }
+            releaseHops.prev = now;
+          }
+          check(releaseHops.n === 0, "released A hopped again (" + releaseHops.n + ")");
+          settle.call(this);
+          setBtn(2, true);
+          this.step(1);
+          check(api.punchTimer > 0, "X punch timer " + api.punchTimer);
+          setBtn(2, false);
+          this.step(20);
+          let openedGun = false;
+          for (let i = 0; i < api.cabinets.length; i += 1) {
+            const cab = api.cabinets[i];
+            if (cab.getData("kind") === "gun" && !cab.getData("opened")) {
+              api.openCabinet(cab);
+              openedGun = true;
+              break;
+            }
+          }
+          check(openedGun && api.hasGun && api.ammo > 0, "gun for fire test");
+          const ammoBefore = api.ammo;
+          setBtn(1, true);
+          this.step(3);
+          check(api.ammo === ammoBefore - 1 && api.fireCooldown > 0, "B fire ammo " + api.ammo + " cd " + api.fireCooldown);
+          const ammoAfter = api.ammo;
+          this.step(4);
+          check(api.ammo === ammoAfter && api.fireCooldown > 0, "B ignored cooldown " + api.ammo + " cd " + api.fireCooldown);
+          const waitFrames = Math.ceil(api.fireCooldown / (1000 / 60)) + 2;
+          this.step(waitFrames);
+          check(api.ammo === ammoAfter - 1, "held B after cooldown ammo " + api.ammo + " from " + ammoAfter);
+          setBtn(1, false);
+          clearPad();
+          this.step(2);
+          const musicBefore = api.musicOn;
+          setBtn(3, true);
+          this.step(1);
+          check(api.musicOn !== musicBefore, "Y music");
+          setBtn(3, false);
+          this.step(1);
+          setBtn(3, true);
+          this.step(1);
+          check(api.musicOn === musicBefore, "Y music restore");
+          setBtn(3, false);
+          setBtn(9, true);
+          this.step(1);
+          check(api.gamePaused === true, "Start did not pause");
+          this.step(2);
+          check(api.gamePaused === true, "Start held toggled again");
+          setBtn(9, false);
+          this.step(1);
+          setBtn(13, true);
+          this.step(1);
+          const restart = sceneOf().children.getByName("pause-restart");
+          const resume = sceneOf().children.getByName("pause-resume");
+          check(!!restart && restart.fillColor === 0x8be9ff, "pause highlight " + (restart && restart.fillColor));
+          check(!!resume && resume.fillColor !== 0x8be9ff, "resume stayed highlighted");
+          setBtn(13, false);
+          this.step(1);
+          setBtn(12, true);
+          this.step(1);
+          setBtn(12, false);
+          setBtn(0, true);
+          this.step(1);
+          check(api.gamePaused === false, "A did not resume");
+          setBtn(0, false);
+          clearPad();
+          settle.call(this);
+          pad.axes[0] = -0.9;
+          this.step(4);
+          check(vx() < 0, "move before disconnect");
+          disconnect();
+          this.step(3);
+          check(vx() === 0 && gp.state.left === false && gp.state.jumpDown === false && gp.connected === false, "disconnect stuck vx " + vx());
+          list = [emptyPad];
+          this.step(4);
+          check(vx() === 0 && gp.connected === false, "empty pad was used");
+          disconnect();
+          const keyD = sceneOf().input.keyboard.keys[Phaser.Input.Keyboard.KeyCodes.D];
+          const xKey = api.player.x;
+          keyD.isDown = true;
+          this.step(8);
+          check(api.player.x > xKey + 8, "keyboard D still moves");
+          keyD.isDown = false;
+          this.step(3);
+          check(Math.abs(vx()) < 1, "keyboard release");
+          this.key("p");
+          this.step(1);
+          check(api.gamePaused === true, "keyboard pause");
+          this.key("p");
+          this.step(1);
+          check(api.gamePaused === false, "keyboard resume");
+          const rows = [];
+          for (let i = 0; i < 10; i += 1) {
+            rows.push({ name: "P" + i, score: 9000 - i, timeMs: 10000, at: 50 + i, id: 50 + i, floor: 1, date: "12/12/26" });
+          }
+          window.localStorage.setItem(cfg.LEADERBOARD_KEY, JSON.stringify(rows));
+          api.showEnding(sceneOf());
+          connect();
+          this.step(2);
+          check(api.ended === true && api.naming === false, "results screen");
+          const first = sceneOf().children.getByName("continue-floor-2");
+          check(!!first && first.fillColor === 0xfff6c2, "results highlight " + (first && first.fillColor));
+          setBtn(15, true);
+          this.step(1);
+          const again = sceneOf().children.getByName("play-again");
+          check(!!again && again.fillColor === 0xfff6c2 && first.fillColor !== 0xfff6c2, "results moved");
+          setBtn(15, false);
+          this.step(1);
+          setBtn(15, true);
+          this.step(1);
+          const boardButton = sceneOf().children.getByName("results-board-open");
+          check(!!boardButton && boardButton.fillColor === 0xfff6c2, "results reached leaderboard");
+          setBtn(15, false);
+          this.step(1);
+          setBtn(0, true);
+          this.step(1);
+          check(api.ended === true, "A on leaderboard left the results");
+          const board = sceneOf().children.getByName("results-board");
+          check(!!board, "A did not open leaderboard");
+          const back = sceneOf().children.getByName("results-board-back");
+          check(!!back && back.fillColor === 0xfff6c2, "board back highlight");
+          setBtn(0, false);
+          this.step(1);
+          setBtn(1, true);
+          this.step(1);
+          check(!sceneOf().children.getByName("results-board"), "B did not close leaderboard");
+          setBtn(1, false);
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } catch (err) {
+          fail.push("threw " + (err && err.stack ? err.stack : err));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPageError);
+          if (gp) {
+            gp.setProvider(null);
+          }
+          if (origGet) {
+            navigator.getGamepads = origGet;
+          }
+          if (savedBoard == null) {
+            window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
+          } else {
+            window.localStorage.setItem(cfg.LEADERBOARD_KEY, savedBoard);
+          }
+          if (savedLatest == null) {
+            window.localStorage.removeItem(cfg.LEADERBOARD_LATEST_KEY);
+          } else {
+            window.localStorage.setItem(cfg.LEADERBOARD_LATEST_KEY, savedLatest);
+          }
+        }
+        return { ok: fail.length === 0, failures: fail };
       }
     };
   };

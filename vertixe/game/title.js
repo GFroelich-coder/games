@@ -37,14 +37,17 @@
   var HOW_CONTROLS_TITLE = "Controls";
   var HOW_CONTROLS = [
     "Move: Arrow keys, or A and D",
-    "Jump: Up, W, or Space",
+    "Controller: left stick or D-pad",
+    "Jump: Up, W, Space, or A",
     "Tap once. Hold to hop again on each landing.",
-    "Punch: Shift or F",
+    "Punch: Shift, F, or X",
     "A punch also opens file cabinets.",
-    "Pause: P or Esc",
-    "Mute: M     Music: N",
-    "Touch controls: T",
-    "Touch: Left, Right, Punch, Jump, Fire"
+    "Fire: hold E or B",
+    "Pause: P, Esc, or Start",
+    "Mute: M or LB     Music: N or Y",
+    "Touch controls: T or RB",
+    "Touch: Left, Right, Punch, Jump, Fire",
+    "Menus: D-pad highlight, A confirm, B back"
   ].join("\n");
   var HOW_WEAPONS_TITLE = "Floor Weapons, Reloads & Shortcuts";
   var HOW_WEAPONS = [
@@ -1364,6 +1367,10 @@
     updateChase(scene, dt);
     updateHen(scene, dt);
     bridge.ensureMusicGraph();
+    if (VX.gamepad) {
+      VX.gamepad.poll(scene);
+      VX.gamepad.pushTitleTaps(titleTaps, titleUi.mode);
+    }
     const taps = titleTaps;
     titleTaps = [];
     for (let i = 0; i < taps.length; i += 1) {
