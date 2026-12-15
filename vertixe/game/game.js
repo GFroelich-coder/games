@@ -1245,6 +1245,9 @@
   let nameField = null;
   let namePrompt = null;
   let resultsBoardNodes = [];
+  let resultsEndButtons = [];
+  let resultsIndex = 0;
+  let resultsPadOn = false;
   let kitten = null;
 
   let audioCtx = null;
@@ -5760,6 +5763,9 @@
     nameField = null;
     namePrompt = null;
     resultsBoardNodes = [];
+    resultsEndButtons = [];
+    resultsIndex = 0;
+    resultsPadOn = false;
     kitten = null;
     speakerIcon = null;
     musicIcon = null;
@@ -8023,6 +8029,7 @@
     button.setDepth(depth);
     handButton(button);
     button.setName(name);
+    button.setData("resultsAction", onDown);
     button.on("pointerdown", function (pointer) {
       if (!pointer.wasTouch && pointer.button !== 0) {
         return;
@@ -8039,7 +8046,90 @@
     text.setScrollFactor(0);
     text.setDepth(depth + 1);
     text.setName(name + "-label");
+    if (name !== "results-board-back") {
+      resultsEndButtons.push(button);
+    }
     return [button, text];
+  }
+
+  function activeResultsButtons() {
+    if (resultsBoardNodes.length) {
+      const board = [];
+      for (let i = 0; i < resultsBoardNodes.length; i += 1) {
+        const node = resultsBoardNodes[i];
+        if (node && node.getData && node.getData("resultsAction") && node.scene) {
+          board.push(node);
+        }
+      }
+      return board;
+    }
+    const live = [];
+    for (let i = 0; i < resultsEndButtons.length; i += 1) {
+      const button = resultsEndButtons[i];
+      if (button && button.scene && button.visible !== false) {
+        live.push(button);
+      }
+    }
+    live.sort(function (a, b) {
+      if (Math.abs(a.y - b.y) > 8) {
+        return a.y - b.y;
+      }
+      return a.x - b.x;
+    });
+    return live;
+  }
+
+  function paintOneResult(button, selected) {
+    if (!button || !button.scene) {
+      return;
+    }
+    button.setFillStyle(selected ? 0xfff6c2 : 0x8be9ff, 1);
+    if (selected) {
+      button.setStrokeStyle(5, 0x102028, 1);
+    } else {
+      button.setStrokeStyle(0, 0x8be9ff, 0);
+    }
+  }
+
+  function paintResultsSelection() {
+    const list = activeResultsButtons();
+    if (resultsIndex >= list.length) {
+      resultsIndex = 0;
+    }
+    for (let i = 0; i < resultsEndButtons.length; i += 1) {
+      paintOneResult(resultsEndButtons[i], false);
+    }
+    for (let i = 0; i < resultsBoardNodes.length; i += 1) {
+      const node = resultsBoardNodes[i];
+      if (node && node.getData && node.getData("resultsAction")) {
+        paintOneResult(node, false);
+      }
+    }
+    if (!resultsPadOn) {
+      return;
+    }
+    for (let i = 0; i < list.length; i += 1) {
+      paintOneResult(list[i], i === resultsIndex);
+    }
+  }
+
+  function moveResultsSelection(dir) {
+    const list = activeResultsButtons();
+    if (!list.length) {
+      return;
+    }
+    resultsPadOn = true;
+    resultsIndex = (resultsIndex + dir + list.length) % list.length;
+    paintResultsSelection();
+  }
+
+  function activateResultsSelection() {
+    const list = activeResultsButtons();
+    const button = list[resultsIndex];
+    const action = button && button.getData && button.getData("resultsAction");
+    if (typeof action === "function") {
+      action();
+    }
   }
 
   function addResultLine(scene, y, label, value, name, strong) {
@@ -8275,6 +8365,8 @@
     if (open) {
       setMusicTrack(resultsMusicWas || "level");
     }
+    resultsIndex = 0;
+    paintResultsSelection();
   }
 
   function openResultsBoard(scene) {
@@ -8300,6 +8392,11 @@
     const rows = addBoardRows(scene, 220, 84, 104);
     const back = addResultsButton(scene, VIEW_WIDTH / 2, 490, 180, "Back", "results-board-back", 106, closeResultsBoard);
     resultsBoardNodes = [dim, heading].concat(rows, back);
+    resultsIndex = 0;
+    if (resultsPadOn || (VX.gamepad && VX.gamepad.connected)) {
+      resultsPadOn = true;
+      paintResultsSelection();
+    }
   }
 
   function pressNameKey(ch) {
@@ -8345,6 +8442,9 @@
       return;
     }
     ended = true;
+    resultsEndButtons = [];
+    resultsIndex = 0;
+    resultsPadOn = false;
     if (activeFloor === 1) {
       writeUnlocked(2);
     } else if (activeFloor === 2) {
@@ -8530,6 +8630,10 @@
         leaveToTitle(scene);
       });
     }
+    if (VX.gamepad && VX.gamepad.connected) {
+      resultsPadOn = true;
+      paintResultsSelection();
+    }
   }
 
   function continueToFloor2(scene) {
@@ -8632,6 +8736,20 @@
     if (tap === "back") {
       if (ended && !naming && resultsBoardNodes.length) {
         closeResultsBoard();
+      }
+      return;
+    }
+    if (tap === "skip") {
+      skipName();
+      return;
+    }
+    if (ended) {
+      if (tap === "up") {
+        moveResultsSelection(-1);
+      } else if (tap === "down") {
+        moveResultsSelection(1);
+      } else if (tap === "enter") {
+        activateResultsSelection();
       }
       return;
     }
@@ -9466,6 +9584,15 @@
   function update(time, delta) {
     const scene = this;
     releaseStuckPointers(scene);
+    if (VX.gamepad) {
+      VX.gamepad.poll(scene);
+      VX.gamepad.pushPlayTaps(playTapQueue, {
+        paused: gamePaused,
+        ended: ended,
+        naming: naming,
+        boardOpen: resultsBoardNodes.length > 0
+      });
+    }
     const taps = playTapQueue;
     playTapQueue = [];
     for (let i = 0; i < taps.length; i += 1) {
@@ -9473,6 +9600,10 @@
     }
     ensureMusicGraph();
     if (ended) {
+      if (VX.gamepad && VX.gamepad.connected) {
+        resultsPadOn = true;
+        paintResultsSelection();
+      }
       publishState(scene);
       return;
     }
@@ -9494,8 +9625,9 @@
     }
     const scripted = route.active;
     const runSpeed = playerRunSpeed();
-    const left = scripted ? route.holdLeft : (cursors.left.isDown || keyA.isDown || touchLeftHeld);
-    const right = scripted ? route.holdRight : (cursors.right.isDown || keyD.isDown || touchRightHeld);
+    const pad = VX.gamepad && VX.gamepad.state;
+    const left = scripted ? route.holdLeft : (cursors.left.isDown || keyA.isDown || touchLeftHeld || !!(pad && pad.left));
+    const right = scripted ? route.holdRight : (cursors.right.isDown || keyD.isDown || touchRightHeld || !!(pad && pad.right));
     if (left && !right) {
       facing = -1;
     } else if (right && !left) {
@@ -9528,10 +9660,11 @@
       : (Phaser.Input.Keyboard.JustDown(cursors.up) ||
         Phaser.Input.Keyboard.JustDown(keyW) ||
         Phaser.Input.Keyboard.JustDown(keySpace) ||
-        jumpRequested);
+        jumpRequested ||
+        !!(pad && pad.jumpEdge));
     const jumpHeld = scripted
       ? !!route.jumpHeld
-      : (cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld);
+      : (cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld || !!(pad && pad.jumpDown));
     jumpRequested = false;
     if (scripted) {
       route.jumpTap = false;
@@ -9561,12 +9694,13 @@
       wasPlanted = false;
       playSound("jump");
     }
-    const punchDown = scripted ? false : (keyF.isDown || keyShift.isDown || heldPointers.punch !== null);
+    const punchDown = scripted ? false : (keyF.isDown || keyShift.isDown || heldPointers.punch !== null || !!(pad && pad.punchDown));
     const punchPressed = scripted
       ? route.punchTap
       : (Phaser.Input.Keyboard.JustDown(keyF) ||
         Phaser.Input.Keyboard.JustDown(keyShift) ||
-        punchRequested);
+        punchRequested ||
+        !!(pad && pad.punchEdge));
     punchRequested = false;
     if (scripted) {
       route.punchTap = false;
@@ -9587,7 +9721,7 @@
       startPunch();
     }
     tickWeaponClock(delta);
-    if (keyE.isDown || touchFireHeld) {
+    if (keyE.isDown || touchFireHeld || (pad && pad.fireDown)) {
       tryFire(scene);
     }
     updateShots(delta);
@@ -10908,6 +11042,7 @@
       f2Built: function () { return f2Built; },
       f3Built: function () { return f3Built; },
       facing: function () { return facing; },
+      punchTimer: function () { return punchTimer; },
       finalElapsedMs: function () { return finalElapsedMs; },
       finalScore: function () { return finalScore; },
       fireCooldown: function () { return fireCooldown; },
@@ -11082,6 +11217,9 @@
     backgroundColor: "#090b10",
     banner: false,
     audio: { noAudio: true },
+    input: {
+      gamepad: true
+    },
     physics: {
       default: "arcade",
       arcade: {
