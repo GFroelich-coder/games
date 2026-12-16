@@ -720,6 +720,12 @@
       tone({ type: "square", from: 523, to: 523, dur: 0.08, vol: v * 0.4 });
       tone({ type: "square", from: 659, to: 659, dur: 0.08, vol: v * 0.4, delay: 0.08 });
       tone({ type: "square", from: 784, to: 784, dur: 0.12, vol: v * 0.45, delay: 0.16 });
+    } else if (name === "alarm") {
+      tone({ type: "square", from: 880, to: 880, dur: 0.06, vol: v * 0.28 });
+      tone({ type: "square", from: 660, to: 660, dur: 0.06, vol: v * 0.22, delay: 0.08 });
+    } else if (name === "gate") {
+      tone({ type: "square", from: 420, to: 640, dur: 0.1, vol: v * 0.4 });
+      tone({ type: "sine", from: 760, to: 760, dur: 0.12, vol: v * 0.35, delay: 0.08 });
     } else if (name === "telegraph") {
       tone({ type: "square", from: 220, to: 180, dur: 0.12, vol: v * 0.35 });
     } else if (name === "stuck") {

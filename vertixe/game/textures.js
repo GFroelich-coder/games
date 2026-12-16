@@ -397,6 +397,84 @@
     });
   }
 
+  // Floor 6 mini-bosses. Drawn at about 1.8x a normal enemy so the
+  // outline reads on the night roof. Henry's shapes:
+  // ADVANCED is an outlined square with a big triangle and an inner edge.
+  // ADVANCED GEAR is a square, corner triangles, and a separate spinning gear.
+  // ADVANCED POWER is a square, two mirrored bolts, and a center triangle.
+  function advancedSize() {
+    return Math.round(C.ROOKIE_SIZE * 1.8);
+  }
+
+  function makeAdvancedTexture(scene) {
+    const s = advancedSize();
+    ensureTexture(scene, "advanced", s, s, function (g) {
+      g.fillStyle(0x1a2433, 1);
+      g.fillRect(1, 1, s - 2, s - 2);
+      g.lineStyle(3, 0xd7e6ff, 1);
+      g.strokeRect(2, 2, s - 4, s - 4);
+      g.lineStyle(3, 0x8be9ff, 1);
+      g.strokeTriangle(s / 2, 8, 8, s - 8, s - 8, s - 8);
+      g.lineStyle(2, 0xf4f6fb, 1);
+      g.strokeTriangle(s / 2, 18, 16, s - 16, s - 16, s - 16);
+    });
+  }
+
+  function makeAdvancedGearTexture(scene) {
+    const s = advancedSize();
+    ensureTexture(scene, "advanced-gear", s, s, function (g) {
+      g.fillStyle(0x2a2418, 1);
+      g.fillRect(1, 1, s - 2, s - 2);
+      g.lineStyle(3, 0xf0c14a, 1);
+      g.strokeRect(2, 2, s - 4, s - 4);
+      g.fillStyle(0xf0c14a, 1);
+      g.fillTriangle(5, 5, 16, 5, 5, 16);
+      g.fillTriangle(s - 5, 5, s - 16, 5, s - 5, 16);
+      g.fillTriangle(5, s - 5, 16, s - 5, 5, s - 16);
+      g.fillTriangle(s - 5, s - 5, s - 16, s - 5, s - 5, s - 16);
+    });
+    ensureTexture(scene, "advanced-gear-spin", 40, 40, function (g) {
+      g.fillStyle(0xf0c14a, 1);
+      g.fillCircle(20, 20, 8);
+      for (let i = 0; i < 8; i += 1) {
+        const a = (Math.PI * 2 * i) / 8;
+        const x = 20 + Math.cos(a) * 8;
+        const y = 20 + Math.sin(a) * 8;
+        const ox = 20 + Math.cos(a) * 18;
+        const oy = 20 + Math.sin(a) * 18;
+        g.fillTriangle(x, y, ox + Math.cos(a + 1.2) * 4, oy + Math.sin(a + 1.2) * 4, ox + Math.cos(a - 1.2) * 4, oy + Math.sin(a - 1.2) * 4);
+      }
+      g.fillStyle(0xfff6c8, 1);
+      g.fillTriangle(20, 12, 15, 24, 25, 24);
+      g.fillStyle(0x2a2418, 1);
+      g.fillCircle(20, 20, 3);
+    });
+  }
+
+  function makeAdvancedPowerTexture(scene) {
+    const s = advancedSize();
+    ensureTexture(scene, "advanced-power", s, s, function (g) {
+      g.fillStyle(0x102028, 1);
+      g.fillRect(1, 1, s - 2, s - 2);
+      g.lineStyle(3, 0xf5e27a, 1);
+      g.strokeRect(2, 2, s - 4, s - 4);
+      g.lineStyle(3, 0xfff3a0, 1);
+      function bolt(x, dir) {
+        g.beginPath();
+        g.moveTo(x, 10);
+        g.lineTo(x + dir * 10, s * 0.32);
+        g.lineTo(x, s * 0.48);
+        g.lineTo(x + dir * 10, s * 0.68);
+        g.lineTo(x, s - 10);
+        g.strokePath();
+      }
+      bolt(16, 1);
+      bolt(s - 16, -1);
+      g.fillStyle(0xf7f8fb, 1);
+      g.fillTriangle(s / 2, s / 2 - 8, s / 2 - 7, s / 2 + 7, s / 2 + 7, s / 2 + 7);
+    });
+  }
+
   function makeRainCube(scene) {
     ensureTexture(scene, "rain-cube", 16, 16, function (g) {
       g.fillStyle(0x8d97a8, 1);
@@ -447,6 +525,9 @@
     makePlayerTexture: makePlayerTexture,
     makeRhombusGun: makeRhombusGun,
     makeRhombusBolt: makeRhombusBolt,
-    makeRainCube: makeRainCube
+    makeRainCube: makeRainCube,
+    makeAdvancedTexture: makeAdvancedTexture,
+    makeAdvancedGearTexture: makeAdvancedGearTexture,
+    makeAdvancedPowerTexture: makeAdvancedPowerTexture
   };
 })();

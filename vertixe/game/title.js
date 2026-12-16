@@ -61,6 +61,7 @@
     "12-shot reload, then 1 second.",
     "Total ammo can pass 16.",
     "Floor 5: Electric Flail and Rhombus Gun.",
+    "Floor 6: rack, moving platforms, searchlight cover.",
     "Upgrades: one cabinet on each floor.",
     "Gear Ratchet (Floor 2): hold F, release."
   ].join("\n");
@@ -492,6 +493,13 @@
       floor5.kind = open5 ? "floor" : "locked";
       floor5.floorId = 5;
       floor5.text.setText(open5 ? "Floor 5: Cube Citadel" : "Floor 5: Cube Citadel (Locked)");
+    }
+    const floor6 = titleUi.levelChoices[5];
+    if (floor6 && floor6.floorId === 6) {
+      const open6 = unlocked >= 6;
+      floor6.kind = open6 ? "floor" : "locked";
+      floor6.floorId = 6;
+      floor6.text.setText(open6 ? "Floor 6: Rooftop Proving Grounds" : "Floor 6: Rooftop (Locked)");
     }
     if (titleUi.levelNote) {
       const note = unlocked >= 5 ? "Choose a floor." : unlocked >= 4 ? "Beat Floor 4 to unlock the Cube Citadel." : unlocked >= 3 ? "Beat Floor 3 to unlock the Mutation Facility." : unlocked >= 2 ? "Beat Floor 2 to unlock the Power Core." : "Beat Floor 1 to unlock the Factory.";
@@ -1189,9 +1197,14 @@
     floor5.kind = "locked";
     floor5.floorId = 5;
     wireChoice(scene, floor5, 5, "levels");
-    const levelBack = makeChoice(scene, VIEW_W / 2, 464, 180, 30, "Back", "back-levels");
+    const floor6 = makeChoice(scene, VIEW_W / 2, 460, 420, 30, "Floor 6: Rooftop (Locked)", "level-floor-6");
+    floor6.kind = "locked";
+    floor6.floorId = 6;
+    floor6.text.setFontSize(16);
+    wireChoice(scene, floor6, 6, "levels");
+    const levelBack = makeChoice(scene, VIEW_W / 2, 494, 180, 30, "Back", "back-levels");
     levelBack.kind = "back";
-    wireChoice(scene, levelBack, 6, "levels");
+    wireChoice(scene, levelBack, 7, "levels");
 
     function makeTab(x, label, mode, name, index) {
       const tab = makeChoice(scene, x, 156, 180, 36, label, name);
@@ -1264,7 +1277,7 @@
       howChoices: [howBack],
       shell: shell,
       howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howBack.button, howBack.text],
-      levelChoices: [floor1, floor2, floor3, floor4, floor5, levelBack],
+      levelChoices: [floor1, floor2, floor3, floor4, floor5, floor6, levelBack],
       playChoices: [start, floor1, floor2, floor3, floor4, floor5, levelBack],
       levelNodes: [
         levelHeading, levelNote,

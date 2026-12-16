@@ -4,7 +4,7 @@ Complete Story & Game Framework, Version 1.0
 ## Game Overview
 - Genre: 2D Action Platformer Adventure
 - Platform: Web browser (HTML5, Phaser), hosted on GitHub Pages. (Originally planned for Scratch; that's dropped.)
-- Players: 1 Player Story Mode; Unlockable Multiplayer Mode
+- Players: 1 Player Story Mode. Multiplayer, and playing as a rescued sibling, are future ideas and are not built.
 - Audience: Kids, Families, Casual Gamers
 
 ## The Premise
@@ -26,7 +26,7 @@ Only one sibling escapes capture: VertiXe, a determined white square who refuses
 - Running gag: A genius but terrible at safety testing. Plans fail because machines are unfinished, buttons are mislabeled, robots malfunction, and escape devices break at the worst moments.
 
 ### The Siblings
-Each rescued sibling increases Max Health for VertiXe and for every sibling already rescued, going into the next chapter. VertiXe still gets that health increase. The rescue also unlocks the next chapter, and that sibling becomes playable in Multiplayer.
+Each rescued sibling increases Max Health for VertiXe and for every sibling already rescued, going into the next chapter. VertiXe still gets that health increase. The rescue also unlocks the next chapter. Playing as that sibling is a future idea, not built.
 - Blockster (red): Brother. Tank. High health, strong melee damage.
 - Edge (yellow): Brother. Speed specialist. Very fast movement and fast attacks, but each hit does less damage because he is so fast. After 16 attacks he needs a 1.5-second cooldown. He starts with lower max health than the others.
 - Quadra (green): Sister. Weapon expert. She has better ammo efficiency and weapon bonuses.
@@ -43,27 +43,31 @@ Professor Cube does not get a separate fight at the end of a chapter. He is pilo
 | Ch | Floor | Theme | Sibling | Weapon | Mini-Boss | Final Ability (Cube copies it) | Cube's Escape |
 |---|---|---|---|---|---|---|---|
 | 1 | Lobby Laboratory | Public research facility; teaches basics | Blockster | Black Cube Gun | Cage Warden | Cage Trap | Rocket Boots |
-| 2 | Factory Floor | Mass production of evil squares | Edge | Cube Boomerang | Dash Commander | Hyper Dash | Teleporter |
+| 2 | Factory Floor | Mass production of evil squares | Edge | Gear Ratchet (Cube Boomerang is a future idea, not built) | Gear Boss | Charged swing | Teleporter |
 | 3 | Power Core | The tower's energy plant. Humming, sparking generators. Quadra is locked near them. Mostly Power Rookies and Juniors, with a few Gear Rookies. Electric floor panels (yellow pulse, rare red, and a green/blue wall button). Three power switches open her cell. | Quadra | Plasma Gun | Professor Cube on a Tesla coil | Short fixed arena laser on the landing spot (green 15 / blue 30). It fires only when the button matches. The laser's color flips after each repair. The coil takes the hit only while it is down. Yellow and red attacks reach the shelves. | Electric pogo stick that keeps zapping him |
 | 4 | Mutation Facility | Glowing green goo vats, bubbling test tubes, cracked lab walls. Ooze and slime stay in the scenery. Auto-bounce pads. Three glowing DNA keys. Power Juniors. | Rhombo | Ooze Gloves and Wave Gun | Mutant Prime (Professor Cube) | Shielded while clones live. Clearing a wave sticks him for 2–4 seconds. | Mega Drill (down into the floor, then up through the ceiling) |
 | 5 | Cube Citadel | Dark steel fortress, red warning lights, security lasers, armored walls, and Crushers over the path | The siblings are already free. Cube is cornered. | Electric Flail and Black Rhombus Gun | Titan Crusher (Professor Cube) | Hop-and-Slam: a stepped ground wave. Every 3rd slam sticks him for 3 seconds, and hits then deal 2x | Escape device breaks. He speaks and flees into the Transformation Core |
-| 6 | Transformation Core | Night rooftop. Helipad, antenna, and a neon CUBE CORP sign. Floating one-way platforms in the arena | All four siblings are already free. They return for the ending | Weapon rack: any earlier melee plus any earlier gun | Ultimate Professor Cube | 1,500 HP. Cube Rain, summons, claw swipes, then lasers, then antenna lightning. Hits anywhere: coat 1x, chest 1.5x, goggles 2x | He shrinks, runs for the helicopter, and the Square Brothers stop him |
+| 6 | Transformation Core / Rooftop Proving Grounds | Night rooftop. Five drills remix floors 1–5, then the helipad, antenna, and neon CUBE CORP sign. Gear-driven moving platforms. A helicopter searchlight in drills 2 and 4. | All four siblings are already free. They return for the ending | Weapon rack: any earlier melee plus any earlier gun, after the fifth gate and the white upgrade | Ultimate Professor Cube, after five mini-boss gates | 1,500 HP. Cube Rain, summons, claw swipes, then lasers, then antenna lightning. Hits anywhere: coat 1x, chest 1.5x, goggles 2x | He shrinks, runs for the helicopter, and the Square Siblings stop him |
 
 ## Final Chapter: The Transformation Core
 The transformation machine is complete. Professor Cube's goal was himself. On the skyscraper roof at night he becomes Ultimate Professor Cube, a giant mechanical scientist square: goggles, corner bolts, a white lab coat, and two long clawed arms.
 
-The climb up to him is short. Familiar enemies patrol the roof. One cabinet is the white VertiXe Upgrade. A weapon rack just before the arena lets VertiXe punch any melee he has used (fists, Ooze Gloves, or the Electric Flail) and any gun (Black Cube Gun, Plasma Gun, Wave Gun, or Black Rhombus Gun). He can swap them until he steps into the arena. The arena is filled with floating platforms. He can jump up through them and land on top. He cannot drop down through them.
+The climb is the Rooftop Proving Grounds: five zones, about three and a half screens each, more than 17 screens before the arena. Each zone remixes one earlier floor and ends with a mini-boss. A laser gate stays shut until that mini-boss falls. Checkpoints sit at the start of each zone and at the arena door.
+
+Zone 1 remixes the lobby: rookies, juniors, and shelves, then Mega Rookie Square. Zone 2 remixes the factory: gear rookies, spikes, and a hanging spike, then Mega Gear Rookie. A helicopter searchlight sweeps this zone. Zone 3 remixes the power plant: power rookies and yellow floor strips, then Advanced, a tougher faster Rookie Square drawn as an outlined square with a triangle inside. Zone 4 remixes the mutation facility: power juniors, bounce pads, and spikes, then Advanced Gear, a tougher faster Gear Rookie with a spinning gear and corner triangles. The searchlight returns here. Zone 5 remixes the citadel: crushers and decorative lasers, then Advanced Power, a tougher faster Power Rookie with mirrored lightning bolts. Cover under an AC unit, a vent, a crate, or a solar panel when the beam comes. Gear platforms ride side to side and up and down on a visible track.
+
+After the fifth gate, one cabinet is the white VertiXe Upgrade. A weapon rack just before the arena lets VertiXe punch any melee he has used (fists, Ooze Gloves, or the Electric Flail) and any gun (Black Cube Gun, Plasma Gun, Wave Gun, or Black Rhombus Gun). He can swap them until he steps into the arena. The arena is filled with floating platforms. He can jump up through them and land on top. He cannot drop down through them. Dying in the boss fight returns him to the arena door, and the boss is back at full HP.
 
 Ultimate Professor Cube has 1,500 HP in three phases of 500. His glow is blue, then purple, then red, and the cracks in his body grow each time. A short invulnerable moment plays his line between phases. VertiXe can hit him anywhere during the fight. A hit on the lab coat is normal damage, the chest is 1.5x, and the goggles are 2x.
 
 Phase 1 rains small cubes and calls in one to three familiar enemies, who drop a little ammo. A claw swipe crosses one row of platforms. Phase 2 adds a laser from his goggles: a thin aim line, then a beam he can jump or stand above or below. Phase 3 powers the roof antenna. Target marks appear, then lightning strikes them. Attacks come faster each phase. In phase 3 two different attacks can overlap, and a safe spot always remains.
 
-When he falls he shrinks back to his normal size, runs for the helicopter on the helipad, and the four rescued siblings — Blockster, Edge, Quadra, and Rhombo — jump in and stop him. The night sky becomes a sunrise over the city. The victory screen shows the final score, how many Hen-Fish were found, and a button back to the title. The score saves to the leaderboard the same way as the other floors.
+When he falls he shrinks back to his normal size, runs for the helicopter on the helipad, and the four rescued siblings — Blockster, Edge, Quadra, and Rhombo — jump in and stop him. Quadra is his sister. The night sky becomes a sunrise over the city. The victory screen shows the final score, how many Hen-Fish were found, and a button back to the title. The score saves to the leaderboard the same way as the other floors.
 
 ## Weapons
 - Fists: starting weapon, unlimited
 - Black Cube Gun (Ch 1): 16 ammo capacity, limited ammo, fast fire rate
-- Cube Boomerang: returns after throwing
+- Cube Boomerang: a future idea, not built. It would return after throwing. The Factory Floor weapon in the game is the Gear Ratchet.
 - Plasma Gun (Ch 3): found again in the Power Core. Unlimited yellow laser bolts, 60 damage, 2-second cooldown. Picking it up replaces the Black Cube Gun. It takes the place of the Lightning Launcher in this design.
 - Ooze Gloves (Ch 4): replace the punch. 25 damage and a 3-second slow, with a green ooze cue.
 - Wave Gun (Ch 4): replaces the shooter. 35 damage, a piercing energy wave, a 12-shot magazine, and a 1-second reload. Total ammo can pass 16. Mutant Prime's clones drop a little ammo.
@@ -97,7 +101,8 @@ When the machine falls, Cube tries his escape device. It sputters and breaks. Co
 
 16 is VertiXe's signature number, and it can be reused throughout the game. Edge's 16-attack limit matching the Black Cube Gun's 16 ammo was a coincidence, and Henry likes it. Examples so far: 16 ammo for the Black Cube Gun, 16 attacks before Edge's cooldown, 16 ammo for the Wave Gun's total pool, and 16 shots in the Black Rhombus Gun's magazine.
 
-## Multiplayer (unlocked gradually)
+## Multiplayer (future, not built)
+Playing as a rescued sibling, and any multiplayer mode, are future ideas. They are not in the game.
 - After Ch 1: VertiXe, Blockster; Chapter 1
 - After Ch 2: + Edge; Chapters 1-2
 - After Ch 3: + Quadra; Chapters 1-3
@@ -122,4 +127,4 @@ Ultimate Professor Cube shrinks back to his ordinary size and runs for the escap
 9. Cube escapes with Rocket Boots
 10. Blockster rescue
 11. Chapter Complete screen
-12. Unlock Blockster for multiplayer
+12. Future idea, not built: unlock Blockster to play as him

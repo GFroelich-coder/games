@@ -39,7 +39,7 @@
   </style>
 </head>
 <body>
-  <main id="game" aria-label="VertiXe. A title screen opens first: a night skyscraper, a bouncing VERTIXE logo, and three buttons for How to Play, Play, and a list of Leaderboard, Settings, and Credits. Floor 1 is always open. Floor 2 unlocks after you reach it. Floor 3, the Power Core, unlocks after Floor 2. Floor 4, the Mutation Facility, unlocks after Floor 3. Floor 5, the Cube Citadel, unlocks after Floor 4. Floor 6, the Transformation Core, opens from the Floor 5 lift. The roof has a weapon rack: punch one melee and one gun before the arena. Crushers drop when you walk under them. The Electric Flail and the Black Rhombus Gun are found in cabinets. Move with the arrow keys or WASD. Jump with Up, W, or Space. Punch with Shift or F. Punch also opens file cabinets. On Floor 2, hold F to charge the Gear Ratchet, then release to swing. On Floor 4, Ooze Gloves replace the punch and the Wave Gun replaces the shooter. Hold E to fire. Bounce pads launch you. Press P or Esc to pause. Press M to mute sound effects. Press N to turn music on or off. Press T to show or hide touch controls. On a touch screen, use Left, Right, Punch, Jump, and Fire. A controller uses the left stick or D-pad to move, A to jump, X to punch, B to fire, and Start to pause."></main>
+  <main id="game" aria-label="VertiXe. A title screen opens first: a night skyscraper, a bouncing VERTIXE logo, and three buttons for How to Play, Play, and a list of Leaderboard, Settings, and Credits. Floor 1 is always open. Floor 2 unlocks after you reach it. Floor 3, the Power Core, unlocks after Floor 2. Floor 4, the Mutation Facility, unlocks after Floor 3. Floor 5, the Cube Citadel, unlocks after Floor 4. Floor 6, the Rooftop Proving Grounds, opens from the Floor 5 results screen. Five drills remix the earlier floors, with mini-boss gates, a searchlight to hide from, and gear platforms to ride, then a weapon rack: punch one melee and one gun before the arena. Crushers drop when you walk under them. The Electric Flail and the Black Rhombus Gun are found in cabinets. Move with the arrow keys or WASD. Jump with Up, W, or Space. Punch with Shift or F. Punch also opens file cabinets. On Floor 2, hold F to charge the Gear Ratchet, then release to swing. On Floor 4, Ooze Gloves replace the punch and the Wave Gun replaces the shooter. Hold E to fire. Bounce pads launch you. Press P or Esc to pause. Press M to mute sound effects. Press N to turn music on or off. Press T to show or hide touch controls. On a touch screen, use Left, Right, Punch, Jump, and Fire. A controller uses the left stick or D-pad to move, A to jump, X to punch, B to fire, and Start to pause."></main>
   <!-- Phaser 3.90.0, pinned so the game does not change under us. -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
   <!-- Order matters. These files share window.VertiXe and do not use a bundler. -->
@@ -48,6 +48,9 @@
   <script src="textures.js"></script>
   <script src="floor4.js"></script>
   <script src="floor5.js"></script>
+  <script src="moving-platforms.js"></script>
+  <script src="searchlight.js"></script>
+  <script src="floor6-proving.js"></script>
   <script src="floor6.js"></script>
   <script src="test-hook.js"></script>
   <script src="title.js"></script>
