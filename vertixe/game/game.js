@@ -604,7 +604,7 @@
     { x: 160, platformTop: GROUND_TOP },
     { x: PHASE2_X, platformTop: GROUND_TOP },
     { x: PHASE3_X, platformTop: GROUND_TOP },
-    { x: BOSS_CP_X, platformTop: GROUND_TOP }
+    { x: BOSS_CP_X, platformTop: GROUND_TOP, arena: true }
   ];
 
   // Captured once, while the lets still hold the lobby. applyFloor(1) puts them back.
@@ -777,7 +777,7 @@
         { x: 360, platformTop: GROUND_TOP, kind: "heal" },
         { x: 980, platformTop: GROUND_TOP, kind: "ammo", ammo: ammo.ammo },
         { x: 1960, platformTop: GROUND_TOP, kind: "gun" },
-        { x: 2100, platformTop: GROUND_TOP, kind: "upgrade" },
+        { x: 2220, platformTop: GROUND_TOP, kind: "upgrade" },
         { x: 2400, platformTop: GROUND_TOP, kind: "heal" },
         { x: 3120, platformTop: 760, kind: "ammo", ammo: ammo.ammo },
         { x: 5800, platformTop: GROUND_TOP, kind: "heal" },
@@ -816,7 +816,7 @@
         { x: 200, platformTop: GROUND_TOP },
         { x: F2_PHASE2_X, platformTop: GROUND_TOP },
         { x: F2_PHASE3_X, platformTop: GROUND_TOP },
-        { x: F2_BOSS_CP_X, platformTop: GROUND_TOP }
+        { x: F2_BOSS_CP_X, platformTop: GROUND_TOP, arena: true }
       ],
       // Two climbs. One kitten is chosen each run.
       kittens: f2Climbs.map(function (climb) {
@@ -947,7 +947,7 @@
         { x: 200, platformTop: GROUND_TOP },
         { x: F3_PHASE2_X, platformTop: GROUND_TOP },
         { x: F3_PHASE3_X, platformTop: GROUND_TOP },
-        { x: F3_BOSS_CP_X, platformTop: GROUND_TOP }
+        { x: F3_BOSS_CP_X, platformTop: GROUND_TOP, arena: true }
       ],
       // One spot is chosen each run. The climb reuses the Floor 1–2 parkour.
       // The other three sit on open ground, clear of panels and spikes.
@@ -1639,6 +1639,7 @@
       x: x,
       platformTop: top,
       lit: false,
+      arena: !!spec.arena,
       pole: pole,
       lamp: lamp
     };
@@ -1672,6 +1673,15 @@
       floatText(cp.lamp.scene, cp.x, cp.platformTop - 86, "Checkpoint!", "#d7f7ff", 16);
       playSound("checkpoint");
     }
+  }
+
+  function arenaCheckpoint() {
+    for (let i = checkpoints.length - 1; i >= 0; i -= 1) {
+      if (checkpoints[i].arena) {
+        return checkpoints[i];
+      }
+    }
+    return null;
   }
 
   function armCheckpointSafety(cp) {
@@ -2338,6 +2348,9 @@
     const scale = rookie.kind === "junior" ? JUNIOR_SPEED_MULT : 1;
     const mode = rookie.mode === "chase" ? ROOKIE_SPEED : ROOKIE_PATROL_SPEED;
     let speed = BASE_RUN_SPEED * mode * scale;
+    if (rookie.haste && rookie.haste > 1) {
+      speed *= rookie.haste;
+    }
     if (rookie.slowMs > 0) {
       speed *= C.OOZE_SLOW_FACTOR;
     }
@@ -2380,7 +2393,7 @@
   function spawnRookie(scene, solids, spot) {
     const kind = spot.kind || "rookie";
     const bossClone = !!spot.isBossClone;
-    const texture = textureForRookie(kind);
+    const texture = spot.texture || textureForRookie(kind);
     const spawnY = spot.platformTop - ROOKIE_SIZE / 2 - 6;
     const sprite = scene.physics.add.sprite(spot.x, spawnY, texture);
     sprite.setCollideWorldBounds(true);
@@ -2412,7 +2425,7 @@
       mode: "patrol",
       turnLock: 0,
       runTime: 0,
-      hp: bossClone ? (spot.hp || C.CLONE_HP) : (kind === "power-junior" ? C.POWER_JUNIOR_HP : ROOKIE_MAX_HP),
+      hp: spot.hp || (bossClone ? C.CLONE_HP : (kind === "power-junior" ? C.POWER_JUNIOR_HP : ROOKIE_MAX_HP)),
       flash: 0,
       hitPush: 0,
       pushDir: 1,
@@ -2450,7 +2463,13 @@
       safeHold: false,
       shotWait: kind === "power" || kind === "power-junior" ? 400 : 0,
       slowMs: 0,
-      ooze: null
+      ooze: null,
+      haste: spot.haste || 1,
+      damageMul: spot.damageMul || 1,
+      scale: spot.scale || 1,
+      miniName: spot.miniName || "",
+      baseKind: spot.baseKind || kind,
+      maxHp: spot.hp || (bossClone ? (spot.hp || C.CLONE_HP) : (kind === "power-junior" ? C.POWER_JUNIOR_HP : ROOKIE_MAX_HP))
     });
     const made = rookies[rookies.length - 1];
     if (kind === "gear" && !bossClone) {
@@ -4238,7 +4257,10 @@
     if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
       boss.started = true;
       closeBossDoor(scene);
-      if (checkpoints.length > 3) {
+      const doorCp = arenaCheckpoint();
+      if (doorCp) {
+        activateCheckpoint(doorCp, false);
+      } else if (checkpoints.length > 3) {
         activateCheckpoint(checkpoints[3], false);
       }
       setMusicTrack("boss");
@@ -5974,6 +5996,7 @@
       VX.floor5.spawn(scene);
     }
     if (activeFloor === 6) {
+      addSpikes(scene);
       VX.floor6.spawn(scene);
     }
     scene.events.on("preupdate", moveGearPlatforms);
@@ -6730,7 +6753,7 @@
       if (rookie.state !== "live") {
         continue;
       }
-      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, ROOKIE_SIZE / 2, ROOKIE_SIZE / 2)) {
+      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, rookieHalf(rookie), rookieHalf(rookie))) {
         hitRookie(rookie, "punch");
         punched = true;
       }
@@ -6784,7 +6807,7 @@
       if (rookie.state !== "live") {
         continue;
       }
-      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, ROOKIE_SIZE / 2, ROOKIE_SIZE / 2)) {
+      if (punchOverlapsBox(rookie.sprite.x, rookie.sprite.y, rookieHalf(rookie), rookieHalf(rookie))) {
         hitRookie(rookie, "punch", damage, knock);
         punched = true;
       }
@@ -7568,6 +7591,9 @@
   }
 
   function updateRookie(rookie, delta) {
+    if (rookie.haste && rookie.haste > 1) {
+      delta *= rookie.haste;
+    }
     const sprite = rookie.sprite;
     tickEnemySlow(rookie, delta);
     if (sprite.y > GROUND_TOP + 90) {
@@ -7727,12 +7753,13 @@
       rookie.runTime = 0;
     }
     const lean = rookie.dir * 2;
+    const fistOff = ROOKIE_FIST_OFFSET * (rookie.scale || 1);
     rookie.left.setScale(1);
     rookie.right.setScale(1);
-    rookie.left.setPosition(sprite.x - ROOKIE_FIST_OFFSET + lean, sprite.y + bob);
-    rookie.right.setPosition(sprite.x + ROOKIE_FIST_OFFSET + lean, sprite.y - bob);
-    rookie.shadow.setPosition(sprite.x, sprite.y + ROOKIE_SIZE / 2 + 3);
-    rookie.shadow.setScale(grounded ? 1 : 0.55, grounded ? 1 : 0.7);
+    rookie.left.setPosition(sprite.x - fistOff + lean, sprite.y + bob);
+    rookie.right.setPosition(sprite.x + fistOff + lean, sprite.y - bob);
+    rookie.shadow.setPosition(sprite.x, sprite.y + (sprite.displayHeight || ROOKIE_SIZE) / 2 + 3);
+    rookie.shadow.setScale(grounded ? (rookie.scale || 1) : 0.55, grounded ? 1 : 0.7);
     rookie.shadow.setAlpha(grounded ? 0.4 : 0.16);
     paintRookieFlash(rookie);
     paintGearTelegraph(rookie);
@@ -7750,14 +7777,15 @@
     }
     const dx = (player.x - rookie.sprite.x) * rookie.dir;
     const dy = Math.abs(player.y - rookie.sprite.y);
-    return dx > -12 && dx < GEAR_ROOKIE_HIT_RANGE && dy < (PLAYER_SIZE + ROOKIE_SIZE) / 2;
+    const reach = GEAR_ROOKIE_HIT_RANGE * (rookie.scale || 1);
+    return dx > -12 && dx < reach && dy < (PLAYER_SIZE + ROOKIE_SIZE * (rookie.scale || 1)) / 2;
   }
 
   function beginGearSwing(rookie) {
     rookie.attack = "swing";
     rookie.swingMs = GEAR_ROOKIE_SWING_MS;
     rookie.didHit = true;
-    const dmg = gearSwingDamage(rookie.chargeRatio);
+    const dmg = Math.round(gearSwingDamage(rookie.chargeRatio) * (rookie.damageMul || 1));
     rookie.lastSwingDamage = dmg;
     if (gearHitsPlayer(rookie)) {
       hurt(rookie.sprite.x, dmg);
@@ -7876,10 +7904,12 @@
     rookie.sprite.setData("air", rookie.air || "");
   }
 
+  function rookieHalf(rookie) {
+    return (ROOKIE_SIZE * (rookie.scale || 1)) / 2;
+  }
+
   function squaresTouch() {
     const pad = FIST_GAP + FIST_RADIUS + ROOKIE_FIST_GAP + ROOKIE_FIST_RADIUS;
-    const halfW = (PLAYER_SIZE + ROOKIE_SIZE) / 2 + pad;
-    const halfH = (PLAYER_SIZE + ROOKIE_SIZE) / 2;
     for (let i = 0; i < rookies.length; i += 1) {
       if (rookies[i].state !== "live") {
         continue;
@@ -7892,8 +7922,12 @@
         continue;
       }
       const sprite = rookies[i].sprite;
+      const half = rookieHalf(rookies[i]);
+      const halfW = (PLAYER_SIZE / 2) + half + pad;
+      const halfH = (PLAYER_SIZE / 2) + half;
       if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        const damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
+        let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
+        damage = Math.round(damage * (rookies[i].damageMul || 1));
         return { x: sprite.x, damage: damage };
       }
     }
@@ -7951,6 +7985,16 @@
   }
 
   function respawnPlayer() {
+    if (boss && boss.started && !boss.beaten) {
+      const doorCp = arenaCheckpoint();
+      if (doorCp) {
+        respawnX = doorCp.x;
+        respawnTop = doorCp.platformTop;
+        if (doorCp.index > activeCp) {
+          activeCp = doorCp.index;
+        }
+      }
+    }
     health = MAX_HEALTH;
     spikeTouching = false;
     spikeTickMs = 0;
@@ -8453,6 +8497,8 @@
       writeUnlocked(4);
     } else if (activeFloor === 4) {
       writeUnlocked(5);
+    } else if (activeFloor === 5) {
+      writeUnlocked(6);
     } else if (activeFloor === 6) {
       writeUnlocked(6);
     }
@@ -8609,6 +8655,19 @@
     } else if (activeFloor === 4) {
       addResultsButton(scene, 140, buttonY, 220, "Continue to Floor 5", "continue-floor-5", 90, function () {
         continueToFloor5(scene);
+      });
+      addResultsButton(scene, 390, buttonY, 150, "Play again", "play-again", 90, function () {
+        restartPlay(scene);
+      });
+      addResultsButton(scene, 590, buttonY, 170, "Leaderboard", "results-board-open", 90, function () {
+        openResultsBoard(scene);
+      });
+      addResultsButton(scene, 800, buttonY, 130, "Title", "results-title-button", 90, function () {
+        leaveToTitle(scene);
+      });
+    } else if (activeFloor === 5) {
+      addResultsButton(scene, 140, buttonY, 220, "Continue to Floor 6", "continue-floor-6", 90, function () {
+        continueToFloor6(scene);
       });
       addResultsButton(scene, 390, buttonY, 150, "Play again", "play-again", 90, function () {
         restartPlay(scene);
@@ -8813,7 +8872,7 @@
   }
 
   function addSpikes(scene) {
-    const rows = activeFloor === 6 ? (f6Built ? f6Built.spikes : []) : activeFloor === 5 && f5Built ? f5Built.spikes : activeFloor === 4 && f4Built ? f4Built.spikes : activeFloor === 3 && f3Built ? f3Built.spikes : (f2Built ? f2Built.spikes : null);
+    const rows = activeFloor === 6 && f6Built ? f6Built.spikes : activeFloor === 5 && f5Built ? f5Built.spikes : activeFloor === 4 && f4Built ? f4Built.spikes : activeFloor === 3 && f3Built ? f3Built.spikes : (activeFloor === 2 && f2Built ? f2Built.spikes : null);
     if (!rows) {
       return;
     }
@@ -9808,12 +9867,8 @@
       heldGun.setAlpha(alpha);
     }
     paintTouchButtons();
-    if (playerInLift()) {
-      if (activeFloor === 5) {
-        continueToFloor6(scene);
-      } else if (activeFloor !== 6) {
-        showEnding(scene);
-      }
+    if (playerInLift() && activeFloor !== 6) {
+      showEnding(scene);
     }
     recoverPlayerWalls(delta, true);
     if (checkpointSafeMs > 0) {
@@ -10158,7 +10213,7 @@
 
   function placementOverlaps() {
     const problems = [];
-    const groundSpikes = activeFloor === 3 && f3Built ? f3Built.spikes : activeFloor === 2 && f2Built ? f2Built.spikes : [];
+    const groundSpikes = activeFloor === 6 && f6Built ? (f6Built.spikes || []) : activeFloor === 3 && f3Built ? f3Built.spikes : activeFloor === 2 && f2Built ? f2Built.spikes : [];
     for (let i = 0; i < CABINETS.length; i += 1) {
       const cab = CABINETS[i];
       const box = {
@@ -11423,6 +11478,8 @@
     updateAmmoHud: updateAmmoHud,
     applyTouchVisibility: applyTouchVisibility,
     hurt: hurt,
+    get paused() { return gamePaused; },
+    get ended() { return ended; },
     spawnRookie: spawnRookie,
     hideBossBar: hideBossBar,
     updateBossBar: updateBossBar,

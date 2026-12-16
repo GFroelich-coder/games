@@ -112,7 +112,7 @@
         { x: 180, platformTop: G },
         { x: 2400, platformTop: G },
         { x: 4600, platformTop: G },
-        { x: 6900, platformTop: G }
+        { x: 6900, platformTop: G, arena: true }
       ],
       kittens: [
         { x: 1280, platformTop: high, spot: "shelf" },
@@ -199,28 +199,7 @@
     const run = ensureRuntime();
     VX.textures.makeRhombusGun(scene);
     VX.textures.makeRhombusBolt(scene);
-    run.crushers = [];
-    for (let i = 0; i < layout.crushers.length; i += 1) {
-      const x = layout.crushers[i];
-      const homeY = C.GROUND_TOP - C.CRUSHER_HANG - C.CRUSHER_H / 2;
-      const body = scene.add.rectangle(x, homeY, C.CRUSHER_W, C.CRUSHER_H, 0x3a4250, 1);
-      body.setStrokeStyle(4, 0xc5ced8, 1);
-      body.setDepth(6);
-      body.setName("crusher");
-      const lamp = scene.add.circle(x, homeY - C.CRUSHER_H / 2 + 10, 6, 0x5a1820, 1);
-      lamp.setDepth(7);
-      lamp.setName("crusher-lamp");
-      run.crushers.push({
-        x: x,
-        y: homeY,
-        homeY: homeY,
-        body: body,
-        lamp: lamp,
-        state: "up",
-        timer: 0,
-        struck: false
-      });
-    }
+    run.crushers = placeCrushers(scene, layout.crushers);
     run.lasers = [];
     for (let i = 0; i < layout.lasers.length; i += 1) {
       const x = layout.lasers[i];
@@ -389,13 +368,38 @@
     crusher.body.setData("state", crusher.state);
   }
 
-  function tickCrushers(delta, time) {
-    const run = runtime;
-    if (!run) {
+  function placeCrushers(scene, xs) {
+    const list = [];
+    for (let i = 0; i < xs.length; i += 1) {
+      const x = xs[i];
+      const homeY = C.GROUND_TOP - C.CRUSHER_HANG - C.CRUSHER_H / 2;
+      const body = scene.add.rectangle(x, homeY, C.CRUSHER_W, C.CRUSHER_H, 0x3a4250, 1);
+      body.setStrokeStyle(4, 0xc5ced8, 1);
+      body.setDepth(6);
+      body.setName("crusher");
+      const lamp = scene.add.circle(x, homeY - C.CRUSHER_H / 2 + 10, 6, 0x5a1820, 1);
+      lamp.setDepth(7);
+      lamp.setName("crusher-lamp");
+      list.push({
+        x: x,
+        y: homeY,
+        homeY: homeY,
+        body: body,
+        lamp: lamp,
+        state: "up",
+        timer: 0,
+        struck: false
+      });
+    }
+    return list;
+  }
+
+  function tickCrusherList(list, delta, time) {
+    if (!list) {
       return;
     }
-    for (let i = 0; i < run.crushers.length; i += 1) {
-      const crusher = run.crushers[i];
+    for (let i = 0; i < list.length; i += 1) {
+      const crusher = list[i];
       if (crusher.state === "up") {
         if (playerUnder(crusher)) {
           crusher.state = "warn";
@@ -434,6 +438,14 @@
       }
       paintCrusher(crusher, time || 0);
     }
+  }
+
+  function tickCrushers(delta, time) {
+    const run = runtime;
+    if (!run) {
+      return;
+    }
+    tickCrusherList(run.crushers, delta, time);
   }
 
   function tickLasers(time) {
@@ -1458,6 +1470,8 @@
     syncFlail: syncFlail,
     markZap: markZap,
     snapshot: snapshot,
+    placeCrushers: placeCrushers,
+    tickCrusherList: tickCrusherList,
     HINT: HINT,
     RESCUED_TEXT: RESCUED_TEXT,
     CAT_LINES: CAT_LINES,

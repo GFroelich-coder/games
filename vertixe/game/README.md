@@ -2,7 +2,7 @@
 
 Entry file: `index.html`. The game opens on a title screen, then Floor 1. VertiXe can run, jump, and punch. File cabinets open with a punch. One of them holds the Black Cube Gun. Gray Rookie Squares patrol, chase, and go back to pacing if they get stuck. A health bar shows hits and slow healing. Somewhere on the floor, a kitten is hiding.
 
-The landing page Play button stays disabled. Leave `#play-vertixe` alone until the game is ready to be public.
+The landing page Play button links to this game. Floors 1 through 6 are playable.
 
 ## Try it locally
 
@@ -26,6 +26,6 @@ A Rookie falls after three punches or two cube shots. Health refills at 1 point 
 
 On a tablet, or in the browser's tablet mode, left and right buttons sit on the left. Jump sits on the right, and Punch sits in the slot just to its left. After the gun is found, Fire sits above Punch. Mouse clicks work on those buttons too.
 
-Tuning knobs are the named constants in `config.js`. The page loads `config.js`, `audio.js`, `textures.js`, `test-hook.js`, and `game.js`, in that order. They share `window.VertiXe`.
+Tuning knobs are the named constants in `config.js`. The page loads `config.js`, `audio.js`, `textures.js`, `floor4.js`, `floor5.js`, `moving-platforms.js`, `searchlight.js`, `floor6-proving.js`, `floor6.js`, `test-hook.js`, `title.js`, `gamepad.js`, and `game.js`, in that order. They share `window.VertiXe`.
 
 Story notes for builders live in `../docs/story-framework.md`. That file includes the ending. Keep those spoilers out of the game.

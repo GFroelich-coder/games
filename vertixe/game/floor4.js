@@ -135,7 +135,7 @@
         { x: 200, platformTop: G },
         { x: 2700, platformTop: G },
         { x: 5600, platformTop: G },
-        { x: 8200, platformTop: G }
+        { x: 8200, platformTop: G, arena: true }
       ],
       // One spot is chosen each run. The first sits on a bounce-pad shelf.
       kittens: [
@@ -269,18 +269,10 @@
     run.hud.setText("DNA Keys: " + run.found + "/" + C.DNA_KEY_TOTAL);
   }
 
-  function spawn(scene) {
-    const layout = build();
-    const run = ensureRuntime();
-    run.pads = [];
-    run.keys = [];
-    run.found = 0;
-    run.cellOpen = false;
-    VX.textures.makeOozeIcon(scene);
-    VX.textures.makeWaveIcon(scene);
-    VX.textures.makeDrillTexture(scene);
-    for (let i = 0; i < layout.pads.length; i += 1) {
-      const spec = layout.pads[i];
+  function placePads(scene, specs) {
+    const list = [];
+    for (let i = 0; i < specs.length; i += 1) {
+      const spec = specs[i];
       const base = scene.add.rectangle(spec.x, spec.top - 6, spec.w, 12, 0x14301c, 1);
       base.setStrokeStyle(2, 0x7dff6a, 1);
       base.setDepth(3);
@@ -289,7 +281,7 @@
       spring.setStrokeStyle(2, 0xe8ffb0, 0.9);
       spring.setDepth(4);
       spring.setName("bounce-spring");
-      run.pads.push({
+      list.push({
         x: spec.x,
         top: spec.top,
         w: spec.w,
@@ -299,6 +291,19 @@
         cool: 0
       });
     }
+    return list;
+  }
+
+  function spawn(scene) {
+    const layout = build();
+    const run = ensureRuntime();
+    run.pads = placePads(scene, layout.pads);
+    run.keys = [];
+    run.found = 0;
+    run.cellOpen = false;
+    VX.textures.makeOozeIcon(scene);
+    VX.textures.makeWaveIcon(scene);
+    VX.textures.makeDrillTexture(scene);
     for (let i = 0; i < layout.keys.length; i += 1) {
       const spec = layout.keys[i];
       const y = spec.platformTop - 28;
@@ -463,14 +468,13 @@
     }
   }
 
-  function tryPads(delta) {
-    const player = bridge.player;
-    const run = ensureRuntime();
-    if (!player || !player.body) {
+  function tickPadList(list, delta) {
+    const player = bridge && bridge.player;
+    if (!player || !player.body || !list) {
       return;
     }
-    for (let i = 0; i < run.pads.length; i += 1) {
-      const pad = run.pads[i];
+    for (let i = 0; i < list.length; i += 1) {
+      const pad = list[i];
       if (pad.cool > 0) {
         pad.cool = Math.max(0, pad.cool - delta);
       }
@@ -486,8 +490,8 @@
       return;
     }
     const feet = player.body.bottom;
-    for (let i = 0; i < run.pads.length; i += 1) {
-      const pad = run.pads[i];
+    for (let i = 0; i < list.length; i += 1) {
+      const pad = list[i];
       if (pad.cool > 0) {
         continue;
       }
@@ -506,6 +510,11 @@
       bridge.playSound("bounce");
       return;
     }
+  }
+
+  function tryPads(delta) {
+    const run = ensureRuntime();
+    tickPadList(run.pads, delta);
   }
 
   function tickBubbles(delta) {
@@ -1101,6 +1110,8 @@
     driveClone: driveClone,
     summon: summon,
     snapshot: snapshot,
+    placePads: placePads,
+    tickPadList: tickPadList,
     HINT: HINT,
     TALK_MS: TALK_MS,
     RESCUED_TEXT: RESCUED_TEXT,

@@ -21,7 +21,7 @@
   var PHASE3_LINE = "My antenna gets 900 bars of pure LIGHTNING. Can your phone do that?";
   var DEFEAT_LINE = "No, no, NO! My beautiful cube body... I'm shrinking!";
   var COPTER_LINE = "Ha! Nobody can stop my getaway cop—";
-  var BROTHERS_LINE = "Going somewhere, Professor? The Square Brothers are back together!";
+  var BROTHERS_LINE = "Going somewhere, Professor? The Square Siblings are back together!";
 
   var CAT_LINES = [
     "The helicopter seat is warm. I am the copilot now.",
@@ -31,7 +31,7 @@
   ];
 
   var HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: F\nWeapon rack: punch a melee and a gun, swap before the arena     Fire: hold E     Pause: P or Esc     Mute: M     Music: N";
-  var RESCUED_TEXT = "The Square Brothers stopped Professor Cube!";
+  var RESCUED_TEXT = "The Square Siblings stopped Professor Cube!";
 
   var MELEE = [
     { kind: "fists", label: "Fists" },
@@ -48,6 +48,9 @@
 
   function install(next) {
     bridge = next;
+    if (VX.floor6Proving) {
+      VX.floor6Proving.install(next);
+    }
   }
 
   function ground(x, w) {
@@ -74,13 +77,15 @@
   }
 
   function makeLayout() {
-    var door = 2580;
+    var proving = VX.floor6Proving.build();
+    var door = proving.door;
     var arenaLeft = door + C.BOSS_DOOR_W + 30;
     var arenaRight = arenaLeft + 1360;
     var liftX = arenaRight + 90;
     var world = liftX + 160;
     var heliX = arenaRight - 220;
-    var plats = [
+    var shift = door - 2580;
+    var basePlats = [
       { x: 3040, y: 945, w: 120 },
       { x: 3240, y: 955, w: 110 },
       { x: 3460, y: 935, w: 120 },
@@ -95,17 +100,26 @@
       { x: 3420, y: 715, w: 100 },
       { x: 3640, y: 690, w: 130 }
     ];
+    var plats = [];
+    var i;
+    for (i = 0; i < basePlats.length; i += 1) {
+      plats.push({
+        x: basePlats[i].x + shift,
+        y: basePlats[i].y,
+        w: basePlats[i].w
+      });
+    }
     var solids = [ground(0, world)];
-    solids.push(shelf(330, 924, 150));
-    solids.push(shelf(850, 930, 150));
-    solids.push(shelf(1160, 928, 160));
-    for (var i = 0; i < plats.length; i += 1) {
+    for (i = 0; i < proving.solids.length; i += 1) {
+      solids.push(proving.solids[i]);
+    }
+    for (i = 0; i < plats.length; i += 1) {
       solids.push(shelf(plats[i].x, plats[i].y, plats[i].w));
     }
     return {
-      phase2: 1100,
-      phase3: 1800,
-      bossCp: 2500,
+      phase2: proving.zones[1].origin,
+      phase3: proving.zones[3].origin,
+      bossCp: proving.arenaCp,
       door: door,
       arenaLeft: arenaLeft,
       arenaRight: arenaRight,
@@ -114,35 +128,18 @@
       heliX: heliX,
       bossX: arenaLeft + 200,
       high: 924,
+      rackX: proving.rackX,
       platforms: plats,
       haven: plats[plats.length - 1],
       solids: solids,
-      cabinets: [
-        { x: 300, platformTop: C.GROUND_TOP, kind: "heal" },
-        { x: 1300, platformTop: C.GROUND_TOP, kind: "upgrade" },
-        { x: 1700, platformTop: C.GROUND_TOP, kind: "ammo", ammo: 8 }
-      ],
-      rookies: [
-        { x: 520, platformTop: C.GROUND_TOP, kind: "rookie" },
-        { x: 760, platformTop: C.GROUND_TOP, kind: "junior" },
-        { x: 920, platformTop: 930, kind: "power-junior" },
-        { x: 1420, platformTop: C.GROUND_TOP, kind: "gear" },
-        { x: 1600, platformTop: C.GROUND_TOP, kind: "power" }
-      ],
-      checkpoints: [
-        { x: 180, platformTop: C.GROUND_TOP },
-        { x: 1100, platformTop: C.GROUND_TOP },
-        { x: 2500, platformTop: C.GROUND_TOP }
-      ],
-      kittens: [
-        { x: 400, platformTop: 924, spot: "dish" },
-        { x: 980, platformTop: C.GROUND_TOP, spot: "sign" },
-        { x: 1240, platformTop: 928, spot: "vent" },
-        { x: 1780, platformTop: C.GROUND_TOP, spot: "helipad" }
-      ],
-      hanging: [],
+      cabinets: proving.cabinets,
+      rookies: proving.rookies,
+      checkpoints: proving.checkpoints,
+      kittens: proving.kittens,
+      hanging: proving.hanging,
       gears: [],
-      spikes: []
+      spikes: proving.spikes,
+      proving: proving
     };
   }
 
@@ -155,6 +152,9 @@
 
   function reset() {
     runtime = null;
+    if (VX.floor6Proving) {
+      VX.floor6Proving.reset();
+    }
   }
 
   function blankSlot() {
@@ -517,7 +517,7 @@
   function addRack(scene, layout) {
     var run = ensureRuntime();
     var y = C.GROUND_TOP - 44;
-    var x0 = 2080;
+    var x0 = layout.rackX || 2080;
     var step = 62;
     var list = [];
     var i;
@@ -598,7 +598,7 @@
     });
     title.setDepth(5);
     title.setName("floor-title");
-    var note = scene.add.text(48, 822, "Night on the roof. Punch the weapon rack, then climb the floating platforms.", {
+    var note = scene.add.text(48, 822, "Five rooftop drills, then the weapon rack. Hide under cover when the searchlight sweeps.", {
       fontFamily: C.FONT,
       fontSize: "16px",
       color: "#d5deea"
@@ -611,6 +611,9 @@
     professor.setVisible(false);
     professor.setName("ultimate-professor");
     run.professor = professor;
+    if (VX.floor6Proving) {
+      VX.floor6Proving.spawn(scene);
+    }
   }
 
   function syncFlail(extend) {
@@ -728,6 +731,9 @@
   function tick(scene, delta, time) {
     if (!bridge || bridge.activeFloor !== 6) {
       return;
+    }
+    if (VX.floor6Proving) {
+      VX.floor6Proving.tick(scene, delta, time || 0);
     }
     supportPlatforms();
     pulseUpgrade(time || 0);

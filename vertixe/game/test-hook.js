@@ -831,10 +831,29 @@
         return node && node.text ? node.text : "";
       },
       audit: function () {
-        return api.auditActiveLevel();
+        const first = api.auditActiveLevel();
+        this.bootFloor(2);
+        const second = api.auditActiveLevel();
+        const problems = (first.problems || []).concat(second.problems || []);
+        const upgrade = (api.CABINETS || []).filter(function (cab) {
+          return cab.kind === "upgrade";
+        })[0];
+        if (upgrade && upgrade.x >= 2066 && upgrade.x <= 2144) {
+          problems.push("floor 2 upgrade cabinet is still on the spike row at " + upgrade.x);
+        }
+        return {
+          floor: first.floor,
+          floor2: second.floor,
+          problems: problems,
+          height: first.height,
+          door: !!(first.door && second.door),
+          upgradeX: upgrade ? upgrade.x : 0
+        };
       },
       bootFloor: function (id) {
         api.route.active = false;
+        // scene.start is queued. Step until the new player has stayed
+        // the same sprite for two frames, so a restart is finished.
         this.startFloor(id);
         if (!api.route._slept) {
           this.game.loop.sleep();
@@ -842,11 +861,22 @@
           api.route._time = 0;
         }
         const dt = 1000 / 60;
-        for (let i = 0; i < 40 && !api.player; i += 1) {
+        let stable = null;
+        let stableCount = 0;
+        for (let i = 0; i < 50; i += 1) {
           api.route._time += dt;
           this.game.step(api.route._time, dt);
+          if (api.player && api.player.body && api.player === stable) {
+            stableCount += 1;
+            if (stableCount >= 2) {
+              break;
+            }
+          } else {
+            stable = api.player;
+            stableCount = 0;
+          }
         }
-        return !!api.player;
+        return !!(api.player && api.player.body);
       },
       startRoute: function () {
         api.route.active = true;
@@ -2476,7 +2506,7 @@
           check(this.boardNodes().some(function (node) { return node.text === "Floor 5"; }), "leaderboard display");
           check(this.bootFloor(4), "return to floor 4");
           api.showEnding(api.player.scene);
-          check(api.readUnlocked() === 5, "beating floor 4 unlocks floor 5");
+          check(api.readUnlocked() >= 5, "beating floor 4 unlocks floor 5");
           window.localStorage.setItem(cfg.UNLOCK_KEY, "5");
           this.goTitle();
           this.step(20);
@@ -2486,6 +2516,7 @@
             this.openLevels();
             this.step(2);
             check(this.floorLabel(4) === "Floor 5: Cube Citadel", "level select " + this.floorLabel(4));
+            check(this.floorLabel(5).indexOf("Floor 6") === 0, "level select floor 6 " + this.floorLabel(5));
             const boxOf = function (node) {
               if (!node || typeof node.getBounds !== "function") {
                 return null;
@@ -2495,7 +2526,7 @@
             };
             const shellNode = title.children.getByName("panel-shell");
             const shell = boxOf(shellNode);
-            const names = ["levels-heading", "levels-note", "play-start", "level-floor-1", "level-floor-2", "level-floor-3", "level-floor-4", "level-floor-5", "back-levels"];
+            const names = ["levels-heading", "levels-note", "play-start", "level-floor-1", "level-floor-2", "level-floor-3", "level-floor-4", "level-floor-5", "level-floor-6", "back-levels"];
             const boxes = [];
             if (shell) {
               const pad = 8;
@@ -2532,6 +2563,21 @@
               check(false, "play panel shell missing");
             }
           }
+          check(this.bootFloor(5), "floor 5 results boot");
+          if (api.lift) {
+            api.lift.open = true;
+          }
+          window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
+          stand(api.LIFT_X + 29, cfg.GROUND_TOP - 60);
+          this.step(12);
+          const liftTitle = api.player.scene.children.getByName("results-title");
+          check(liftTitle && liftTitle.text === "Floor 5 Complete!", "floor 5 lift results " + (liftTitle && liftTitle.text));
+          api.naming = true;
+          api.nameSaved = false;
+          api.nameEntry = "CITADEL";
+          api.submitName();
+          const liftRows = api.readLeaderboard();
+          check(liftRows.length > 0 && liftRows[0].floor === 5, "floor 5 lift saved a score");
           for (let floor = 1; floor <= 5; floor += 1) {
             check(this.bootFloor(floor), "recheck floor " + floor);
             check(window.VertiXeTest.state().floor === floor, "recheck state " + floor);
@@ -2596,7 +2642,7 @@
           check(F.LINES.phase3 === "My antenna gets 900 bars of pure LIGHTNING. Can your phone do that?", "phase 3 line");
           check(F.LINES.defeat === "No, no, NO! My beautiful cube body... I'm shrinking!", "defeat line");
           check(F.LINES.copter === "Ha! Nobody can stop my getaway cop—", "copter line");
-          check(F.LINES.brothers === "Going somewhere, Professor? The Square Brothers are back together!", "brothers line");
+          check(F.LINES.brothers === "Going somewhere, Professor? The Square Siblings are back together!", "siblings line");
           check(F.CAT_LINES.length === 4, "cat lines");
           check(this.bootFloor(5), "floor 5 boot");
           check(api.boss && api.boss.kind === "titan", "titan missing");
@@ -2612,8 +2658,24 @@
             }
           }
           check(fled && this.state().liftOpen === true, "floor 5 lift did not open");
+          window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
           stand(api.LIFT_X + 29, cfg.GROUND_TOP - 60);
-          this.step(8);
+          this.step(12);
+          const floor5Results = sceneOf().children.getByName("results-title");
+          check(floor5Results && floor5Results.text === "Floor 5 Complete!", "floor 5 results " + (floor5Results && floor5Results.text));
+          api.nameEntry = "LIFT5";
+          api.nameSaved = false;
+          if (!api.naming) {
+            api.naming = true;
+          }
+          api.submitName();
+          const liftSaved = api.readLeaderboard();
+          check(liftSaved.length > 0 && liftSaved[0].floor === 5 && liftSaved[0].name === "LIFT5", "floor 5 lift saved a score");
+          const go6 = sceneOf().children.getByName("continue-floor-6");
+          check(!!go6, "continue to floor 6");
+          if (go6 && go6.getData("resultsAction")) {
+            go6.getData("resultsAction")();
+          }
           for (let i = 0; i < 30 && this.state().floor !== 6; i += 1) {
             this.step(2);
           }
@@ -2837,6 +2899,158 @@
           const bossPat = api.musicPattern("boss");
           check(levelPat.night && bossPat.epic && bossPat.bpm > levelPat.bpm && levelPat.melody === bossPat.melody, "roof music");
           check(levelPat.bpm === 96 && bossPat.bpm === 164, "roof bpm " + levelPat.bpm + "/" + bossPat.bpm);
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditFloor6Proving: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        const stand = function (x, y) {
+          api.facing = 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        const overlap = function (a, b) {
+          const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          return x > 1 && y > 1;
+        };
+        try {
+          check(this.bootFloor(6), "floor 6 boot");
+          const built = api.f6Built;
+          const proving = built && built.proving;
+          check(!!proving, "proving layout");
+          check(built.door / cfg.VIEW_WIDTH >= 17, "length " + Math.round(built.door / cfg.VIEW_WIDTH * 10) / 10 + " screens");
+          check(proving.zones.length === 5, "zones " + proving.zones.length);
+          check(proving.minibosses.length === 5, "mini-bosses");
+          check(api.checkpoints.length === 6, "checkpoints " + api.checkpoints.length);
+          check(api.checkpoints.some(function (cp) { return cp.arena && Math.abs(cp.x - proving.arenaCp) < 2; }), "arena door checkpoint");
+          const lights = window.VertiXe.searchlight.list();
+          check(lights.length === 2, "searchlight count " + lights.length);
+          check(lights.length === 2 && lights[0].zone === 2 && lights[1].zone === 4, "searchlight zones");
+          const elsewhere = lights.some(function (light) { return light.zone !== 2 && light.zone !== 4; });
+          check(!elsewhere, "searchlight outside zones 2 and 4");
+          for (let i = 0; i < lights.length; i += 1) {
+            const shades = lights[i].shadows.slice().sort(function (a, b) { return a.x - b.x; });
+            check(shades.length >= 4, "covers in zone " + lights[i].zone);
+            for (let s = 1; s < shades.length; s += 1) {
+              const gap = shades[s].x - (shades[s - 1].x + shades[s - 1].w);
+              check(gap > 16 && gap <= lights[i].reach, "cover gap " + gap + " in zone " + lights[i].zone);
+            }
+          }
+          if (lights.length && lights[0].shadows.length) {
+            const openX = lights[0].shadows[0].x + lights[0].shadows[0].w + 50;
+            window.VertiXe.searchlight.setSpot(0, openX);
+            stand(openX, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            api.health = 200;
+            api.invincibleTimer = 0;
+            window.VertiXe.searchlight.tick(0);
+            check(200 - api.health === 15, "uncovered searchlight damage " + api.health);
+            const shade = lights[0].shadows[0];
+            const safeX = shade.x + shade.w / 2;
+            window.VertiXe.searchlight.setSpot(0, safeX);
+            stand(safeX, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            const coveredHp = api.health;
+            api.invincibleTimer = 0;
+            window.VertiXe.searchlight.tick(0);
+            check(api.health === coveredHp, "covered player was hurt");
+          } else {
+            check(false, "no searchlight to simulate");
+          }
+          const plats = window.VertiXe.movingPlatforms.list();
+          check(plats.some(function (plat) { return plat.axis === "x"; }), "horizontal platform");
+          check(plats.some(function (plat) { return plat.axis === "y"; }), "vertical platform");
+          const ride = plats.filter(function (plat) { return plat.axis === "x"; })[0];
+          stand(ride.x, ride.top - cfg.PLAYER_SIZE / 2);
+          const x0 = api.player.x;
+          const deck0 = ride.x;
+          window.VertiXe.movingPlatforms.preupdate(500);
+          const moved = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "x" && plat.zone === ride.zone; })[0];
+          check(Math.abs((api.player.x - x0) - (moved.x - deck0)) < 1.5, "player did not ride the platform");
+          check(Math.abs(api.player.x - x0) > 4, "platform did not move");
+          const named = { ADVANCED: "rookie", "ADVANCED GEAR": "gear", "ADVANCED POWER": "power" };
+          Object.keys(named).forEach(function (name) {
+            const spec = proving.minibosses.filter(function (row) { return row.name === name; })[0];
+            check(!!spec, "missing " + name);
+            if (!spec) {
+              return;
+            }
+            check(spec.baseKind === named[name] && spec.kind === named[name], name + " base " + spec.baseKind);
+            check(spec.hp > cfg.ROOKIE_MAX_HP && spec.hpMul > 1, name + " hp " + spec.hp);
+            check(spec.speedMul > 1, name + " speed " + spec.speedMul);
+            check(spec.damageMul > 1, name + " damage " + spec.damageMul);
+            const live = api.rookies.filter(function (rookie) { return rookie.miniName === name && rookie.state === "live"; })[0];
+            check(!!live, name + " was not spawned");
+            if (!live) {
+              return;
+            }
+            check(live.hp === spec.hp && live.haste === spec.speedMul && live.damageMul === spec.damageMul, name + " live stats");
+            check(Math.abs(live.sprite.displayWidth / cfg.ROOKIE_SIZE - 1.8) < 0.25, name + " size " + live.sprite.displayWidth);
+            check(!!api.player.scene.children.getByName("mini-boss-label"), "name label");
+          });
+          const hazards = [];
+          proving.spikes.forEach(function (spike) {
+            hazards.push({ x: spike.x, y: cfg.GROUND_TOP - cfg.SPIKE_H, w: spike.w, h: cfg.SPIKE_H + 8 });
+          });
+          proving.hanging.forEach(function (spike) {
+            hazards.push({ x: spike.x, y: spike.y, w: spike.w, h: spike.h });
+          });
+          proving.panels.forEach(function (panel) {
+            hazards.push({ x: panel.x, y: cfg.GROUND_TOP - 12, w: panel.w, h: 16 });
+          });
+          const bodies = [];
+          proving.cabinets.forEach(function (cab) {
+            bodies.push({ name: cab.kind, x: cab.x - cfg.CABINET_W / 2, y: cab.platformTop - cfg.CABINET_H, w: cfg.CABINET_W, h: cfg.CABINET_H });
+          });
+          proving.checkpoints.forEach(function (cp) {
+            bodies.push({ name: "checkpoint", x: cp.x - 18, y: cp.platformTop - 70, w: 36, h: 70 });
+          });
+          proving.covers.forEach(function (cover) {
+            bodies.push({ name: "cover", x: cover.x, y: cover.y, w: cover.w, h: cover.h });
+          });
+          for (let b = 0; b < bodies.length; b += 1) {
+            for (let h = 0; h < hazards.length; h += 1) {
+              check(!overlap(bodies[b], hazards[h]), bodies[b].name + " overlaps a hazard at " + Math.round(bodies[b].x));
+            }
+          }
+          const levelProblems = api.auditActiveLevel().problems || [];
+          check(levelProblems.length === 0, "level audit " + levelProblems.join(" | "));
+          proving.minibosses.forEach(function (spec) {
+            const live = api.rookies.filter(function (rookie) { return rookie.miniZone === spec.zone && rookie.state === "live"; })[0];
+            check(!!live, "mini missing in zone " + spec.zone);
+            if (live) {
+              api.beginDefeat(live);
+            }
+          });
+          window.VertiXe.floor6Proving.tick(api.player.scene, 40, 0);
+          const opened = window.VertiXe.floor6Proving.snapshot().gates;
+          check(opened.length === 5 && opened.every(function (gate) { return gate.open; }), "a gate stayed shut");
+          check(this.bootFloor(6), "boss respawn boot");
+          const arena = api.checkpoints.filter(function (cp) { return cp.arena; })[0];
+          api.boss.started = true;
+          api.boss.hp = 400;
+          api.health = 1;
+          api.invincibleTimer = 0;
+          api.hurt(api.player.x + 30, 80);
+          check(Math.abs(api.player.x - arena.x) < 12, "respawned at " + Math.round(api.player.x) + " not " + arena.x);
+          check(api.boss.hp === api.boss.maxHp && api.boss.started === false, "boss reset " + api.boss.hp + " started " + api.boss.started);
           check(errors.length === 0, "console errors: " + errors.join(" | "));
         } finally {
           console.error = origErr;
