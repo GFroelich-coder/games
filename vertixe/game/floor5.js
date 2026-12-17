@@ -1255,6 +1255,9 @@
         clearCracks();
         spawnShock(scene);
         bridge.playSound("thud");
+        if (window.VertiXe.fx) {
+          window.VertiXe.fx.slam(scene);
+        }
       }
       return;
     }

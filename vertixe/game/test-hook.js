@@ -3425,6 +3425,280 @@
           }
         }
         return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoins: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        try {
+          const all = window.VertiXe.sideRooms.allCoins();
+          check(all.length === 16, "coin total " + all.length);
+          const expect = { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 1 };
+          const seen = {};
+          for (let i = 0; i < all.length; i += 1) {
+            check(!seen[all[i].id], "duplicate coin " + all[i].id);
+            seen[all[i].id] = true;
+          }
+          for (let floor = 1; floor <= 6; floor += 1) {
+            check(this.bootFloor(floor), "boot floor " + floor);
+            const report = window.VertiXe.coins.checkLive();
+            check(report.count === expect[floor], "floor " + floor + " count " + report.count);
+            check(report.ok, "floor " + floor + " " + (report.problems || []).join(" | "));
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditMedals: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const M = window.VertiXe.medals;
+        for (let floor = 1; floor <= 6; floor += 1) {
+          check(M.target(floor) > 0, "missing target " + floor);
+        }
+        check(M.target(1) < M.target(2) && M.target(4) < M.target(6), "targets should follow floor length");
+        const perfect = M.judge({ floor: 1, elapsedMs: 1000, deaths: 0, hen: true, got: 3, total: 3 });
+        check(perfect.time && perfect.nodeath && perfect.hen && perfect.coins, "perfect run " + JSON.stringify(perfect));
+        const slow = M.judge({ floor: 1, elapsedMs: M.target(1) + 1, deaths: 0, hen: true, got: 3 });
+        check(!slow.time && slow.nodeath && slow.hen && slow.coins, "slow run still has the other medals");
+        const messy = M.judge({ floor: 6, elapsedMs: 10, deaths: 2, hen: false, got: 0, total: 1 });
+        check(messy.time && !messy.nodeath && !messy.hen && !messy.coins, "messy roof " + JSON.stringify(messy));
+        const edge = M.judge({ floor: 4, elapsedMs: M.target(4), deaths: 0, hen: false, got: 2, total: 3 });
+        check(edge.time && edge.nodeath && !edge.hen && !edge.coins, "exact target and partial coins");
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditSave: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const P = window.VertiXe.progress;
+        const M = window.VertiXe.medals;
+        const key = P.KEY;
+        let previous = null;
+        try {
+          previous = window.localStorage.getItem(key);
+        } catch (err) {
+          previous = null;
+        }
+        try {
+          P.forceMemory(false);
+          P.debugReset();
+          const earned = M.judge({ floor: 2, elapsedMs: 120000, deaths: 0, hen: true, got: 3, total: 3 });
+          P.commitRun({ floor: 2, elapsedMs: 120000, hen: true, coinIds: ["f2-line", "f2-nook", "f2-pipe"], medals: earned });
+          P.reload();
+          const again = P.snapshot();
+          const row = again.floors["2"];
+          check(row.bestMs === 120000, "best time " + row.bestMs);
+          check(row.hen === true && row.medals.hen && row.medals.coins && row.medals.time && row.medals.nodeath, "medals saved");
+          check(row.coins.length === 3, "coins saved " + row.coins.length);
+          P.commitRun({ floor: 2, elapsedMs: 200000, hen: false, coinIds: ["f2-line"], medals: { time: false, nodeath: false, hen: false, coins: false } });
+          check(P.floor(2).bestMs === 120000, "slower run kept the best time");
+          check(P.floor(2).hen === true, "hen stayed found");
+          P.forceMemory(true);
+          P.debugReset();
+          let threw = false;
+          const orig = window.localStorage.setItem;
+          window.localStorage.setItem = function () {
+            throw new Error("storage blocked");
+          };
+          try {
+            P.forceMemory(false);
+            P.commitRun({ floor: 1, elapsedMs: 5000, hen: true, coinIds: ["f1-yard"], medals: { time: true, nodeath: true, hen: true, coins: false } });
+          } catch (err) {
+            threw = true;
+          }
+          window.localStorage.setItem = orig;
+          check(!threw, "save threw when storage was blocked");
+          check(P.floor(1).hen === true, "memory fallback kept the hen");
+          P.forceMemory(true);
+          P.debugReset();
+          P.commitRun({ floor: 3, elapsedMs: 8000, hen: false, coinIds: ["f3-catwalk"], medals: { time: true, nodeath: true, hen: false, coins: false } });
+          const mem = P.snapshot();
+          P.reload();
+          check(P.snapshot().floors["3"].bestMs === mem.floors["3"].bestMs, "memory round trip");
+        } finally {
+          P.forceMemory(false);
+          try {
+            if (previous == null) {
+              window.localStorage.removeItem(key);
+            } else {
+              window.localStorage.setItem(key, previous);
+            }
+          } catch (err) {
+            // The page can keep playing from memory.
+          }
+          P.reload();
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditJuice: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const P = window.VertiXe.progress;
+        const previous = P.shakeOn();
+        try {
+          check(this.bootFloor(1), "juice boot");
+          const scene = api.player.scene;
+          const cam = scene.cameras.main;
+          let calls = 0;
+          const orig = cam.shake.bind(cam);
+          cam.shake = function () {
+            calls += 1;
+            return orig.apply(cam, arguments);
+          };
+          P.setShake(false);
+          window.VertiXe.juice.slam(scene);
+          window.VertiXe.juice.onHurt(scene, 22);
+          check(calls === 0, "shake ran while off (" + calls + ")");
+          window.VertiXe.juice.tick(scene, 100, 0);
+          P.setShake(true);
+          window.VertiXe.juice.slam(scene);
+          check(calls === 1, "slam did not shake (" + calls + ")");
+          window.VertiXe.juice.onHurt(scene, 20);
+          check(calls === 1, "rookie hit shook the camera");
+          window.VertiXe.juice.onHurt(scene, 22);
+          check(calls === 2, "big hit did not shake");
+          window.VertiXe.juice.tick(scene, 100, 0);
+          cam.shake = orig;
+          if (scene.physics && scene.physics.world && scene.physics.world.isPaused) {
+            scene.physics.resume();
+          }
+        } finally {
+          P.setShake(previous);
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCombo: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const C = window.VertiXe.combo;
+        C.reset();
+        check(C.kill(null, 0).text === "", "first defeat should be quiet");
+        check(C.kill(null, 1000).text === "", "second defeat should be quiet");
+        const triple = C.kill(null, 2000);
+        check(triple.streak === 3 && triple.text === "TRIPLE!", "triple " + triple.text);
+        check(C.kill(null, 4000).text === "QUAD!", "quad");
+        check(C.kill(null, 5000).text === "MEGA COMBO!", "mega");
+        const broke = C.kill(null, 5000 + C.WINDOW + 1);
+        check(broke.streak === 1 && broke.text === "", "gap should reset the chain");
+        check(C.nameFor(8) === "8-HIT COMBO!", "later callout");
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditIntercom: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const I = window.VertiXe.intercom;
+        const pools = I.pools();
+        check(pools.start.length >= 6, "start lines " + pools.start.length);
+        check(pools.checkpoint.length >= 8, "checkpoint lines " + pools.checkpoint.length);
+        check(pools.death.length >= 10, "death lines " + pools.death.length);
+        const keys = ["start", "checkpoint", "death"];
+        for (let k = 0; k < keys.length; k += 1) {
+          I.debugReset();
+          let prev = "";
+          const pool = pools[keys[k]];
+          for (let n = 0; n < pool.length * 2; n += 1) {
+            const line = I.debugNext(keys[k]);
+            check(!!line, keys[k] + " empty line");
+            check(line !== prev, keys[k] + " repeated: " + line);
+            check(pool.indexOf(line) >= 0, keys[k] + " unknown line");
+            prev = line;
+          }
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditFloor6Select: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        let savedUnlock = null;
+        try {
+          savedUnlock = window.localStorage.getItem(cfg.UNLOCK_KEY);
+        } catch (err) {
+          savedUnlock = null;
+        }
+        try {
+          window.localStorage.removeItem(cfg.UNLOCK_KEY);
+          window.localStorage.setItem(cfg.UNLOCK_KEY, "6");
+          this.goTitle();
+          this.step(12);
+          const title = this.game.scene.getScene("Title");
+          check(!!(title && title.scene.isActive()), "title missing");
+          this.openLevels();
+          this.step(2);
+          const ui = api.titleUi;
+          check(!!(ui && ui.choices && ui.choices[6] && ui.choices[6].floorId === 6), "floor 6 is not choice 6");
+          check(!!(ui.choices[7] && ui.choices[7].kind === "back"), "back button shifted");
+          check(ui.choices[6].kind === "floor", "floor 6 still locked with unlock 6");
+          const button = title.children.getByName("level-floor-6");
+          check(!!(button && button.visible && button.input && button.input.enabled), "floor 6 hit area disabled");
+          const medal = title.children.getByName("level-medal-6");
+          check(!!medal && medal.input == null, "medal text is interactive");
+          button.emit("pointerup", { button: 0, wasTouch: false });
+          this.step(8);
+          check(this.state().floor === 6, "click did not start floor 6 (" + this.state().floor + ")");
+          check(!!(api.player && api.player.body), "player did not spawn");
+          const x0 = api.player.x;
+          const keyD = api.player.scene.input.keyboard.keys[Phaser.Input.Keyboard.KeyCodes.D];
+          keyD.isDown = true;
+          this.step(10);
+          check(api.player.x > x0 + 8, "player did not move (" + api.player.x + " from " + x0 + ")");
+          keyD.isDown = false;
+          this.step(2);
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+          try {
+            if (savedUnlock == null) {
+              window.localStorage.removeItem(cfg.UNLOCK_KEY);
+            } else {
+              window.localStorage.setItem(cfg.UNLOCK_KEY, savedUnlock);
+            }
+          } catch (err) {
+            // Unlock can stay in memory for this visit.
+          }
+        }
+        return { ok: fail.length === 0, failures: fail };
       }
     };
   };
