@@ -110,7 +110,29 @@ Playing as a rescued sibling, and any multiplayer mode, are future ideas. They a
 - Sibling Mode: after the main story, replay unlocked chapters as any rescued sibling.
 
 ## Hidden Collectible: Hen-Fish
-A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required.
+A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required. Finding him on a finished run is kept in the Trophy Room album. A floor that has not been found yet shows a silhouette.
+
+## Replay rewards
+The Trophy Room is a button on the title screen. It lists every floor: four medals, the best time, Cube Coins, and Hen-Fish. Level Select shows the same facts in a short line beside each floor. Those notes are not buttons. The floor row itself is what you click.
+
+Each floor has four medals:
+- Time: finish at or under that floor's target. Targets sit in one table and follow how long the floor is. Floor 1 is 6:30, Floors 2 and 3 are 8:00, Floor 4 is 5:30, Floor 5 is 6:00, and Floor 6 is 14:00.
+- No falls: finish that run without a respawn.
+- Hen-Fish: find him on that run.
+- Coins: pick up every Cube Coin on that floor during that run.
+
+Sixteen Cube Coins are hidden on the tower. Floors 1 through 5 have three each. Floor 6 has one. Most sit in open side nooks or behind a fake wall you can walk through. One on each of the early floors is easier to spot. A coin sparkles, plays a cha-ching, and pops a counter such as COINS 2/3. Coins, medals, best times, and Hen-Fish are saved when the floor is completed. Leaving early keeps them for that attempt only. All 16 coins unlock a gold VertiXe skin. The Trophy Room can turn the skin on or off, and the results screen says ALL 16 CUBE COINS!
+
+The save is one versioned localStorage key. If the browser blocks storage, the same visit still remembers the progress in memory.
+
+## Juice and variety
+The camera shakes on a heavy hit and when a boss slams. It does not shake on an ordinary bump. Settings has Screen Shake: ON/OFF. Off stops the camera shake and leaves particles, hit-stop, and the low-health warning alone. A boss hit or a slam also freezes the action for a split second. VertiXe throws sparks when he is hit. A checkpoint he reaches throws confetti. At 25% health the screen edges pulse red. That warning is silent.
+
+Beating three or more enemies, each within about three seconds of the last, shows TRIPLE!, QUAD!, MEGA COMBO!, and so on.
+
+Professor Cube cuts in on the intercom when a floor starts, on some checkpoints, and with a roast when VertiXe falls. The jokes are silly cube puns. The same line does not play twice in a row.
+
+No new enemy is in this build. That comes later. Playing as a rescued sibling is still a future idea.
 
 ## Ending
 Ultimate Professor Cube shrinks back to his ordinary size and runs for the escape helicopter. Blockster, Edge, Quadra, and Rhombo jump in and stop him. The roof goes from night to sunrise. A victory screen shows the score and whether Hen-Fish was found, with a button back to the title.

@@ -1,0 +1,288 @@
+// Persistent replay progress. One versioned localStorage key.
+// Cube Coins, medals, best times, and Hen-Fish are written when a floor
+// is completed. Picking a coin up mid-run does not save it. Quitting
+// or dying keeps the pickup for that attempt only. A private window
+// that blocks storage still plays: the same data stays in memory.
+(function () {
+  "use strict";
+
+  var VX = window.VertiXe = window.VertiXe || {};
+  var KEY = "vertixe-progress-v1";
+  var memory = {};
+  var useMemory = false;
+  var state = null;
+
+  function blankFloor() {
+    return {
+      bestMs: null,
+      medals: { time: false, nodeath: false, hen: false, coins: false },
+      hen: false,
+      coins: []
+    };
+  }
+
+  function blank() {
+    var floors = {};
+    var f;
+    for (f = 1; f <= 6; f += 1) {
+      floors[String(f)] = blankFloor();
+    }
+    return { version: 1, shake: true, gold: false, floors: floors };
+  }
+
+  function copyFloor(src) {
+    var row = blankFloor();
+    if (!src) {
+      return row;
+    }
+    if (typeof src.bestMs === "number" && src.bestMs >= 0 && isFinite(src.bestMs)) {
+      row.bestMs = Math.round(src.bestMs);
+    }
+    var keys = ["time", "nodeath", "hen", "coins"];
+    var i;
+    for (i = 0; i < keys.length; i += 1) {
+      row.medals[keys[i]] = !!(src.medals && src.medals[keys[i]]);
+    }
+    row.hen = !!src.hen;
+    var seen = {};
+    var list = src.coins || [];
+    for (i = 0; i < list.length; i += 1) {
+      if (typeof list[i] === "string" && list[i] && !seen[list[i]]) {
+        seen[list[i]] = true;
+        row.coins.push(list[i]);
+      }
+    }
+    return row;
+  }
+
+  function normalize(raw) {
+    var data = blank();
+    if (!raw || typeof raw !== "object") {
+      return data;
+    }
+    data.shake = raw.shake !== false;
+    data.gold = !!raw.gold;
+    var f;
+    for (f = 1; f <= 6; f += 1) {
+      var src = raw.floors && raw.floors[String(f)];
+      data.floors[String(f)] = copyFloor(src);
+    }
+    if (!goldUnlocked(data)) {
+      data.gold = false;
+    }
+    return data;
+  }
+
+  function goldUnlocked(data) {
+    return uniqueCoins(data).length >= 16;
+  }
+
+  function uniqueCoins(data) {
+    var seen = {};
+    var out = [];
+    var f;
+    for (f = 1; f <= 6; f += 1) {
+      var list = data.floors[String(f)].coins;
+      var i;
+      for (i = 0; i < list.length; i += 1) {
+        if (!seen[list[i]]) {
+          seen[list[i]] = true;
+          out.push(list[i]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function readRaw() {
+    try {
+      if (useMemory) {
+        return memory[KEY] || null;
+      }
+      return window.localStorage.getItem(KEY);
+    } catch (err) {
+      useMemory = true;
+      return memory[KEY] || null;
+    }
+  }
+
+  function persist() {
+    var json = JSON.stringify(state);
+    try {
+      if (!useMemory) {
+        window.localStorage.setItem(KEY, json);
+        return true;
+      }
+    } catch (err) {
+      useMemory = true;
+    }
+    memory[KEY] = json;
+    return false;
+  }
+
+  function load() {
+    var raw = readRaw();
+    if (!raw) {
+      state = blank();
+      return state;
+    }
+    try {
+      state = normalize(JSON.parse(raw));
+    } catch (err) {
+      state = blank();
+    }
+    return state;
+  }
+
+  function ensure() {
+    if (!state) {
+      load();
+    }
+    return state;
+  }
+
+  function floor(id) {
+    var data = ensure();
+    var row = data.floors[String(id)];
+    return row || blankFloor();
+  }
+
+  function snapshot() {
+    return JSON.parse(JSON.stringify(ensure()));
+  }
+
+  function commitRun(info) {
+    var data = ensure();
+    var id = String(info.floor);
+    var row = data.floors[id] || blankFloor();
+    var earned = info.medals || {};
+    var keys = ["time", "nodeath", "hen", "coins"];
+    var i;
+    for (i = 0; i < keys.length; i += 1) {
+      if (earned[keys[i]]) {
+        row.medals[keys[i]] = true;
+      }
+    }
+    if (info.hen) {
+      row.hen = true;
+    }
+    if (typeof info.elapsedMs === "number" && info.elapsedMs >= 0 && (row.bestMs == null || info.elapsedMs < row.bestMs)) {
+      row.bestMs = Math.round(info.elapsedMs);
+    }
+    var seen = {};
+    for (i = 0; i < row.coins.length; i += 1) {
+      seen[row.coins[i]] = true;
+    }
+    var got = info.coinIds || [];
+    for (i = 0; i < got.length; i += 1) {
+      if (typeof got[i] === "string" && got[i] && !seen[got[i]]) {
+        seen[got[i]] = true;
+        row.coins.push(got[i]);
+      }
+    }
+    data.floors[id] = row;
+    if (!goldUnlocked(data)) {
+      data.gold = false;
+    }
+    persist();
+    return {
+      floor: row,
+      total: uniqueCoins(data).length,
+      gold: goldUnlocked(data),
+      justGold: goldUnlocked(data) && uniqueCoins(data).length >= 16
+    };
+  }
+
+  VX.progress = {
+    KEY: KEY,
+    load: load,
+    reload: load,
+    snapshot: snapshot,
+    floor: floor,
+    commitRun: commitRun,
+    coinTotal: function () {
+      return uniqueCoins(ensure()).length;
+    },
+    coinIds: function () {
+      return uniqueCoins(ensure()).slice();
+    },
+    goldUnlocked: function () {
+      return goldUnlocked(ensure());
+    },
+    goldOn: function () {
+      var data = ensure();
+      return !!(data.gold && goldUnlocked(data));
+    },
+    setGold: function (on) {
+      var data = ensure();
+      data.gold = !!on && goldUnlocked(data);
+      persist();
+      return data.gold;
+    },
+    toggleGold: function () {
+      var data = ensure();
+      if (!goldUnlocked(data)) {
+        data.gold = false;
+        persist();
+        return false;
+      }
+      data.gold = !data.gold;
+      persist();
+      return data.gold;
+    },
+    shakeOn: function () {
+      return ensure().shake !== false;
+    },
+    setShake: function (on) {
+      ensure().shake = !!on;
+      persist();
+      return ensure().shake;
+    },
+    // Tests. forceMemory skips localStorage. debugReset clears the save.
+    forceMemory: function (on) {
+      useMemory = !!on;
+      if (useMemory) {
+        memory[KEY] = JSON.stringify(ensure());
+      } else {
+        load();
+      }
+      return useMemory;
+    },
+    debugReset: function () {
+      state = blank();
+      try {
+        if (!useMemory) {
+          window.localStorage.removeItem(KEY);
+        }
+      } catch (err) {
+        useMemory = true;
+      }
+      delete memory[KEY];
+      if (useMemory) {
+        memory[KEY] = JSON.stringify(state);
+      }
+      return snapshot();
+    },
+    applySkin: function (player, fists) {
+      var on = VX.progress.goldOn();
+      var tint = 0xffd15a;
+      if (player && player.setTint) {
+        if (on) {
+          player.setTint(tint);
+        } else if (player.clearTint) {
+          player.clearTint();
+        }
+      }
+      var list = fists || [];
+      var i;
+      for (i = 0; i < list.length; i += 1) {
+        if (!list[i] || !list[i].setFillStyle) {
+          continue;
+        }
+        list[i].setFillStyle(on ? tint : 0xd5e2f2, 1);
+      }
+    }
+  };
+
+  load();
+})();

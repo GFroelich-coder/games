@@ -26,6 +26,6 @@ A Rookie falls after three punches or two cube shots. Health refills at 1 point 
 
 On a tablet, or in the browser's tablet mode, left and right buttons sit on the left. Jump sits on the right, and Punch sits in the slot just to its left. After the gun is found, Fire sits above Punch. Mouse clicks work on those buttons too.
 
-Tuning knobs are the named constants in `config.js`. The page loads `config.js`, `audio.js`, `textures.js`, `floor4.js`, `floor5.js`, `moving-platforms.js`, `searchlight.js`, `floor6-proving.js`, `floor6.js`, `test-hook.js`, `title.js`, `gamepad.js`, and `game.js`, in that order. They share `window.VertiXe`.
+Tuning knobs are the named constants in `config.js`. The page loads `config.js`, `audio.js`, `textures.js`, then the replay modules (`progress-save.js`, `medals.js`, `side-rooms.js`, `coins.js`, `juice.js`, `combo-callouts.js`, `intercom.js`, `trophy-room.js`, `features.js`), then `floor4.js`, `floor5.js`, `moving-platforms.js`, `searchlight.js`, `floor6-proving.js`, `floor6.js`, `test-hook.js`, `title.js`, `gamepad.js`, and `game.js`, in that order. They share `window.VertiXe`. Cube Coins and medals are saved when a floor is completed. Settings includes Screen Shake.
 
 Story notes for builders live in `../docs/story-framework.md`. That file includes the ending. Keep those spoilers out of the game.

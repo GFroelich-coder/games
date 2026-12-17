@@ -24,7 +24,7 @@
 
   // Shared modules. config, audio, textures, floors 4 through 6, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -1672,6 +1672,7 @@
     if (first && !silent) {
       floatText(cp.lamp.scene, cp.x, cp.platformTop - 86, "Checkpoint!", "#d7f7ff", 16);
       playSound("checkpoint");
+      VX.fx.checkpoint(cp.lamp.scene, cp, true);
     }
   }
 
@@ -3252,6 +3253,7 @@
     boss.flash = BOSS_FLASH_MS;
     showDamage(boss.root.scene, boss.x, boss.y - COIL_H / 2, dealt, "enemy");
     updateBossBar();
+    VX.fx.bossHit(boss.root.scene);
     if (boss.hp <= 0) {
       beginBossDefeat(boss.root.scene);
     }
@@ -4089,24 +4091,21 @@
   }
 
   function damageBoss(kind) {
+    let hit = false;
     if (boss && boss.kind === "ultimate") {
-      return VX.floor6.damageUltimate(kind);
-    }
-    if (boss && boss.kind === "titan") {
-      return VX.floor5.damageTitan(kind);
-    }
-    if (boss && boss.kind === "mutant") {
-      return VX.floor4.damagePrime(kind);
-    }
-    if (boss && boss.kind === "coil") {
-      return false;
-    }
-    if (boss && boss.kind === "gear") {
-      return damageGearBoss(kind);
-    }
-    if (!bossVulnerable()) {
-      return false;
-    }
+      hit = !!VX.floor6.damageUltimate(kind);
+    } else if (boss && boss.kind === "titan") {
+      hit = !!VX.floor5.damageTitan(kind);
+    } else if (boss && boss.kind === "mutant") {
+      hit = !!VX.floor4.damagePrime(kind);
+    } else if (boss && boss.kind === "coil") {
+      hit = false;
+    } else if (boss && boss.kind === "gear") {
+      hit = !!damageGearBoss(kind);
+    } else if (!bossVulnerable()) {
+      hit = false;
+    } else {
+      hit = true;
     let amount;
     if (boss.state === "stuck" && boss.stuckHits < BOSS_STUCK_MAJOR_HITS) {
       boss.stuckHits += 1;
@@ -4126,7 +4125,11 @@
     if (boss.hp <= 0) {
       beginBossDefeat(boss.root.scene);
     }
-    return true;
+    }
+    if (hit) {
+      VX.fx.bossHit(boss.root.scene);
+    }
+    return hit;
   }
 
   function beginBossDefeat(scene) {
@@ -4377,6 +4380,7 @@
     showGearMarker(false);
     boss.landings += 1;
     playSound("slam");
+    VX.fx.slam(player && player.scene);
     const half = GEAR_BOSS_LAND_W / 2;
     const inZone = player && player.body &&
       Math.abs(player.x - boss.targetX) < half + PLAYER_SIZE / 2 - 8 &&
@@ -5539,6 +5543,9 @@
   }
 
   function floatText(scene, x, y, message, color, size) {
+    if (!scene || !scene.add) {
+      return null;
+    }
     const t = scene.add.text(x, y, message, {
       fontFamily: FONT,
       fontSize: (size || 16) + "px",
@@ -5825,6 +5832,7 @@
     titleCursor.step = 0;
     boardCursor.step = 0;
     playTapQueue = [];
+    VX.fx.reset();
   }
 
   function onPlayKeyDown(event) {
@@ -5884,6 +5892,7 @@
   function create() {
     const scene = this;
     applyFloor(activeFloor);
+    VX.fx.prepare();
     resetPlayState();
     if (activeFloor === 3) {
       beginPowerPuzzle();
@@ -6037,6 +6046,7 @@
     addTouchControls(scene);
     placeFists(0, true);
     scene.events.on("shutdown", stopMusicLoop);
+    VX.fx.boot(scene);
   }
 
   function onGround() {
@@ -6973,6 +6983,7 @@
     rookiePoints += gained;
     rookiesDefeated += 1;
     updateScoreHud();
+    VX.fx.defeat(rookie.sprite.scene);
     floatText(
       rookie.sprite.scene,
       rookie.sprite.x,
@@ -7946,6 +7957,7 @@
     health = Math.max(0, health - taken);
     const dealt = before - health;
     showDamage(player.scene, player.x, player.y - PLAYER_SIZE / 2, dealt, "player");
+    VX.fx.hurt(amount);
     regenDelay = REGEN_DELAY_MS;
     regenBank = 0;
     updateHealthBar();
@@ -8024,6 +8036,7 @@
     resetMotion();
     updateHealthBar();
     updateAmmoHud();
+    VX.fx.death(player.scene);
     armCheckpointSafety(checkpointAtRespawn());
     if (boss && boss.started && !boss.beaten) {
       abortBossFight();
@@ -8693,6 +8706,7 @@
       resultsPadOn = true;
       paintResultsSelection();
     }
+    VX.fx.complete(scene);
   }
 
   function continueToFloor2(scene) {
@@ -9863,6 +9877,7 @@
     player.setAlpha(alpha);
     leftFist.setAlpha(alpha);
     rightFist.setAlpha(alpha);
+    VX.fx.tick(scene, delta, time);
     if (heldGun) {
       heldGun.setAlpha(alpha);
     }
@@ -11548,6 +11563,19 @@
     get activeFloor() { return activeFloor; },
     writeStoredFlag: writeStoredFlag,
     drawMusicIcon: drawMusicIcon
+  });
+
+  VX.fx.install({
+    floor: function () { return activeFloor; },
+    secret: function () { return secretScore; },
+    elapsed: function () { return runElapsedMs; },
+    health: function () { return health; },
+    maxHealth: function () { return MAX_HEALTH; },
+    paused: function () { return gamePaused; },
+    solids: function () { return SOLIDS; },
+    scene: function () { return player && player.scene; },
+    player: function () { return player; },
+    fists: function () { return [leftFist, rightFist]; }
   });
 
   installTestHook();
