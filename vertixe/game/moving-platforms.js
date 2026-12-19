@@ -151,6 +151,9 @@
     if (bridge.paused || bridge.ended) {
       return;
     }
+    if (VX.coop && VX.coop.guestView && VX.coop.guestView()) {
+      return;
+    }
     var player = bridge.player;
     player.body.allowGravity = true;
     var rider = null;
@@ -208,10 +211,31 @@
         distance: plat.distance,
         speed: plat.speed,
         pause: plat.pause,
-        zone: plat.zone
+        zone: plat.zone,
+        along: plat.along
       });
     }
     return out;
+  }
+
+  function applyList(rows) {
+    if (!rows || !platforms.length) {
+      return;
+    }
+    var i;
+    for (i = 0; i < platforms.length && i < rows.length; i += 1) {
+      var plat = platforms[i];
+      var src = rows[i];
+      if (!plat || !src) {
+        continue;
+      }
+      plat.x = src.x;
+      plat.top = src.top;
+      if (typeof src.along === "number") {
+        plat.along = src.along;
+      }
+      placeDeck(plat);
+    }
   }
 
   VX.movingPlatforms = {
@@ -219,6 +243,7 @@
     reset: reset,
     create: create,
     preupdate: preupdate,
-    list: list
+    list: list,
+    applyList: applyList
   };
 })();

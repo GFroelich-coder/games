@@ -370,9 +370,24 @@
   }
 
   function handZone(zone, w, h) {
-    zone.setInteractive(new Phaser.Geom.Rectangle(0, 0, w, h), Phaser.Geom.Rectangle.Contains);
+    const hitW = Math.max(1, w || zone.width || 1);
+    const hitH = Math.max(1, h || zone.height || 1);
+    zone.setInteractive(new Phaser.Geom.Rectangle(0, 0, hitW, hitH), Phaser.Geom.Rectangle.Contains);
     if (zone.input) {
       zone.input.cursor = "pointer";
+      zone.input.enabled = true;
+    }
+  }
+
+  function passThrough(node) {
+    if (!node) {
+      return;
+    }
+    if (node.disableInteractive) {
+      node.disableInteractive();
+    }
+    if (node.input) {
+      node.input.enabled = false;
     }
   }
 
@@ -410,11 +425,28 @@
     text.setOrigin(0.5);
     text.setDepth(15);
     text.setName(name + "-label");
+    passThrough(text);
     return { button: button, text: text };
   }
 
-  function wireChoice(scene, choice, index, listName) {
-    choice.button.on("pointerover", function () {
+  function chooseFromPointer(scene, choice, index, listName, pointer) {
+    if (!choice || !choice.button || !choice.button.visible || !titleUi || titleUi.listName !== listName) {
+      return;
+    }
+    if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
+      return;
+    }
+    const live = titleUi.choices ? titleUi.choices.indexOf(choice) : -1;
+    titleUi.index = live >= 0 ? live : index;
+    paintTitleSelection();
+    activateTitleChoice(scene);
+  }
+
+  function wireHitTarget(scene, node, choice, index, listName) {
+    if (!node) {
+      return;
+    }
+    node.on("pointerover", function () {
       if (!titleUi || titleUi.listName !== listName) {
         return;
       }
@@ -422,18 +454,14 @@
       titleUi.index = live >= 0 ? live : index;
       paintTitleSelection();
     });
-    choice.button.on("pointerup", function (pointer) {
-      if (!choice.button.visible || !titleUi || titleUi.listName !== listName) {
-        return;
-      }
-      if (pointer && !pointer.wasTouch && pointer.button !== 0) {
-        return;
-      }
-      const live = titleUi.choices ? titleUi.choices.indexOf(choice) : -1;
-      titleUi.index = live >= 0 ? live : index;
-      paintTitleSelection();
-      activateTitleChoice(scene);
+    node.on("pointerup", function (pointer) {
+      chooseFromPointer(scene, choice, index, listName, pointer);
     });
+  }
+
+  function wireChoice(scene, choice, index, listName) {
+    wireHitTarget(scene, choice.button, choice, index, listName);
+    passThrough(choice.text);
   }
 
   function paintChoices(choices) {
@@ -593,6 +621,9 @@
         }
       } else if (VX.coop && VX.coop.mode() === "join" && VX.coop.session().joinCode) {
         line = "Join code " + VX.coop.session().joinCode;
+      }
+      if (VX.netCoop && VX.netCoop.role === "guest" && VX.netCoop.connected) {
+        line = "Room " + (VX.netCoop.code || "") + "  ·  Connected! Waiting for Host to start…";
       }
       titleUi.coopStatus.setText(line);
     }
@@ -767,6 +798,67 @@
     paintTitleSelection();
   }
 
+  function guestLocked() {
+    return !!(VX.coop && VX.coop.mode() === "join");
+  }
+
+  function hostOnline() {
+    return !!(VX.coop && VX.coop.mode() === "host" && VX.netCoop);
+  }
+
+  function sendStartPacket(floor) {
+    if (!hostOnline()) {
+      return;
+    }
+    const sess = VX.coop.session();
+    const pack = { t: "start", floor: floor, p1: sess.p1, p2: sess.p2 };
+    VX.netCoop.send(pack);
+    if (titleUi) {
+      titleUi.pendingStart = pack;
+      titleUi.startTries = 0;
+      titleUi.guestReady = false;
+    }
+  }
+
+  function launchOnlineOrLocal(scene, floor) {
+    if (guestLocked()) {
+      return;
+    }
+    applyCoopSession();
+    bridge.activeFloor = floor;
+    sendStartPacket(floor);
+    scene.scene.start("Play");
+  }
+
+  function applyGuestStart(scene, pack) {
+    if (!pack || pack.t !== "start") {
+      return;
+    }
+    if (VX.coop) {
+      VX.coop.setMode("join");
+      VX.coop.setSiblings(pack.p1 || VX.coop.session().p1, pack.p2 || VX.coop.session().p2);
+    }
+    bridge.activeFloor = pack.floor || 1;
+    if (VX.netCoop) {
+      VX.netCoop.send({ t: "ready", floor: pack.floor || 1 });
+    }
+    scene.scene.start("Play");
+  }
+
+  function onNetPacket(scene, pack) {
+    if (!pack || !scene) {
+      return;
+    }
+    if (pack.t === "start") {
+      applyGuestStart(scene, pack);
+      return;
+    }
+    if (pack.t === "ready" && titleUi) {
+      titleUi.guestReady = true;
+      titleUi.pendingStart = null;
+    }
+  }
+
   function activateTitleChoice(scene) {
     const choice = titleUi.choices[titleUi.index];
     if (!choice) {
@@ -775,18 +867,14 @@
     bridge.unlockAudio();
     bridge.ensureMusicGraph();
     if (choice.kind === "start") {
-      applyCoopSession();
-      bridge.activeFloor = 1;
-      scene.scene.start("Play");
+      launchOnlineOrLocal(scene, 1);
       return;
     }
     if (choice.kind === "floor") {
       if (choice.floorId > bridge.readUnlocked()) {
         return;
       }
-      applyCoopSession();
-      bridge.activeFloor = choice.floorId;
-      scene.scene.start("Play");
+      launchOnlineOrLocal(scene, choice.floorId);
       return;
     }
     if (choice.kind === "coop-mode") {
@@ -1517,7 +1605,8 @@
       medal.setOrigin(1, 0.5);
       medal.setDepth(15);
       medal.setName("level-medal-" + floorId);
-      medalTexts.push({ floorId: floorId, text: medal });
+      passThrough(medal);
+      medalTexts.push({ floorId: floorId, text: medal, choice: choice });
       return medal;
     }
     const start = makeChoice(scene, VIEW_W / 2, 226, levelWidth, 24, "Start Game", "play-start");
@@ -1846,6 +1935,9 @@
     for (let w = 0; w < playWire.length; w += 1) {
       wireChoice(scene, playWire[w], w, "levels");
     }
+    for (let m = 0; m < medalTexts.length; m += 1) {
+      passThrough(medalTexts[m] && medalTexts[m].text);
+    }
     if (VX.coop) {
       VX.coop.setMode("1p");
       VX.coop.setSiblings("vertixe", "blockster");
@@ -1856,7 +1948,14 @@
           refreshCoopMenu();
         }
       };
+      VX.netCoop.onMessage = function (pack) {
+        onNetPacket(scene, pack);
+      };
     }
+    titleUi.scene = scene;
+    titleUi.pendingStart = null;
+    titleUi.guestReady = false;
+    titleUi.startTries = 0;
 
     showTitleMode(scene, "menu");
   }
@@ -1880,6 +1979,12 @@
     if (VX.gamepad) {
       VX.gamepad.poll(scene);
       VX.gamepad.pushTitleTaps(titleTaps, titleUi.mode);
+    }
+    if (titleUi.pendingStart && VX.netCoop && !titleUi.guestReady) {
+      titleUi.startTries = (titleUi.startTries || 0) + 1;
+      if (titleUi.startTries % 10 === 0) {
+        VX.netCoop.send(titleUi.pendingStart);
+      }
     }
     const taps = titleTaps;
     titleTaps = [];

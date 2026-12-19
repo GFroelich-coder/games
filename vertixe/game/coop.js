@@ -24,6 +24,10 @@
   var netAcc = 0;
   var guestSnap = null;
   var disconnectShown = false;
+  var guestReady = false;
+  var startRetry = 0;
+  var pendingEdges = { jump: false, punch: false };
+  var sampledGuest = null;
 
   function C() {
     return VX.config || {};
@@ -242,7 +246,15 @@
     live.p2.sprite = sprite;
     live.p2.left = left;
     live.p2.right = right;
+    live.p2.gun = scene.add.image(startX, startY, "gun-icon");
+    live.p2.gun.setScale(0.7);
+    live.p2.gun.setDepth(9);
+    live.p2.gun.setVisible(false);
+    live.p2.gun.setName("p2-held-gun");
     live.p2.tag = makeTag(scene, "P2", "#ffd0c9");
+    sprite.setAlpha(1);
+    left.setAlpha(1);
+    right.setAlpha(1);
     live.p1Tag = makeTag(scene, "P1", "#d7e6ff");
     live.cam = scene.add.rectangle(sprite.x, sprite.y, 4, 4, 0x000000, 0);
     live.cam.setName("coop-camera");
@@ -343,8 +355,15 @@
     if (bridge.boss) {
       scaleBoss(bridge.boss);
     }
+    guestReady = false;
+    startRetry = 0;
+    pendingEdges = { jump: false, punch: false };
+    sampledGuest = null;
     if (session.mode === "host" && VX.netCoop) {
       VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2 });
+    }
+    if (session.mode === "join" && VX.netCoop) {
+      VX.netCoop.send({ t: "ready", floor: bridge.floor ? bridge.floor() : 1 });
     }
   }
 
@@ -793,24 +812,43 @@
     return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
   }
 
+  function emptyPad() {
+    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
+  }
+
+  function mergePad(a, b) {
+    a = a || emptyPad();
+    b = b || emptyPad();
+    return {
+      left: !!(a.left || b.left),
+      right: !!(a.right || b.right),
+      jumpDown: !!(a.jumpDown || b.jumpDown),
+      jumpEdge: !!(a.jumpEdge || b.jumpEdge),
+      punchDown: !!(a.punchDown || b.punchDown),
+      punchEdge: !!(a.punchEdge || b.punchEdge),
+      fireDown: !!(a.fireDown || b.fireDown)
+    };
+  }
+
   function p2Pad() {
     if (testInput) {
       return testInput;
     }
     var pads = listPads();
+    var keys = (session.mode === "join" || session.mode === "local") ? keyboardP2() : emptyPad();
     if (session.mode === "join") {
-      if (pads.length >= 1) {
-        return readPad(0);
-      }
-      return keyboardP2();
+      return mergePad(keys, pads.length >= 1 ? readPad(0) : emptyPad());
     }
     if (pads.length >= 2) {
-      return readPad(1);
+      return mergePad(keys, readPad(1));
     }
     if (pads.length === 1) {
-      return readPad(0);
+      return mergePad(keys, readPad(0));
     }
-    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
+    if (session.mode === "local") {
+      return keys;
+    }
+    return emptyPad();
   }
 
   function keyboardP2() {
@@ -867,8 +905,20 @@
     var p2 = live.p2;
     var size = C().PLAYER_SIZE || 36;
     var offset = size / 2 + 3 + (C().FIST_RADIUS || 6);
-    p2.left.setPosition(p2.sprite.x - offset, p2.sprite.y + 4);
-    p2.right.setPosition(p2.sprite.x + offset, p2.sprite.y + 4);
+    var punchReach = p2.punchTimer > 0 ? 16 : 0;
+    var face = p2.facing < 0 ? -1 : 1;
+    p2.left.setPosition(p2.sprite.x - offset - (face < 0 ? punchReach : 0), p2.sprite.y + 4);
+    p2.right.setPosition(p2.sprite.x + offset + (face > 0 ? punchReach : 0), p2.sprite.y + 4);
+    if (p2.gun) {
+      var armed = !!(p2.hasGun || p2.hasPlasma || p2.hasWave || p2.hasRhombus);
+      p2.gun.setVisible(armed && p2.punchTimer <= 0);
+      p2.gun.setTexture(p2.hasRhombus ? "rhombus-gun" : p2.hasWave ? "wave-icon" : p2.hasPlasma ? "plasma-icon" : "gun-icon");
+      p2.gun.setFlipX(face < 0);
+      p2.gun.setPosition(p2.sprite.x + face * (offset - 4), p2.sprite.y);
+      p2.gun.setAlpha(p2.sprite.alpha);
+    }
+    p2.left.setAlpha(p2.sprite.alpha);
+    p2.right.setAlpha(p2.sprite.alpha);
     if (p2.tag) {
       p2.tag.setPosition(p2.sprite.x, p2.sprite.y - size / 2 - 6);
     }
@@ -1243,6 +1293,9 @@
         if (bridge.playSound) {
           bridge.playSound("pickup");
         }
+        if (bridge.floatText) {
+          bridge.floatText(live.scene, pickup.sprite.x, pickup.sprite.y - 16, "P2 +" + n + " ammo", "#f4f6fb");
+        }
         pickup.sprite.destroy();
         pickups.splice(i, 1);
         paintHud();
@@ -1313,6 +1366,74 @@
     if (p2.flash > 0) {
       p2.flash = Math.max(0, p2.flash - delta);
       p2.sprite.setAlpha(Math.floor(Date.now() / 80) % 2 === 0 ? 0.3 : 1);
+    } else if (!p2.downed) {
+      p2.sprite.setAlpha(1);
+    }
+  }
+
+  function kitFromP2() {
+    var p2 = live.p2;
+    return {
+      face: p2.facing,
+      punch: p2.punchTimer,
+      gun: !!p2.hasGun,
+      plasma: !!p2.hasPlasma,
+      wave: !!p2.hasWave,
+      rhombus: !!p2.hasRhombus,
+      ratchet: !!p2.hasRatchet,
+      flail: !!p2.hasFlail,
+      ooze: !!p2.hasOoze,
+      ammo: p2.ammo,
+      alpha: p2.sprite ? p2.sprite.alpha : 1
+    };
+  }
+
+  function applyP2Kit(kit) {
+    if (!kit || !live) {
+      return;
+    }
+    live.p2.facing = kit.face < 0 ? -1 : 1;
+    live.p2.punchTimer = Math.max(0, kit.punch || 0);
+    live.p2.hasGun = !!kit.gun;
+    live.p2.hasPlasma = !!kit.plasma;
+    live.p2.hasWave = !!kit.wave;
+    live.p2.hasRhombus = !!kit.rhombus;
+    live.p2.hasRatchet = !!kit.ratchet;
+    live.p2.hasFlail = !!kit.flail;
+    live.p2.hasOoze = !!kit.ooze;
+    if (typeof kit.ammo === "number") {
+      live.p2.ammo = kit.ammo;
+    }
+    if (live.p2.sprite && typeof kit.alpha === "number") {
+      live.p2.sprite.setAlpha(kit.alpha);
+    }
+    applySkin(live.p2.sprite, [live.p2.left, live.p2.right], session.p2);
+  }
+
+  function syncGuestShots(rows, key) {
+    if (!live || !live.scene) {
+      return;
+    }
+    if (!live[key]) {
+      live[key] = [];
+    }
+    var list = live[key];
+    var i;
+    rows = rows || [];
+    while (list.length > rows.length) {
+      var extra = list.pop();
+      if (extra && extra.destroy) {
+        extra.destroy();
+      }
+    }
+    for (i = 0; i < rows.length; i += 1) {
+      if (!list[i]) {
+        list[i] = live.scene.add.rectangle(rows[i].x, rows[i].y, 10, 10, 0x101218);
+        list[i].setDepth(9);
+        list[i].setName(key);
+      }
+      list[i].setPosition(rows[i].x, rows[i].y);
+      list[i].setVisible(true);
     }
   }
 
@@ -1322,26 +1443,62 @@
     }
     var p1 = p1Sprite();
     var p2 = live.p2.sprite;
-    var rookies = [];
-    var list = bridge.rookies || [];
+    var p1Kit = bridge.readP1Kit ? bridge.readP1Kit() : {};
+    var world = bridge.readWorld ? bridge.readWorld() : {};
+    var p2Shots = [];
     var i;
-    for (i = 0; i < list.length; i += 1) {
-      if (!list[i] || !list[i].sprite) {
-        continue;
+    for (i = 0; i < live.p2.shots.length; i += 1) {
+      if (live.p2.shots[i] && live.p2.shots[i].sprite) {
+        p2Shots.push({ x: live.p2.shots[i].sprite.x, y: live.p2.shots[i].sprite.y });
       }
-      rookies.push({
-        x: Math.round(list[i].sprite.x),
-        y: Math.round(list[i].sprite.y),
-        hp: Math.round(list[i].hp),
-        state: list[i].state
-      });
     }
     return {
-      t: "snap",
-      p1: p1 ? { x: p1.x, y: p1.y, hp: bridge.health ? bridge.health() : 0, down: !!live.p1Downed } : null,
-      p2: p2 ? { x: p2.x, y: p2.y, hp: live.p2.health, down: !!live.p2.downed, ammo: live.p2.ammo, score: live.p2.score } : null,
-      rookies: rookies,
-      score1: bridge.p1Score ? bridge.p1Score() : 0
+      t: "state",
+      p1: p1 ? {
+        x: p1.x,
+        y: p1.y,
+        hp: bridge.health ? bridge.health() : 0,
+        down: !!live.p1Downed,
+        face: p1Kit.face,
+        punch: p1Kit.punch,
+        punchFace: p1Kit.punchFace,
+        gun: p1Kit.gun,
+        plasma: p1Kit.plasma,
+        wave: p1Kit.wave,
+        rhombus: p1Kit.rhombus,
+        ratchet: p1Kit.ratchet,
+        flail: p1Kit.flail,
+        ooze: p1Kit.ooze,
+        ammo: p1Kit.ammo,
+        alpha: p1.alpha
+      } : null,
+      p2: p2 ? {
+        x: p2.x,
+        y: p2.y,
+        hp: live.p2.health,
+        down: !!live.p2.downed,
+        ammo: live.p2.ammo,
+        score: live.p2.score,
+        face: live.p2.facing,
+        punch: live.p2.punchTimer,
+        gun: live.p2.hasGun,
+        plasma: live.p2.hasPlasma,
+        wave: live.p2.hasWave,
+        rhombus: live.p2.hasRhombus,
+        ratchet: live.p2.hasRatchet,
+        flail: live.p2.hasFlail,
+        ooze: live.p2.hasOoze,
+        alpha: p2.alpha
+      } : null,
+      p1Kit: p1Kit,
+      p2Kit: kitFromP2(),
+      shots1: world.shots || [],
+      shots2: p2Shots,
+      world: world,
+      rookies: world.rookies || [],
+      score1: bridge.p1Score ? bridge.p1Score() : 0,
+      sib1: session.p1,
+      sib2: session.p2
     };
   }
 
@@ -1350,6 +1507,9 @@
       return;
     }
     guestSnap = snap;
+    if (snap.sib1 || snap.sib2) {
+      setSiblings(snap.sib1 || session.p1, snap.sib2 || session.p2);
+    }
     var p1 = p1Sprite();
     if (p1 && snap.p1) {
       p1.x += (snap.p1.x - p1.x) * 0.35;
@@ -1361,6 +1521,15 @@
         bridge.setHealth(snap.p1.hp);
       }
       live.p1Downed = !!snap.p1.down;
+      if (typeof snap.p1.alpha === "number") {
+        p1.setAlpha(snap.p1.alpha);
+      } else if (!snap.p1.down) {
+        p1.setAlpha(1);
+      }
+      if (bridge.applyP1Kit) {
+        bridge.applyP1Kit(snap.p1Kit || snap.p1);
+      }
+      applySkin(p1, null, session.p1);
     }
     if (live.p2.sprite && snap.p2) {
       live.p2.sprite.x += (snap.p2.x - live.p2.sprite.x) * 0.45;
@@ -1372,7 +1541,16 @@
       live.p2.downed = !!snap.p2.down;
       live.p2.ammo = snap.p2.ammo || 0;
       live.p2.score = snap.p2.score || 0;
+      applyP2Kit(snap.p2Kit || snap.p2);
+      if (!live.p2.downed && live.p2.flash <= 0 && typeof snap.p2.alpha !== "number") {
+        live.p2.sprite.setAlpha(1);
+      }
     }
+    if (bridge.applyWorld) {
+      bridge.applyWorld(snap.world || snap);
+    }
+    syncGuestShots(snap.shots1, "guestShots1");
+    syncGuestShots(snap.shots2, "guestShots2");
     paintHud();
   }
 
@@ -1396,6 +1574,15 @@
     text.setScrollFactor(0);
     text.setDepth(201);
     live.disconnect = { dim: dim, text: text, wait: 1400 };
+    var sceneRef = scene;
+    setTimeout(function () {
+      if (live && live.disconnect && bridge.leaveToTitle) {
+        if (VX.netCoop) {
+          VX.netCoop.disconnect();
+        }
+        bridge.leaveToTitle(sceneRef);
+      }
+    }, 1500);
   }
 
   function tickNet(delta) {
@@ -1420,33 +1607,57 @@
       if (!pack) {
         continue;
       }
-      if (pack.t === "snap" && guestView()) {
+      if ((pack.t === "state" || pack.t === "snap") && guestView()) {
         applySnap(pack);
       } else if (pack.t === "input" && hostView()) {
         live.remoteInput = pack;
+      } else if (pack.t === "ready" && hostView()) {
+        guestReady = true;
       } else if (pack.t === "start" && guestView() && bridge.startFloor) {
-        session.p1 = pack.p1 || session.p1;
-        session.p2 = pack.p2 || session.p2;
-        bridge.startFloor(pack.floor || 1);
+        setSiblings(pack.p1 || session.p1, pack.p2 || session.p2);
+        if (!bridge.floor || bridge.floor() !== (pack.floor || 1) || !live) {
+          bridge.startFloor(pack.floor || 1);
+        }
+        VX.netCoop.send({ t: "ready", floor: pack.floor || 1 });
       }
+    }
+    if (guestView()) {
+      var now = p2Pad();
+      if (now.jumpEdge) {
+        pendingEdges.jump = true;
+      }
+      if (now.punchEdge) {
+        pendingEdges.punch = true;
+      }
+      sampledGuest = now;
     }
     netAcc += delta;
     if (hostView() && netAcc >= 50) {
       netAcc = 0;
       VX.netCoop.send(snapshot());
+      if (!guestReady) {
+        startRetry += 50;
+        if (startRetry >= 200) {
+          startRetry = 0;
+          VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2 });
+        }
+      }
     }
     if (guestView() && netAcc >= 33) {
       netAcc = 0;
-      var input = p2Pad();
+      var input = sampledGuest || p2Pad();
       VX.netCoop.send({
         t: "input",
         left: !!input.left,
         right: !!input.right,
-        jumpEdge: !!input.jumpEdge,
+        jumpEdge: !!(input.jumpEdge || pendingEdges.jump),
         jumpDown: !!input.jumpDown,
-        punchEdge: !!input.punchEdge,
+        punchEdge: !!(input.punchEdge || pendingEdges.punch),
+        punchDown: !!input.punchDown,
         fireDown: !!input.fireDown
       });
+      pendingEdges.jump = false;
+      pendingEdges.punch = false;
     }
   }
 
@@ -1462,7 +1673,23 @@
       return;
     }
     var input = hostView() && live.remoteInput ? live.remoteInput : p2Pad();
-    driveP2(delta, input || {});
+    input = input || {};
+    if (hostView()) {
+      var jumpNow = !!(input.jumpDown || input.jumpEdge);
+      var punchNow = !!(input.punchDown || input.punchEdge);
+      input = {
+        left: !!input.left,
+        right: !!input.right,
+        jumpDown: jumpNow,
+        jumpEdge: !!(input.jumpEdge || (jumpNow && !live.prevJump)),
+        punchDown: punchNow,
+        punchEdge: !!(input.punchEdge || (punchNow && !live.prevPunch)),
+        fireDown: !!input.fireDown
+      };
+      live.prevJump = jumpNow;
+      live.prevPunch = punchNow;
+    }
+    driveP2(delta, input);
     updateP2Shots(delta);
     tickP2Combat();
     tickPickups();
@@ -1610,6 +1837,11 @@
       p2Downed: live ? live.p2.downed : false,
       p2x: live && live.p2.sprite ? live.p2.sprite.x : 0,
       p2y: live && live.p2.sprite ? live.p2.sprite.y : 0,
+      p2Alpha: live && live.p2.sprite ? live.p2.sprite.alpha : 1,
+      p2Face: live ? live.p2.facing : 1,
+      p2Punch: live ? live.p2.punchTimer : 0,
+      p2Shots: live ? live.p2.shots.length : 0,
+      guestSnap: guestSnap,
       revive: live && live.p2.reviveLabel ? live.p2.reviveLabel.text : (live && live.p1Revive ? live.p1Revive.text : ""),
       tags: !!(live && live.p1Tag && live.p2.tag)
     };
@@ -1656,6 +1888,8 @@
     paintResults: paintResults,
     cameraMid: cameraMid,
     debug: debugState,
+    snapshot: snapshot,
+    applySnap: applySnap,
     setTestInput: function (next) { testInput = next; },
     grantP2Gun: function () {
       if (live) {

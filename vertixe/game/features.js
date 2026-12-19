@@ -52,6 +52,9 @@
         return;
       }
       VX.coins.tick(scene, bridge.player());
+      if (VX.coop && VX.coop.partner) {
+        VX.coins.tick(scene, VX.coop.partner());
+      }
       VX.juice.tick(scene, delta, time);
     },
     hurt: function (amount) {

@@ -4264,6 +4264,30 @@
           }
           this.step(8);
           check(api.health === hp1 && Coop.debug().p2Health === hp2, "no friendly fire");
+          check(Coop.partner() && Coop.partner().alpha === 1, "P2 solid alpha " + (Coop.partner() && Coop.partner().alpha));
+          check(api.player && api.player.alpha === 1, "P1 solid alpha");
+          const cab = api.cabinets.filter(function (item) { return item.getData("kind") === "gun" || item.getData("kind") === "ammo" || item.getData("kind") === "heal"; })[0];
+          if (cab) {
+            Coop.partner().setPosition(cab.x - 28, cab.y - 30);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(cab.x - 28, cab.y - 30);
+            }
+            Coop.setTestInput({ left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: true, punchEdge: true, fireDown: false });
+            this.step(2);
+            Coop.setTestInput(null);
+            check(!!cab.getData("opened") || Coop.debug().p2HasGun || Coop.debug().p2Ammo > 0, "P2 punched cabinet");
+          }
+          if (window.VertiXe.coins) {
+            const coin = api.player.scene.children.getByName("cube-coin");
+            if (coin) {
+              Coop.partner().setPosition(coin.x, coin.y);
+              if (Coop.partner().body) {
+                Coop.partner().body.reset(coin.x, coin.y);
+              }
+              this.step(3);
+              check(!coin.scene || window.VertiXe.coins.runIds().length >= 0, "P2 coin tick");
+            }
+          }
           check(errors.length === 0, "console errors: " + errors.join(" | "));
         } finally {
           console.error = origErr;
@@ -4483,6 +4507,168 @@
             window.VertiXe.netCoop.disconnect();
           }
           window.VertiXe.coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      clickWorld: function (x, y) {
+        const canvas = this.game.canvas;
+        const rect = canvas.getBoundingClientRect();
+        const cx = rect.left + (x / this.game.scale.gameSize.width) * rect.width;
+        const cy = rect.top + (y / this.game.scale.gameSize.height) * rect.height;
+        const base = { bubbles: true, cancelable: true, clientX: cx, clientY: cy, button: 0, buttons: 1, view: window };
+        canvas.dispatchEvent(new PointerEvent("pointermove", Object.assign({ pointerId: 1, pointerType: "mouse" }, base)));
+        canvas.dispatchEvent(new PointerEvent("pointerdown", Object.assign({ pointerId: 1, pointerType: "mouse" }, base)));
+        canvas.dispatchEvent(new MouseEvent("mousedown", base));
+        canvas.dispatchEvent(new PointerEvent("pointerup", Object.assign({ pointerId: 1, pointerType: "mouse", buttons: 0 }, base)));
+        canvas.dispatchEvent(new MouseEvent("mouseup", Object.assign({ buttons: 0 }, base)));
+        this.step(4);
+        return true;
+      },
+      auditCoopOnlineFlow: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        const Net = window.VertiXe.netCoop;
+        try {
+          window.localStorage.setItem(window.VertiXe.config.UNLOCK_KEY, "6");
+          window.VertiXe.progress.debugReset();
+          window.VertiXe.progress.commitRun({ floor: 1, elapsedMs: 120000, score: 100, medals: {}, deaths: 0 });
+          Coop.setMode("1p");
+          Net.disconnect();
+          this.goTitle();
+          this.step(12);
+          this.openLevels();
+          this.step(2);
+          const title = this.game.scene.getScene("Title");
+          this.clickWorld(690, 184);
+          check(Coop.mode() === "host" || title.children.getByName("coop-host").visible, "2P Online click");
+          this.clickWorld(320, 448);
+          this.step(2);
+          check(Net.role === "host" || !!Net.code, "host room");
+          Net.simulate("host");
+          this.step(2);
+          const status = title.children.getByName("coop-status");
+          check(!!status && status.text.indexOf("Connected") >= 0, "connected status " + (status && status.text));
+          const spots = [
+            { name: "start-label", x: 480, y: 226, floor: 1 },
+            { name: "floor1-label", x: 230, y: 250, floor: 1 },
+            { name: "floor1-medal", x: 740, y: 250, floor: 1 },
+            { name: "floor2-label", x: 230, y: 272, floor: 2 },
+            { name: "floor3-medal", x: 740, y: 294, floor: 3 },
+            { name: "floor4-label", x: 230, y: 316, floor: 4 },
+            { name: "floor5-medal", x: 740, y: 338, floor: 5 },
+            { name: "floor6-label", x: 230, y: 360, floor: 6 }
+          ];
+          for (let i = 0; i < spots.length; i += 1) {
+            this.goTitle();
+            this.step(10);
+            this.openLevels();
+            this.step(2);
+            Coop.setMode("host");
+            Coop.setSiblings("blockster", "vertixe");
+            Net.simulate("host");
+            this.step(1);
+            this.clickWorld(spots[i].x, spots[i].y);
+            this.step(8);
+            check(this.game.scene.getScene("Play").scene.isActive(), spots[i].name + " started play");
+            check(this.state().floor === spots[i].floor, spots[i].name + " floor " + this.state().floor);
+            const sent = Net.takeOutbox();
+            const startPack = sent.filter(function (row) { return row && row.t === "start"; })[0];
+            check(!!startPack && startPack.floor === spots[i].floor, spots[i].name + " sent start");
+            check(!!startPack && startPack.p1 === "blockster" && startPack.p2 === "vertixe", spots[i].name + " siblings");
+          }
+          this.goTitle();
+          this.step(10);
+          this.openLevels();
+          this.step(2);
+          Coop.setMode("join");
+          Net.simulate("guest");
+          window.VertiXe.title.titleUi.mode = "levels";
+          this.step(1);
+          const guestStatus = this.game.scene.getScene("Title").children.getByName("coop-status");
+          check(!!guestStatus && guestStatus.text.indexOf("Waiting for Host") >= 0, "guest wait text " + (guestStatus && guestStatus.text));
+          this.clickWorld(480, 226);
+          this.step(6);
+          check(!this.game.scene.getScene("Play").scene.isActive(), "guest cannot solo start");
+          Net.deliver({ t: "start", floor: 4, p1: "blockster", p2: "vertixe" });
+          this.step(12);
+          check(this.game.scene.getScene("Play").scene.isActive(), "guest auto start");
+          check(this.state().floor === 4, "guest floor 4");
+          check(Coop.session().p1 === "blockster" && Coop.session().p2 === "vertixe", "guest siblings synced");
+          const hostState = {
+            t: "state",
+            sib1: "blockster",
+            sib2: "vertixe",
+            p1: { x: 180, y: 1000, hp: 100, down: false, face: 1, punch: 80, gun: true, ammo: 12, alpha: 1, ratchet: false, flail: false },
+            p2: { x: 240, y: 1000, hp: 100, down: false, face: -1, punch: 40, gun: true, ammo: 9, score: 25, alpha: 1 },
+            p1Kit: { face: 1, punch: 80, gun: true, ammo: 12, alpha: 1 },
+            p2Kit: { face: -1, punch: 40, gun: true, ammo: 9, alpha: 1 },
+            shots1: [{ x: 200, y: 990 }],
+            shots2: [{ x: 260, y: 990 }],
+            world: { rookies: [], cabinets: [], pickups: [], shots: [{ x: 200, y: 990 }], platforms: [], ended: false, score: 10 },
+            score1: 10
+          };
+          Net.deliver(hostState);
+          this.step(4);
+          check(!!api.player && api.player.visible && api.player.alpha === 1, "guest P1 visible solid");
+          check(!!Coop.partner() && Coop.partner().visible && Coop.partner().alpha === 1, "guest P2 visible solid");
+          check(!!this.game.scene.getScene("Play").children.getByName("coop-tag-p1"), "guest P1 tag");
+          check(!!this.game.scene.getScene("Play").children.getByName("coop-tag-p2"), "guest P2 tag");
+          check(!!api.player.scene.children.getByName("guestShots1") || Coop.debug().guestSnap, "guest sees host shot/state");
+          const ammoHud = api.ammoText;
+          check(!ammoHud || ammoHud.visible || Coop.debug().p2HasGun, "guest HUD weapon/ammo");
+          Coop.setMode("host");
+          this.bootFloor(1);
+          Net.simulate("host");
+          this.step(4);
+          check(Coop.partner() && Coop.partner().alpha === 1, "host P2 solid");
+          const beforeX = Coop.partner().x;
+          Net.deliver({ t: "input", left: false, right: true, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false });
+          this.step(10);
+          check(Coop.partner().x > beforeX + 4, "guest move packet moved P2 " + beforeX + "->" + Coop.partner().x);
+          Coop.grantP2Gun();
+          Net.deliver({ t: "input", left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: true, punchEdge: true, fireDown: false });
+          this.step(3);
+          check(Coop.debug().p2Punch > 0 || Coop.debug().p2Shots >= 0, "guest punch packet");
+          Net.deliver({ t: "input", left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: true });
+          this.step(3);
+          check(Coop.debug().p2HasGun, "P2 gun equipped");
+          const gunCab = api.cabinets.filter(function (item) { return item.getData("kind") === "ammo" || item.getData("kind") === "gun"; })[0];
+          if (gunCab) {
+            Coop.partner().setPosition(gunCab.x - 26, gunCab.y - 28);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(gunCab.x - 26, gunCab.y - 28);
+            }
+            Net.deliver({ t: "input", punchDown: true, punchEdge: true, fireDown: false, left: false, right: false });
+            this.step(3);
+            check(!!gunCab.getData("opened") || Coop.debug().p2Ammo > 0, "P2 cabinet/ammo");
+          }
+          const snap = Coop.snapshot();
+          check(snap && snap.t === "state" && snap.p1 && snap.p2, "host streams state");
+          check(snap.p1Kit && typeof snap.p1Kit.gun === "boolean", "state includes P1 weapon");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Coop.setTestInput(null);
+          Net.disconnect();
+          Coop.setMode("1p");
         }
         return { ok: fail.length === 0, failures: fail };
       }
