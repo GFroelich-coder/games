@@ -514,6 +514,42 @@
     return false;
   }
 
+  function punchHits(sprite, facing, item) {
+    if (!sprite || !item) {
+      return false;
+    }
+    var size = C.PLAYER_SIZE || 36;
+    var range = C.PUNCH_RANGE || 56;
+    var dx = (item.x - sprite.x) * (facing < 0 ? -1 : 1);
+    var nearEdge = dx - item.hw;
+    var farEdge = dx + item.hw;
+    var near = size / 2 - 6;
+    var overlapsX = farEdge > near && nearEdge < range;
+    var overlapsY = Math.abs(item.y - sprite.y) < 28 + item.hh;
+    return overlapsX && overlapsY;
+  }
+
+  function tryRackFor(sprite, facing, grant) {
+    if (rackLocked()) {
+      return false;
+    }
+    var rack = runtime && runtime.rack;
+    if (!rack || typeof grant !== "function") {
+      return false;
+    }
+    for (var i = 0; i < rack.length; i += 1) {
+      var item = rack[i];
+      if (punchHits(sprite, facing, item)) {
+        grant(item.group, item.kind);
+        if (bridge && bridge.playSound) {
+          bridge.playSound("pickup");
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   function addRack(scene, layout) {
     var run = ensureRuntime();
     var y = C.GROUND_TOP - 44;
@@ -1805,6 +1841,7 @@
     equipMelee: equipMelee,
     equipGun: equipGun,
     tryRack: tryRack,
+    tryRackFor: tryRackFor,
     syncFlail: syncFlail,
     snapshot: snapshot,
     bandFor: bandFor,

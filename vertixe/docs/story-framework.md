@@ -4,7 +4,7 @@ Complete Story & Game Framework, Version 1.0
 ## Game Overview
 - Genre: 2D Action Platformer Adventure
 - Platform: Web browser (HTML5, Phaser), hosted on GitHub Pages. (Originally planned for Scratch; that's dropped.)
-- Players: 1 Player Story Mode. Sibling Mode is built: after a sibling's floor is beaten, Level Select can play as VertiXe, Blockster, Edge, Quadra, or Titan Square. Multiplayer is a future idea and is not built.
+- Players: 1 Player Story Mode, plus 2-Player Co-op. Sibling Mode is built: after a sibling's floor is beaten, Level Select can play as VertiXe, Blockster, Edge, Quadra, or Titan Square. 2-Player Co-op is local couch play or online with a 4-letter room code.
 - Audience: Kids, Families, Casual Gamers
 
 ## The Premise
@@ -111,7 +111,10 @@ Playing as a rescued sibling is built. Level Select has a Sibling picker. Unlock
 - After Floor 2: + Edge
 - After Floor 3: + Quadra
 - After Floor 4: + Titan Square
-Each sibling keeps jump, stomp, punch, and guns, plus one perk. Quadra is VertiXe's sister. Multiplayer is still a future idea and is not built.
+Each sibling keeps jump, stomp, punch, and guns, plus one perk. Quadra is VertiXe's sister.
+
+## 2-Player Co-op
+Level Select can start 1-Player, 2P Local Co-op, or 2P Online. Local play uses the keyboard plus one controller, or two controllers. Online play hosts or joins with a 4-letter room code. Each player picks a different unlocked sibling. On a fresh save, Blockster is Player 2's starter partner so Floor 1 works immediately. Players share a camera, bubble back if left behind, and revive a downed partner by touch. Both players keep their own weapons, ammo, hearts, and score. Floor bosses and the three Advanced mini-bosses have 50% more health.
 
 ## Hidden Collectible: Hen-Fish
 A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required. Finding him on a finished run is kept in the Trophy Room album. A floor that has not been found yet shows a silhouette.
@@ -136,7 +139,7 @@ Beating three or more enemies, each within about three seconds of the last, show
 
 Professor Cube cuts in on the intercom when a floor starts, on some checkpoints, and with a roast when VertiXe falls. The jokes are silly cube puns. The same line does not play twice in a row.
 
-No new enemy is in this build. That comes later. Sibling Mode is in this build.
+No new enemy is in this build. That comes later. Sibling Mode and 2-Player Co-op are in this build.
 
 ## Ending
 Ultimate Professor Cube shrinks back to his ordinary size and runs for the escape helicopter. Blockster, Edge, Quadra, and Titan Square jump in and stop him. The roof goes from night to sunrise. A victory screen shows the score and whether Hen-Fish was found, with a button back to the title.
@@ -154,3 +157,4 @@ Ultimate Professor Cube shrinks back to his ordinary size and runs for the escap
 10. Blockster rescue
 11. Chapter Complete screen
 12. Sibling Mode: unlock Blockster, Edge, Quadra, and Titan Square by beating their floors
+13. 2-Player Co-op: local couch co-op and 4-letter room-code online co-op

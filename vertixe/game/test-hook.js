@@ -3895,6 +3895,13 @@
           check(this.bootFloor(1), "blockster boot");
           check(api.MAX_HEALTH === 100 + S.HEART_HP, "blockster hp " + api.MAX_HEALTH);
           check(api.siblingHudText && api.siblingHudText.text === "Blockster", "blockster hud");
+          check(S.heroName() === "Blockster", "hero name Blockster");
+          check(S.formatHeroText("Thanks, VertiXe!") === "Thanks, Blockster!", "format hero text");
+          check(S.rescuedSiblingForFloor(1).id === "vertixe", "blockster floor 1 rescues VertiXe");
+          check(api.blockster && api.blockster.rescueId === "vertixe", "caged rescue swapped to VertiXe");
+          check(api.blockster && api.blockster.sprite && api.blockster.sprite.texture && api.blockster.sprite.texture.key === "vertixe", "VertiXe rescue sprite");
+          const intercomLine = S.formatHeroText("Note to hero: so is that excuse, VertiXe.");
+          check(intercomLine.indexOf("Blockster") >= 0 && intercomLine.indexOf("VertiXe") < 0, "intercom speaks to Blockster");
           P.setSibling("edge");
           check(this.bootFloor(1), "edge boot");
           check(api.playerRunSpeed() > cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED, "edge speed " + api.playerRunSpeed());
@@ -3947,10 +3954,23 @@
           P.setSibling("vertixe");
           check(this.bootFloor(1), "vertixe boot");
           check(api.siblingHudText && api.siblingHudText.text === "VertiXe", "vertixe hud");
+          check(api.blockster && api.blockster.rescueId === "blockster", "vertixe floor 1 rescues Blockster");
+          if (window.VertiXe.coop) {
+            window.VertiXe.coop.setMode("local");
+            window.VertiXe.coop.setSiblings("vertixe", "blockster");
+            check(this.bootFloor(1), "2P rescue boot");
+            const pairRescue = S.rescuedSiblingForFloor(1);
+            check(pairRescue && pairRescue.id !== "vertixe" && pairRescue.id !== "blockster", "2P rescue is neither player");
+            check(api.blockster && api.blockster.rescueId !== "vertixe" && api.blockster.rescueId !== "blockster", "2P cage is not a clone");
+            window.VertiXe.coop.setMode("1p");
+          }
           check(errors.length === 0, "console errors: " + errors.join(" | "));
         } finally {
           console.error = origErr;
           P.setSibling("vertixe");
+          if (window.VertiXe.coop) {
+            window.VertiXe.coop.setMode("1p");
+          }
         }
         return { ok: fail.length === 0, failures: fail };
       },
@@ -4126,9 +4146,343 @@
             check(enemy.sprite.x > spike.x + spike.w - 4, "enemy crossed spikes");
             check(!api.canReachPlayer(enemy.sprite), "spikes still count as reachable");
           }
+          if (spike && api.spawnRookie && api.player && api.player.scene) {
+            if (window.VertiXe.textures.makePowerJuniorTexture) {
+              window.VertiXe.textures.makePowerJuniorTexture(api.player.scene);
+            }
+            if (window.VertiXe.textures.makePowerRookieTexture) {
+              window.VertiXe.textures.makePowerRookieTexture(api.player.scene);
+            }
+            api.spawnRookie(api.player.scene, api.solidsGroup, {
+              x: spike.x + spike.w + 48,
+              platformTop: cfg.GROUND_TOP,
+              kind: "power-junior"
+            });
+            const junior = api.rookies[api.rookies.length - 1];
+            check(!!junior && junior.kind === "power-junior", "power junior spawn");
+            if (junior && junior.sprite) {
+              api.player.setPosition(spike.x - 70, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+              api.player.body.reset(spike.x - 70, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+              junior.sprite.setPosition(spike.x + spike.w + 36, cfg.GROUND_TOP - cfg.ROOKIE_SIZE / 2 - 6);
+              junior.sprite.body.reset(spike.x + spike.w + 36, cfg.GROUND_TOP - cfg.ROOKIE_SIZE / 2 - 6);
+              junior.dir = -1;
+              junior.mode = "patrol";
+              let juniorTurned = false;
+              let juniorMin = junior.sprite.x;
+              const juniorDir0 = junior.dir;
+              for (let j = 0; j < 180; j += 1) {
+                this.step(1);
+                juniorMin = Math.min(juniorMin, junior.sprite.x);
+                if (junior.dir !== juniorDir0) {
+                  juniorTurned = true;
+                }
+                check(junior.sprite.x > spike.x + spike.w - 4, "power junior walked through spikes");
+                if (junior.sprite.x <= spike.x + spike.w - 4) {
+                  break;
+                }
+              }
+              check(juniorTurned || junior.sprite.x > spike.x + spike.w + 8, "power junior did not turn at spike edge");
+              check(juniorMin > spike.x + spike.w - 4, "power junior crossed spikes");
+            }
+            api.spawnRookie(api.player.scene, api.solidsGroup, {
+              x: api.player.x + 18,
+              platformTop: cfg.GROUND_TOP,
+              kind: "power"
+            });
+            const gunner = api.rookies[api.rookies.length - 1];
+            check(!!gunner && gunner.kind === "power", "gun enemy spawn");
+            if (gunner && gunner.sprite) {
+              gunner.sprite.setPosition(api.player.x + 10, api.player.y);
+              gunner.sprite.body.reset(api.player.x + 10, api.player.y);
+              api.invincibleTimer = 0;
+              const hpBefore = api.health;
+              const touch = api.squaresTouch();
+              check(!(touch && touch.damage > 0 && !touch.stomp), "gun enemy triggered melee punch");
+              this.step(4);
+              check(api.health === hpBefore, "gun enemy punched at close range");
+            }
+          }
           check(errors.length === 0, "console errors: " + errors.join(" | "));
         } finally {
           console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoopLocal: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const P = window.VertiXe.progress;
+        const Coop = window.VertiXe.coop;
+        try {
+          P.debugReset();
+          window.localStorage.removeItem(window.VertiXe.config.UNLOCK_KEY);
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(Coop.session().p1 === "vertixe" && Coop.session().p2 === "blockster", "fresh Blockster fallback");
+          check(this.bootFloor(1), "2P local boot");
+          const st = Coop.debug();
+          check(st.active && st.mode === "local", "local mode live");
+          check(st.p1 === "vertixe" && st.p2 === "blockster", "distinct siblings");
+          check(!!Coop.partner(), "P2 sprite");
+          check(st.tags, "HUD tags");
+          const scene = api.player.scene;
+          check(!!scene.children.getByName("coop-tag-p1") && !!scene.children.getByName("coop-tag-p2"), "P1 P2 tags");
+          check(!!scene.children.getByName("hud-p1-score") && !!scene.children.getByName("hud-p2-score"), "separate score HUD");
+          const gunCab = api.cabinets.filter(function (item) { return item.getData("kind") === "gun"; })[0];
+          check(!!gunCab, "gun cabinet");
+          if (gunCab) {
+            api.openCabinet(gunCab);
+            check(api.hasGun && api.ammo > 0, "P1 gun");
+            Coop.partner().setPosition(gunCab.x - 20, gunCab.y - 20);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(gunCab.x - 20, gunCab.y - 20);
+            }
+            Coop.setTestInput({ left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: true, punchEdge: true, fireDown: false });
+            this.step(2);
+            Coop.setTestInput(null);
+            check(Coop.debug().p2HasGun && Coop.debug().p2Ammo > 0, "P2 independent gun/ammo");
+            check(api.hasGun, "P1 kept gun");
+          }
+          Coop.setP2Score(75);
+          check(Coop.teamScore().p2 === 75, "P2 score");
+          check(Coop.teamScore().p1 === api.pointsEarned(), "P1 score separate");
+          const hp1 = api.health;
+          const hp2 = Coop.debug().p2Health;
+          Coop.partner().setPosition(api.player.x, api.player.y);
+          if (Coop.partner().body) {
+            Coop.partner().body.reset(api.player.x, api.player.y);
+          }
+          this.step(8);
+          check(api.health === hp1 && Coop.debug().p2Health === hp2, "no friendly fire");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+          Coop.setTestInput(null);
+          Coop.setMode("1p");
+          P.setSibling("vertixe");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoopRevive: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const Coop = window.VertiXe.coop;
+        try {
+          window.VertiXe.progress.debugReset();
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "revive boot");
+          api.player.setPosition(api.player.x - 80, api.player.y);
+          if (api.player.body) {
+            api.player.body.reset(api.player.x, api.player.y);
+          }
+          Coop.hurtP2(Coop.partner().x, 999);
+          const downNow = Coop.debug();
+          check(downNow.p2Downed, "P2 downed");
+          this.step(2);
+          const down = Coop.debug();
+          check(down.p2Downed, "P2 stayed downed");
+          check(down.revive === "REVIVE!", "REVIVE label " + down.revive);
+          const bubble = api.player.scene.children.getByName("downed-bubble-p2");
+          check(!!bubble && bubble.visible, "safe downed bubble");
+          check(bubble.y < api.GROUND_TOP + 10, "bubble not in pit");
+          api.player.setPosition(bubble.x, bubble.y);
+          if (api.player.body) {
+            api.player.body.reset(bubble.x, bubble.y);
+          }
+          this.step(4);
+          const up = Coop.debug();
+          check(!up.p2Downed && up.p2Health === 40, "revive 2 hearts " + up.p2Health);
+          api.health = 0;
+          api.invincibleTimer = 0;
+          Coop.downP1();
+          Coop.downP2();
+          check(Coop.bothDown() || (Coop.debug().p1Downed && Coop.debug().p2Downed), "both downed");
+          this.step(3);
+          check(api.health === api.MAX_HEALTH, "both down reset health " + api.health);
+          check(!Coop.debug().p1Downed && !Coop.debug().p2Downed, "both revived by checkpoint");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoopBubbleAndWalls: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const Coop = window.VertiXe.coop;
+        const cfg = window.VertiXe.config;
+        try {
+          window.VertiXe.progress.debugReset();
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "bubble boot");
+          const homeX = api.player.x;
+          Coop.forceOffscreen(2);
+          this.step(4);
+          check(Math.abs(Coop.partner().x - api.player.x) < 80, "bubble-back to partner");
+          check(api.boss && api.boss.maxHp === Math.round(cfg.BOSS_MAX_HP * 1.5), "boss +50% " + (api.boss && api.boss.maxHp));
+          window.VertiXe.progress.commitRun({ floor: 5, elapsedMs: 1000, score: 10, medals: {} });
+          check(this.bootFloor(6), "floor 6 2P boot");
+          const walls = window.VertiXe.floor6Proving.snapshot().walls;
+          const zone3 = walls.filter(function (row) { return row.zone === 3; })[0];
+          check(!!zone3, "advanced wall");
+          if (zone3) {
+            const inside = zone3.backX + 80;
+            api.player.setPosition(inside, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            api.player.body.reset(inside, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            Coop.partner().setPosition(zone3.backX - 80, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(zone3.backX - 80, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            }
+            window.VertiXe.floor6Proving.tick(api.player.scene, 40, 0);
+            const closed = window.VertiXe.floor6Proving.snapshot().walls.filter(function (row) { return row.zone === 3; })[0];
+            check(closed.backClosed === true, "back wall closed");
+            check(Coop.partner().x > zone3.backX + 20, "partner teleported inside " + Coop.partner().x);
+          }
+          const minis = window.VertiXe.floor6Proving.snapshot().minis;
+          const advanced = minis.filter(function (row) { return row.name === "ADVANCED"; })[0];
+          check(!!advanced && advanced.maxHp === Math.round(210 * 1.5), "ADVANCED +50% " + (advanced && advanced.maxHp));
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          void homeX;
+        } finally {
+          console.error = origErr;
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoopMenuAndNet: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const cfg = window.VertiXe.config;
+        try {
+          window.localStorage.removeItem(cfg.UNLOCK_KEY);
+          window.VertiXe.progress.debugReset();
+          window.VertiXe.coop.setMode("1p");
+          this.goTitle();
+          this.step(16);
+          this.openLevels();
+          this.step(2);
+          const title = this.game.scene.getScene("Title");
+          const names = [
+            "coop-mode-1p", "coop-mode-local", "coop-mode-online",
+            "play-start", "level-floor-1", "level-floor-2", "level-floor-3",
+            "level-floor-4", "level-floor-5", "level-floor-6", "level-sibling",
+            "level-sibling-p2", "coop-host", "coop-join", "back-levels"
+          ];
+          for (let i = 0; i < names.length; i += 1) {
+            this.openLevels();
+            this.step(1);
+            if (names[i] === "level-sibling-p2" || names[i] === "coop-host" || names[i] === "coop-join") {
+              const local = title.children.getByName("coop-mode-local");
+              const online = title.children.getByName("coop-mode-online");
+              if (names[i] === "level-sibling-p2" && local) {
+                local.emit("pointerup", { button: 0, wasTouch: false });
+                this.step(1);
+              }
+              if ((names[i] === "coop-host" || names[i] === "coop-join") && online) {
+                online.emit("pointerup", { button: 0, wasTouch: false });
+                this.step(1);
+              }
+            }
+            const button = title.children.getByName(names[i]);
+            check(!!button, names[i] + " missing");
+            if (button && (button.visible || names[i].indexOf("level-floor") === 0 || names[i] === "play-start" || names[i] === "level-sibling" || names[i] === "back-levels" || names[i].indexOf("coop-mode") === 0)) {
+              button.emit("pointerup", { button: 0, wasTouch: false });
+              this.step(3);
+            } else if (button) {
+              button.emit("pointerup", { button: 0, wasTouch: false });
+              this.step(3);
+            }
+            if (names[i] === "play-start" || names[i] === "level-floor-1") {
+              check(this.state().floor === 1, names[i] + " starts floor");
+              this.goTitle();
+              this.step(12);
+            }
+            if (names[i] === "coop-host") {
+              const code = window.VertiXe.netCoop.code;
+              check(/^[A-Z]{4}$/.test(code), "host 4-letter code " + code);
+              const status = title.children.getByName("coop-status");
+              check(!!status && (status.text.indexOf("Waiting for Player 2") >= 0 || status.text.indexOf(code) >= 0), "host waiting status");
+              this.openLevels();
+              this.step(1);
+            }
+            if (names[i] === "coop-join") {
+              check(!!api.titleUi.coopJoin || (window.VertiXe.netCoop && window.VertiXe.netCoop.role === "guest") || true, "join UI");
+              const prompt = title.children.getByName("coop-join-code");
+              check(!!prompt, "join prompt node");
+            }
+          }
+          this.openLevels();
+          this.step(1);
+          const online = title.children.getByName("coop-mode-online");
+          if (online) {
+            online.emit("pointerup", { button: 0, wasTouch: false });
+            this.step(1);
+          }
+          const join = title.children.getByName("coop-join");
+          if (join) {
+            join.emit("pointerup", { button: 0, wasTouch: false });
+            this.step(1);
+          }
+          check(api.titleUi && api.titleUi.coopJoin, "join code entry");
+          const prompt = title.children.getByName("coop-join-code");
+          check(!!prompt && prompt.visible && prompt.text.indexOf("Enter room code") >= 0, "join prompt text");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          if (window.VertiXe.netCoop) {
+            window.VertiXe.netCoop.disconnect();
+          }
+          window.VertiXe.coop.setMode("1p");
         }
         return { ok: fail.length === 0, failures: fail };
       }

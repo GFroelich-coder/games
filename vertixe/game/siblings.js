@@ -181,6 +181,64 @@
     return byId(id);
   }
 
+  var FLOOR_RESCUE = {
+    1: "blockster",
+    2: "edge",
+    3: "quadra",
+    4: "titan"
+  };
+
+  function playingIds(activeIds) {
+    if (activeIds && activeIds.length) {
+      return activeIds.slice();
+    }
+    if (VX.coop && VX.coop.active && VX.coop.active() && VX.coop.session) {
+      var sess = VX.coop.session();
+      return [sess.p1, sess.p2];
+    }
+    return [activeId()];
+  }
+
+  function heroName() {
+    var ids = playingIds();
+    if (ids.length > 1) {
+      return byId(ids[0]).name + " and " + byId(ids[1]).name;
+    }
+    return byId(ids[0]).name;
+  }
+
+  function formatHeroText(text) {
+    if (text == null) {
+      return text;
+    }
+    var name = heroName();
+    if (name === "VertiXe") {
+      return String(text);
+    }
+    return String(text).split("VertiXe").join(name);
+  }
+
+  function rescuedSiblingForFloor(floorId, activeIds) {
+    var ids = playingIds(activeIds);
+    var normal = FLOOR_RESCUE[floorId] || "";
+    if (!normal) {
+      return null;
+    }
+    if (ids.indexOf(normal) < 0) {
+      return byId(normal);
+    }
+    if (ids.indexOf("vertixe") < 0) {
+      return byId("vertixe");
+    }
+    var i;
+    for (i = 0; i < ROSTER.length; i += 1) {
+      if (ids.indexOf(ROSTER[i].id) < 0) {
+        return ROSTER[i];
+      }
+    }
+    return byId("vertixe");
+  }
+
   function applySkin(player, fists) {
     var spec = active();
     var gold = spec.id === "vertixe" && VX.progress && VX.progress.goldOn && VX.progress.goldOn();
@@ -244,6 +302,13 @@
     },
     hudName: function () {
       return active().name;
+    },
+    playingIds: playingIds,
+    heroName: heroName,
+    formatHeroText: formatHeroText,
+    rescuedSiblingForFloor: rescuedSiblingForFloor,
+    floorRescueId: function (floorId) {
+      return FLOOR_RESCUE[floorId] || "";
     }
   };
 })();
