@@ -1,5 +1,5 @@
 // Screen shake on big hits and boss slams. Hit-stop on boss hits and
-// stomps. Sparks when VertiXe is hit. Confetti at a checkpoint he
+// hits. Sparks when VertiXe is hit. Confetti at a checkpoint he
 // reaches. A red edge pulse at 25% health, with no sound.
 // Shake off skips camera.shake and leaves the rest alone.
 (function () {

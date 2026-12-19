@@ -79,7 +79,7 @@
       css: "#9b6bff",
       fist: 0xd7b3ff,
       unlockFloor: 4,
-      perk: "Stronger punch and stomp damage",
+      perk: "Stronger punch damage",
       hpBonus: 0,
       speedMul: 1,
       jumpMul: 1,

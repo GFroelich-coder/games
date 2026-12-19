@@ -1473,6 +1473,31 @@
     syncFlail: syncFlail,
     markZap: markZap,
     snapshot: snapshot,
+    paintGuest: function (time) {
+      paintTitan(time || 0);
+      paintCracks(bridge && bridge.player ? bridge.player.scene : null, time || 0);
+    },
+    applyGuest: function (snap) {
+      const scene = bridge && bridge.player ? bridge.player.scene : null;
+      if (!snap) {
+        paintTitan(0);
+        return;
+      }
+      if (snap.shock && scene) {
+        if (!runtime || !runtime.shock) {
+          spawnShock(scene);
+        }
+        const blocks = runtime && runtime.shock ? runtime.shock.blocks : [];
+        const rows = snap.blocks || [];
+        for (let i = 0; i < blocks.length && i < rows.length; i += 1) {
+          placeBlock(blocks[i], { p: rows[i].p || 0, phase: rows[i].phase || "wait" });
+        }
+      } else if ((!snap.shock) && runtime && runtime.shock) {
+        clearShock();
+      }
+      paintTitan(0);
+      paintCracks(scene, 0);
+    },
     placeCrushers: placeCrushers,
     tickCrusherList: tickCrusherList,
     HINT: HINT,

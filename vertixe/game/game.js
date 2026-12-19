@@ -4174,6 +4174,9 @@
     doorBody.refreshBody();
     doorBody.setVisible(false);
     scene.physics.add.collider(player, doorBody);
+    if (VX.coop && VX.coop.partner && VX.coop.partner()) {
+      scene.physics.add.collider(VX.coop.partner(), doorBody);
+    }
     for (let i = 0; i < rookies.length; i += 1) {
       scene.physics.add.collider(rookies[i].sprite, doorBody);
     }
@@ -4361,6 +4364,119 @@
     playSound("stuck");
   }
 
+  function paintGuestBoss() {
+    if (!boss) {
+      return;
+    }
+    const time = boss.root && boss.root.scene ? boss.root.scene.time.now : 0;
+    if (boss.kind === "gear") {
+      if (boss.marker) {
+        boss.marker.setVisible(!!boss.markerOn);
+        if (boss.markerOn) {
+          boss.marker.setPosition(boss.targetX || boss.x, GROUND_TOP - 8);
+        }
+      }
+      layoutGearBoss(time);
+      updateBossBar();
+      return;
+    }
+    if (boss.kind === "coil") {
+      layoutCoil();
+      paintArenaLaser();
+      updateBossBar();
+      return;
+    }
+    if (boss.kind === "ultimate" && VX.floor6 && VX.floor6.paintGuest) {
+      VX.floor6.paintGuest(time);
+      updateBossBar();
+      return;
+    }
+    if (boss.kind === "titan" && VX.floor5 && VX.floor5.paintGuest) {
+      VX.floor5.paintGuest(time);
+      updateBossBar();
+      return;
+    }
+    if (boss.kind === "mutant" && VX.floor4 && VX.floor4.paintGuest) {
+      VX.floor4.paintGuest(time);
+      updateBossBar();
+      return;
+    }
+    layoutBoss();
+    updateBossBar();
+  }
+
+  function applyGuestBoss(src, closed) {
+    if (!boss || !src) {
+      return;
+    }
+    const scene = player && player.scene;
+    boss.x += (src.x - boss.x) * 0.4;
+    boss.y += (src.y - boss.y) * 0.4;
+    boss.hp = src.hp;
+    if (typeof src.maxHp === "number" && src.maxHp > 0) {
+      boss.maxHp = src.maxHp;
+    }
+    boss.state = src.state || boss.state;
+    boss.started = !!src.started;
+    boss.beaten = !!src.beaten;
+    if (typeof src.dir === "number") {
+      boss.dir = src.dir < 0 ? -1 : 1;
+    }
+    if (typeof src.phase === "number") {
+      boss.phase = src.phase;
+    }
+    boss.shakeX = src.shakeX || 0;
+    boss.wobble = src.wobble || 0;
+    boss.flash = src.flash || 0;
+    if (typeof src.targetX === "number") {
+      boss.targetX = src.targetX;
+    }
+    if (typeof src.landings === "number") {
+      boss.landings = src.landings;
+    }
+    boss.markerOn = !!src.marker;
+    if (src.laserColor) {
+      boss.laserColor = src.laserColor;
+    }
+    if (src.buttonColor) {
+      boss.buttonColor = src.buttonColor;
+    }
+    if (typeof src.glow === "number") {
+      boss.glow = src.glow;
+    }
+    if (typeof src.cracks === "number") {
+      boss.cracks = src.cracks;
+    }
+    boss.invuln = !!src.invuln;
+    if (typeof src.slamCount === "number") {
+      boss.slamCount = src.slamCount;
+    }
+    if (src.professorFree && scene && boss.professor && !boss.professorFree) {
+      popProfessor(scene);
+    }
+    if (boss.professorFree && boss.professor) {
+      if (typeof src.professorX === "number") {
+        boss.professor.x = src.professorX;
+      }
+      if (typeof src.professorY === "number") {
+        boss.professor.y = src.professorY;
+      }
+    }
+    if (scene) {
+      if (closed && !doorClosed) {
+        closeBossDoor(scene);
+      } else if (!closed && doorClosed && !boss.started) {
+        openBossDoor();
+      }
+    }
+    if (boss.started && !boss.beaten) {
+      showBossBar();
+    } else if (!boss.started || boss.beaten) {
+      hideBossBar();
+    }
+    paintGuestBoss();
+  }
+
   function tryStartBoss(scene) {
     if (!boss || boss.started || boss.beaten) {
       return;
@@ -4368,7 +4484,26 @@
     if ((activeFloor === 2 || activeFloor === 3 || activeFloor === 4 || activeFloor === 5) && !puzzleSolved) {
       return;
     }
-    if (player.x > BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE) {
+    const doorLine = BOSS_DOOR_X + BOSS_DOOR_W + PLAYER_SIZE;
+    const p2 = VX.coop && VX.coop.partner ? VX.coop.partner() : null;
+    const p1Crossed = player.x > doorLine;
+    const p2Crossed = !!(p2 && p2.x > doorLine);
+    if (p1Crossed || p2Crossed) {
+      if (VX.coop && VX.coop.active()) {
+        const insideX = doorLine + 28;
+        const standY = GROUND_TOP - PLAYER_SIZE / 2 - 2;
+        if (p1Crossed && p2 && p2.x < BOSS_DOOR_X + 8) {
+          p2.setPosition(insideX, standY);
+          if (p2.body) {
+            p2.body.reset(insideX, standY);
+          }
+        } else if (p2Crossed && player.x < BOSS_DOOR_X + 8) {
+          player.setPosition(insideX + 28, standY);
+          if (player.body) {
+            player.body.reset(insideX + 28, standY);
+          }
+        }
+      }
       boss.started = true;
       closeBossDoor(scene);
       const doorCp = arenaCheckpoint();
@@ -8249,11 +8384,6 @@
       if (!overlap) {
         continue;
       }
-      const falling = player.body && player.body.velocity.y > 40;
-      const onHead = player.body && player.body.bottom <= sprite.body.top + 16;
-      if (falling && onHead) {
-        return { x: sprite.x, damage: 0, stomp: true, rookie: rookies[i] };
-      }
       // A Gear Rookie's hit is the charged swing, not a bump.
       // Gun enemies fight with their gun only, even at close range.
       if (rookies[i].kind === "gear" || gunEnemy(rookies[i])) {
@@ -8264,7 +8394,8 @@
       }
       let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : ROOKIE_DAMAGE;
       damage = Math.round(damage * (rookies[i].damageMul || 1));
-      return { x: sprite.x, damage: damage };
+      const fromAbove = !!(player.body && sprite.body && player.body.velocity.y > 40 && player.body.bottom <= sprite.body.top + 16);
+      return { x: sprite.x, damage: damage, fromAbove: fromAbove };
     }
     return null;
   }
@@ -9457,6 +9588,9 @@
       block.setName("gear-lift");
       block.setData("lift", i);
       scene.physics.add.collider(player, block);
+      if (VX.coop && VX.coop.partner && VX.coop.partner()) {
+        scene.physics.add.collider(VX.coop.partner(), block);
+      }
       const lip = scene.add.rectangle(spec.x, startTop + 3, spec.w, 5, 0xf0c14a);
       lip.setDepth(3);
       const gear = scene.add.image(spec.x - spec.w / 2 - 28, mid, "gear");
@@ -9512,23 +9646,24 @@
     };
   }
 
-  function playerCanRide(mover) {
-    if (!player || !player.body) {
+  function playerCanRide(mover, rider) {
+    const who = rider || player;
+    if (!who || !who.body) {
       return false;
     }
-    if (player.body.velocity.y < -30) {
+    if (who.body.velocity.y < -30) {
       return false;
     }
-    const feet = player.body.bottom;
+    const feet = who.body.bottom;
     const left = mover.x - mover.w / 2;
     const right = mover.x + mover.w / 2;
-    if (player.x < left + 10 || player.x > right - 4) {
+    if (who.x < left + 10 || who.x > right - 4) {
       return false;
     }
     if (feet < mover.top - 24 || feet > mover.top + 36) {
       return false;
     }
-    if (player.y > mover.top - 2) {
+    if (who.y > mover.top - 2) {
       return false;
     }
     return true;
@@ -9546,14 +9681,24 @@
     }
     let riding = null;
     let nextRidingTop = 0;
+    const partner = VX.coop && VX.coop.partner ? VX.coop.partner() : null;
+    let riding2 = null;
+    let nextRidingTop2 = 0;
+    if (partner && partner.body && !(VX.coop.p2Downed && VX.coop.p2Downed())) {
+      partner.body.allowGravity = true;
+    }
     for (let i = 0; i < movers.length; i += 1) {
       const mover = movers[i];
       const posed = gearTopAt(mover, time);
       mover.nextTop = posed.top;
       mover.nextTheta = posed.theta;
-      if (!riding && playerCanRide(mover)) {
+      if (!riding && playerCanRide(mover, player)) {
         riding = mover;
         nextRidingTop = posed.top;
+      }
+      if (!riding2 && partner && playerCanRide(mover, partner)) {
+        riding2 = mover;
+        nextRidingTop2 = posed.top;
       }
     }
     if (riding) {
@@ -9564,6 +9709,11 @@
       player.body.velocity.y = 0;
     } else {
       player.body.allowGravity = true;
+    }
+    if (riding2 && partner && partner.body) {
+      partner.y += nextRidingTop2 - (partner.y + PLAYER_SIZE / 2);
+      partner.body.allowGravity = false;
+      partner.body.velocity.y = 0;
     }
     for (let i = 0; i < movers.length; i += 1) {
       const mover = movers[i];
@@ -10096,15 +10246,16 @@
     }
     // A tap is remembered briefly, and only once. Holding does not refill it,
     // so a flicker of "ground" in the air cannot spend a second jump.
-    // A button that is still down hops again on a real landing, same velocity.
+    // Landing while Jump is still held does not hop again; press Jump again.
     if (jumpPressed) {
       jumpBufferTimer = JUMP_BUFFER_MS;
     } else {
       jumpBufferTimer = Math.max(0, jumpBufferTimer - delta);
     }
     const bufferedHop = jumpBufferTimer > 0 && jumpsUsed === 0 && coyoteTimer > 0;
-    const heldHop = jumpHeld && justLanded && jumpsUsed === 0 && !bufferedHop;
-    if (bufferedHop || heldHop) {
+    void jumpHeld;
+    void justLanded;
+    if (bufferedHop) {
       if (route.active && (route.phase === "air" || route.phase === "hold")) {
         route.jumpEvents = (route.jumpEvents || 0) + 1;
       }
@@ -10182,12 +10333,12 @@
     }
 
     const hit = squaresTouch();
-    if (hit && hit.stomp && hit.rookie) {
-      hitRookie(hit.rookie, "stomp");
-      player.setVelocityY(jumpVelocity() * 0.42);
-      playSound("punch");
-    } else if (hit) {
-      hurt(hit.x, hit.damage);
+    if (hit) {
+      if (hit.fromAbove) {
+        hurt(hit.x, hit.damage, false, { speed: KNOCKBACK_SPEED, lift: 0 });
+      } else {
+        hurt(hit.x, hit.damage);
+      }
     }
     updatePickups(time);
     updateSpikes(delta);
@@ -11458,6 +11609,8 @@
       beginDefeat: function () { return beginDefeat; },
       blockster: function () { return blockster; },
       boss: function () { return boss; },
+      doorClosed: function () { return doorClosed; },
+      bossBarVisible: function () { return !!(bossBar && bossBar.fill && bossBar.fill.visible); },
       bossDefeated: function () { return bossDefeated; },
       bossGain: function () { return bossGain; },
       bossPoints: function () { return bossPoints; },
@@ -11897,6 +12050,9 @@
     get solidsGroup() { return solidsGroup; },
     get spikeStrips() { return spikeStrips; },
     get boss() { return boss; },
+    get movers() { return movers; },
+    get solids() { return SOLIDS; },
+    get dynamicSolids() { return dynamicSolids; },
     maxHealth: function () { return MAX_HEALTH; },
     health: function () { return health; },
     setHealth: function (value) {
@@ -11980,7 +12136,12 @@
           y: row.sprite.y,
           hp: row.hp,
           state: row.state,
-          face: row.sprite.flipX ? -1 : 1
+          face: row.sprite.flipX ? -1 : 1,
+          kind: row.kind || "rookie",
+          scale: row.scale || 1,
+          clone: !!row.isBossClone,
+          spawnX: row.spawnX,
+          platformTop: row.sprite.y + ROOKIE_SIZE / 2 + 6
         });
       }
       const cabRows = [];
@@ -12003,24 +12164,72 @@
           shotRows.push({ x: shots[s].sprite.x, y: shots[s].sprite.y });
         }
       }
+      const lifts = [];
+      for (let m = 0; m < movers.length; m += 1) {
+        lifts.push({ x: movers[m].x, top: movers[m].top, w: movers[m].w });
+      }
       return {
         rookies: rookieRows,
-        boss: boss ? { x: boss.x, y: boss.y, hp: boss.hp, state: boss.state || "" } : null,
+        boss: boss ? {
+          x: boss.x,
+          y: boss.y,
+          hp: boss.hp,
+          maxHp: boss.maxHp || 0,
+          state: boss.state || "",
+          started: !!boss.started,
+          beaten: !!boss.beaten,
+          dir: boss.dir || -1,
+          phase: boss.phase || 0,
+          shakeX: boss.shakeX || 0,
+          wobble: boss.wobble || 0,
+          flash: boss.flash || 0,
+          kind: boss.kind || "",
+          targetX: boss.targetX || 0,
+          landings: boss.landings || 0,
+          marker: !!(boss.marker && boss.marker.visible),
+          laserColor: boss.laserColor || "",
+          buttonColor: boss.buttonColor || "",
+          professorFree: !!boss.professorFree,
+          professorX: boss.professor ? boss.professor.x : 0,
+          professorY: boss.professor ? boss.professor.y : 0,
+          glow: boss.glow || 0,
+          cracks: boss.cracks || 0,
+          invuln: !!boss.invuln,
+          slamCount: boss.slamCount || 0
+        } : null,
+        doorClosed: !!doorClosed,
         cabinets: cabRows,
         pickups: pickRows,
         shots: shotRows,
         platforms: VX.movingPlatforms && VX.movingPlatforms.list ? VX.movingPlatforms.list() : [],
+        lifts: lifts,
         walls: VX.floor6Proving && VX.floor6Proving.snapshot ? VX.floor6Proving.snapshot().walls : [],
+        floor4: activeFloor === 4 && VX.floor4 && VX.floor4.snapshot ? VX.floor4.snapshot() : null,
+        floor5: activeFloor === 5 && VX.floor5 && VX.floor5.snapshot ? VX.floor5.snapshot() : null,
+        floor6: activeFloor === 6 && VX.floor6 && VX.floor6.snapshot ? VX.floor6.snapshot() : null,
         ended: !!ended,
         cp: activeCp,
         score: pointsEarned()
       };
+    },
+    paintGuestBoss: function () {
+      paintGuestBoss();
     },
     applyWorld: function (world) {
       if (!world) {
         return;
       }
       const list = world.rookies || [];
+      const scene = player && player.scene;
+      while (scene && rookies.length < list.length) {
+        const extra = list[rookies.length] || {};
+        spawnRookie(scene, solidsGroup, {
+          x: extra.spawnX || extra.x || 0,
+          platformTop: extra.platformTop || GROUND_TOP,
+          kind: extra.kind || "rookie",
+          isBossClone: !!extra.clone
+        });
+      }
       for (let i = 0; i < list.length && i < rookies.length; i += 1) {
         const src = list[i];
         const row = rookies[i];
@@ -12037,12 +12246,36 @@
         row.sprite.setVisible(src.state === "live" || src.state === "down");
       }
       if (boss && world.boss) {
-        boss.x += (world.boss.x - boss.x) * 0.4;
-        boss.y += (world.boss.y - boss.y) * 0.4;
-        boss.hp = world.boss.hp;
+        applyGuestBoss(world.boss, world.doorClosed);
       }
       if (world.platforms && VX.movingPlatforms && VX.movingPlatforms.applyList) {
         VX.movingPlatforms.applyList(world.platforms);
+      }
+      if (world.lifts && movers.length) {
+        for (let m = 0; m < movers.length && m < world.lifts.length; m += 1) {
+          const lift = world.lifts[m];
+          if (!lift) {
+            continue;
+          }
+          movers[m].top = lift.top;
+          movers[m].block.setPosition(movers[m].x, lift.top);
+          if (movers[m].block.body) {
+            movers[m].block.body.updateFromGameObject();
+          }
+          movers[m].lip.setPosition(movers[m].x, lift.top + 3);
+        }
+      }
+      if (world.walls && VX.floor6Proving && VX.floor6Proving.applyWalls) {
+        VX.floor6Proving.applyWalls(world.walls);
+      }
+      if (world.floor4 && VX.floor4 && VX.floor4.applyGuest) {
+        VX.floor4.applyGuest(world.floor4);
+      }
+      if (world.floor5 && VX.floor5 && VX.floor5.applyGuest) {
+        VX.floor5.applyGuest(world.floor5);
+      }
+      if (world.floor6 && VX.floor6 && VX.floor6.applyGuest) {
+        VX.floor6.applyGuest(world.floor6);
       }
       const livePickups = world.pickups || [];
       for (let p = pickups.length - 1; p >= 0; p -= 1) {
@@ -12060,6 +12293,25 @@
         if (!found) {
           item.sprite.destroy();
           pickups.splice(p, 1);
+        }
+      }
+      if (scene) {
+        for (let q = 0; q < livePickups.length; q += 1) {
+          let found = false;
+          for (let p = 0; p < pickups.length; p += 1) {
+            if (pickups[p] && pickups[p].sprite && Math.abs(livePickups[q].x - pickups[p].sprite.x) < 8) {
+              found = true;
+              break;
+            }
+          }
+          if (!found) {
+            const y = livePickups[q].y || (GROUND_TOP - AMMO_PICKUP_SIZE / 2 - 2);
+            const sprite = scene.add.rectangle(livePickups[q].x, y, AMMO_PICKUP_SIZE, AMMO_PICKUP_SIZE, 0x141820);
+            sprite.setStrokeStyle(2, 0x8be9ff);
+            sprite.setDepth(7);
+            sprite.setName("ammo-pickup");
+            pickups.push({ sprite: sprite, amount: livePickups[q].amount || BOSS_AMMO_DROP_AMOUNT, baseY: y });
+          }
         }
       }
       const cabSnap = world.cabinets || [];

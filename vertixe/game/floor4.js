@@ -1110,6 +1110,12 @@
     driveClone: driveClone,
     summon: summon,
     snapshot: snapshot,
+    paintGuest: function (time) {
+      paintPrime(time || 0);
+    },
+    applyGuest: function () {
+      paintPrime(0);
+    },
     placePads: placePads,
     tickPadList: tickPadList,
     HINT: HINT,
