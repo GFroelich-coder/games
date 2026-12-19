@@ -100,7 +100,8 @@
         elapsedMs: bridge.elapsed(),
         hen: bridge.secret() > 0,
         coinIds: ids,
-        medals: earned
+        medals: earned,
+        score: bridge.score ? bridge.score() : 0
       });
       paintResults(sceneOf(scene), floor, earned, saved);
       return { earned: earned, saved: saved };

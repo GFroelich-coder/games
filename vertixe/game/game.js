@@ -24,7 +24,7 @@
 
   // Shared modules. config, audio, textures, floors 4 through 6, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || !VX.siblings || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -1012,7 +1012,7 @@
       KITTEN_SPOT = built.kittens[pick];
       hangingSpecs = built.hanging;
       climbGears = built.gears;
-      MAX_HEALTH = C.F6_MAX_HEALTH;
+      MAX_HEALTH = C.F6_MAX_HEALTH + siblingHpBonus();
       return;
     }
     if (activeFloor === 5) {
@@ -1034,7 +1034,7 @@
       KITTEN_SPOT = built.kittens[pick];
       hangingSpecs = built.hanging;
       climbGears = built.gears;
-      MAX_HEALTH = C.F5_MAX_HEALTH;
+      MAX_HEALTH = C.F5_MAX_HEALTH + siblingHpBonus();
       return;
     }
     if (activeFloor === 4) {
@@ -1056,7 +1056,7 @@
       KITTEN_SPOT = built.kittens[pick];
       hangingSpecs = built.hanging;
       climbGears = built.gears;
-      MAX_HEALTH = C.F4_MAX_HEALTH;
+      MAX_HEALTH = C.F4_MAX_HEALTH + siblingHpBonus();
       return;
     }
     if (activeFloor === 3) {
@@ -1077,7 +1077,7 @@
       KITTEN_SPOT = built.kittens[pick];
       hangingSpecs = built.hanging;
       climbGears = built.gears;
-      MAX_HEALTH = F3_MAX_HEALTH;
+      MAX_HEALTH = F3_MAX_HEALTH + siblingHpBonus();
       return;
     }
     if (activeFloor === 2) {
@@ -1098,7 +1098,7 @@
       KITTEN_SPOT = built.kittens[pick];
       hangingSpecs = built.hanging;
       climbGears = built.gears;
-      MAX_HEALTH = F2_MAX_HEALTH;
+      MAX_HEALTH = F2_MAX_HEALTH + siblingHpBonus();
       return;
     }
     PHASE2_X = F1_LAYOUT.phase2;
@@ -1116,7 +1116,7 @@
     KITTEN_SPOT = F1_KITTEN;
     hangingSpecs = F1_HANGING;
     climbGears = F1_GEARS;
-    MAX_HEALTH = F1_LAYOUT.maxHealth;
+    MAX_HEALTH = F1_LAYOUT.maxHealth + siblingHpBonus();
   }
 
   let player;
@@ -1236,6 +1236,9 @@
   let timeLeftMs = TIME_LIMIT_MS;
   let runElapsedMs = 0;
   let scoreText = null;
+  let totalScoreText = null;
+  let siblingHudText = null;
+  let climbCarry = 0;
   let timerText = null;
   let finalScore = 0;
   let finalElapsedMs = 0;
@@ -2144,6 +2147,14 @@
     return n;
   }
 
+  function pickupAmmo(amount) {
+    let n = Math.round(amount);
+    if (VX.siblings) {
+      n += VX.siblings.ammoBonus();
+    }
+    return addAmmo(n);
+  }
+
   // One cabinet or ground cube. Never more than the chapter cap.
   function chapterPickupShots(amount) {
     const n = Math.round(amount);
@@ -2227,8 +2238,36 @@
     return 1;
   }
 
+  function siblingHpBonus() {
+    return VX.siblings ? VX.siblings.hpBonus() : 0;
+  }
+
+  function siblingSpeedMul() {
+    return VX.siblings ? VX.siblings.speedMul() : 1;
+  }
+
+  function siblingJumpMul() {
+    return VX.siblings ? VX.siblings.jumpMul() : 1;
+  }
+
+  function siblingFireMul() {
+    return VX.siblings ? VX.siblings.fireMul() : 1;
+  }
+
+  function siblingPunchMul() {
+    return VX.siblings ? VX.siblings.punchMul() : 1;
+  }
+
+  function siblingStompMul() {
+    return VX.siblings ? VX.siblings.stompMul() : 1;
+  }
+
+  function jumpVelocity() {
+    return JUMP_VELOCITY * siblingJumpMul();
+  }
+
   function scaleTime(ms) {
-    const mul = upgradeFireMul();
+    const mul = upgradeFireMul() * siblingFireMul();
     if (mul === 1) {
       return ms;
     }
@@ -2243,6 +2282,14 @@
     return Math.max(1, Math.round(amount * mul));
   }
 
+  function scalePunch(amount) {
+    return scaleDamage(Math.max(1, Math.round(amount * siblingPunchMul())));
+  }
+
+  function scaleStomp(amount) {
+    return scaleDamage(Math.max(1, Math.round(amount * siblingStompMul())));
+  }
+
   function scaleHurt(amount) {
     const mul = upgradeArmorMul();
     if (mul === 1) {
@@ -2252,7 +2299,7 @@
   }
 
   function playerRunSpeed() {
-    return BASE_RUN_SPEED * VERTIXE_SPEED * upgradeSpeedMul();
+    return BASE_RUN_SPEED * VERTIXE_SPEED * upgradeSpeedMul() * siblingSpeedMul();
   }
 
   function grantUpgrade(scene, x, y) {
@@ -4115,7 +4162,7 @@
     } else {
       amount = BOSS_FREE_PUNCH_DAMAGE;
     }
-    amount = scaleDamage(amount);
+    amount = kind === "shot" ? scaleDamage(amount) : scalePunch(amount);
     const before = boss.hp;
     const dealt = Math.min(before, amount);
     boss.hp = Math.max(0, before - dealt);
@@ -4326,7 +4373,7 @@
     } else {
       amount = GEAR_BOSS_FREE_PUNCH;
     }
-    amount = scaleDamage(amount);
+    amount = kind === "shot" ? scaleDamage(amount) : scalePunch(amount);
     const before = boss.hp;
     const dealt = Math.min(before, amount);
     boss.hp = Math.max(0, before - dealt);
@@ -4763,11 +4810,17 @@
     return pointsEarned();
   }
 
+  function runTotalScore() {
+    return climbCarry + displayedScore();
+  }
+
   function updateScoreHud() {
-    if (!scoreText) {
-      return;
+    if (scoreText) {
+      scoreText.setText("LEVEL " + shown(displayedScore()));
     }
-    scoreText.setText("SCORE " + shown(displayedScore()));
+    if (totalScoreText) {
+      totalScoreText.setText("TOTAL " + shown(runTotalScore()));
+    }
   }
 
   function updateTimerHud() {
@@ -4785,9 +4838,20 @@
   }
 
   function addScoreHud(scene) {
-    scoreText = scene.add.text(16, 100, "SCORE 0", {
+    siblingHudText = scene.add.text(16, 96, VX.siblings ? VX.siblings.hudName() : "VertiXe", {
       fontFamily: FONT,
-      fontSize: "18px",
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#d7e6ff",
+      stroke: "#10141e",
+      strokeThickness: 3
+    });
+    siblingHudText.setScrollFactor(0);
+    siblingHudText.setDepth(25);
+    siblingHudText.setName("hud-sibling");
+    scoreText = scene.add.text(16, 114, "LEVEL 0", {
+      fontFamily: FONT,
+      fontSize: "16px",
       fontStyle: "bold",
       color: "#ffe08a",
       stroke: "#10141e",
@@ -4796,6 +4860,17 @@
     scoreText.setScrollFactor(0);
     scoreText.setDepth(25);
     scoreText.setName("hud-score");
+    totalScoreText = scene.add.text(16, 134, "TOTAL 0", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      fontStyle: "bold",
+      color: "#ffe08a",
+      stroke: "#10141e",
+      strokeThickness: 3
+    });
+    totalScoreText.setScrollFactor(0);
+    totalScoreText.setDepth(25);
+    totalScoreText.setName("hud-total");
     timerText = scene.add.text(VIEW_WIDTH - 16, 58, formatCountdown(), {
       fontFamily: FONT,
       fontSize: "22px",
@@ -5746,6 +5821,9 @@
     if (VX.floor6) {
       VX.floor6.reset();
     }
+    if (!floorHop) {
+      climbCarry = 0;
+    }
     floorHop = false;
     panelMode = "green";
     panelContact = false;
@@ -5783,6 +5861,8 @@
     timeLeftMs = TIME_LIMIT_MS;
     runElapsedMs = 0;
     scoreText = null;
+    totalScoreText = null;
+    siblingHudText = null;
     timerText = null;
     finalScore = 0;
     finalElapsedMs = 0;
@@ -5935,6 +6015,9 @@
 
     player = scene.physics.add.sprite(START_X, START_Y, "vertixe");
     player.setName("player");
+    if (VX.progress && VX.progress.applySkin) {
+      VX.progress.applySkin(player, null);
+    }
     upgradeFrame = scene.add.rectangle(START_X, START_Y, PLAYER_SIZE, PLAYER_SIZE);
     upgradeFrame.setFillStyle(0x000000, 0);
     upgradeFrame.setStrokeStyle(5, 0xffffff, 0);
@@ -6045,6 +6128,9 @@
     addCornerButtons(scene);
     addTouchControls(scene);
     placeFists(0, true);
+    if (VX.progress && VX.progress.applySkin) {
+      VX.progress.applySkin(player, [leftFist, rightFist]);
+    }
     scene.events.on("shutdown", stopMusicLoop);
     VX.fx.boot(scene);
   }
@@ -6428,6 +6514,21 @@
     return true;
   }
 
+  function spikesBetween(x0, x1) {
+    if (!spikeStrips.length) {
+      return false;
+    }
+    const from = Math.min(x0, x1);
+    const to = Math.max(x0, x1);
+    for (let i = 0; i < spikeStrips.length; i += 1) {
+      const spike = spikeStrips[i];
+      if (to > spike.x && from < spike.x + spike.w) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function canReachPlayer(sprite) {
     if (!player || !player.body) {
       return false;
@@ -6437,6 +6538,9 @@
     }
     const x0 = sprite.x;
     const x1 = player.x;
+    if (spikesBetween(x0, x1)) {
+      return false;
+    }
     const dist = Math.abs(x1 - x0);
     if (dist < 8) {
       return true;
@@ -6923,15 +7027,78 @@
       grantUpgrade(scene, x, y);
     } else if (kind === "flail" || kind === "rhombus") {
       VX.floor5.grantCabinet(scene, kind, x, y);
+    } else if (kind === "mystery") {
+      grantMysteryWeapon(scene, x, y);
     } else if (hasPlasma) {
       floatText(scene, x, y, "Plasma needs no ammo", "#ffe14a");
     } else {
-      const gained = addAmmo(chapterPickupShots(cab.getData("ammo") || 0));
+      const gained = pickupAmmo(chapterPickupShots(cab.getData("ammo") || 0));
       if (gained > 0) {
         floatText(scene, x, y, "+" + shown(gained) + " ammo", "#f4f6fb");
         reloadIfEmpty();
       }
     }
+  }
+
+  function grantMysteryWeapon(scene, x, y) {
+    const roster = [
+      { id: "fists", label: "Fists" },
+      { id: "ratchet", label: "Gear Ratchet" },
+      { id: "ooze", label: "Ooze Gloves" },
+      { id: "flail", label: "Electric Flail" },
+      { id: "cube", label: "Black Cube Gun" },
+      { id: "plasma", label: "Plasma Gun" },
+      { id: "wave", label: "Wave Gun" },
+      { id: "rhombus", label: "Black Rhombus Gun" }
+    ];
+    const pick = roster[Phaser.Math.Between(0, roster.length - 1)];
+    if (pick.id === "ratchet") {
+      grantRatchet();
+    } else if (pick.id === "ooze") {
+      hasOoze = true;
+      hasFlail = false;
+      VX.textures.makeOozeIcon(scene);
+    } else if (pick.id === "flail") {
+      hasFlail = true;
+      hasOoze = false;
+      if (VX.floor6 && VX.floor6.syncFlail) {
+        VX.floor6.syncFlail(1);
+      }
+    } else if (pick.id === "cube") {
+      grantGun(GUN_STARTING_AMMO);
+    } else if (pick.id === "plasma") {
+      grantPlasma();
+    } else if (pick.id === "wave") {
+      hasWave = true;
+      hasGun = false;
+      hasPlasma = false;
+      hasRhombus = false;
+      VX.textures.makeWaveIcon(scene);
+      if (gunIcon) {
+        gunIcon.setTexture("wave-icon");
+      }
+      addAmmo(C.WAVE_MAX_AMMO);
+      armLoaded();
+      showAmmoHud();
+      applyTouchVisibility();
+    } else if (pick.id === "rhombus") {
+      hasRhombus = true;
+      hasGun = false;
+      hasWave = false;
+      hasPlasma = false;
+      VX.textures.makeRhombusGun(scene);
+      VX.textures.makeRhombusBolt(scene);
+      if (gunIcon) {
+        gunIcon.setTexture("rhombus-gun");
+      }
+      addAmmo(C.RHOMBUS_START_AMMO);
+      armLoaded();
+      showAmmoHud();
+      applyTouchVisibility();
+    }
+    playSound("pickup");
+    floatText(scene, x, y, pick.label, "#fff3a0", 18);
+    return pick;
   }
 
   function hitRookie(rookie, kind, amountOverride, knockOverride) {
@@ -6941,7 +7108,13 @@
     } else if (kind === "punch" && hasOoze && amountOverride == null) {
       amount = C.OOZE_DAMAGE;
     }
-    amount = scaleDamage(amount);
+    if (kind === "stomp") {
+      amount = scaleStomp(amountOverride == null ? PUNCH_DAMAGE : amountOverride);
+    } else if (kind === "punch") {
+      amount = scalePunch(amount);
+    } else {
+      amount = scaleDamage(amount);
+    }
     const before = rookie.hp;
     const dealt = Math.min(before, amount);
     rookie.hp = Math.max(0, before - dealt);
@@ -7121,7 +7294,7 @@
       const close = Math.abs(player.x - pickup.sprite.x) < reachX &&
         Math.abs(player.y - pickup.sprite.y) < reachY;
       if (close) {
-        const gained = addAmmo(pickup.amount);
+        const gained = pickupAmmo(pickup.amount);
         if (gained > 0) {
           reloadIfEmpty();
           floatText(pickup.sprite.scene, pickup.sprite.x, pickup.sprite.y - 16, "+" + shown(gained) + " ammo", "#f4f6fb");
@@ -7715,8 +7888,22 @@
       const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
       const noFoot = !hasFooting(probeX, sprite.body.bottom);
       const wall = blockedAhead(sprite, rookie.dir);
-      const edge = noFoot || wall || spikeAhead(sprite, rookie.dir);
-      if (!edge) {
+      const spikes = spikeAhead(sprite, rookie.dir);
+      const cutOff = player && spikesBetween(sprite.x, player.x);
+      const edge = noFoot || wall || spikes;
+      if (spikes || cutOff) {
+        // Spikes split the path. Do not camp on the lip. Turn and patrol
+        // the safe ground so VertiXe still has a landing after the jump.
+        rookie.gaveUp = true;
+        rookie.gaveUpFeet = player && player.body ? player.body.bottom : sprite.body.bottom;
+        rookie.mode = "patrol";
+        rookie.stuckMs = 0;
+        if (spikes || (player && (player.x - sprite.x) * rookie.dir > 0)) {
+          rookie.dir = -rookie.dir;
+        }
+        rookie.turnLock = 220;
+        sprite.setVelocityX(rookie.dir * BASE_RUN_SPEED * ROOKIE_PATROL_SPEED);
+      } else if (!edge) {
         if (ROOKIES_CHANGE_LEVELS && tryHopOverhead(rookie, sprite)) {
           // Hopping onto the platform directly above. One level only.
         } else {
@@ -7925,6 +8112,19 @@
       if (rookies[i].state !== "live") {
         continue;
       }
+      const sprite = rookies[i].sprite;
+      const half = rookieHalf(rookies[i]);
+      const halfW = (PLAYER_SIZE / 2) + half + pad;
+      const halfH = (PLAYER_SIZE / 2) + half;
+      const overlap = Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH;
+      if (!overlap) {
+        continue;
+      }
+      const falling = player.body && player.body.velocity.y > 40;
+      const onHead = player.body && player.body.bottom <= sprite.body.top + 16;
+      if (falling && onHead) {
+        return { x: sprite.x, damage: 0, stomp: true, rookie: rookies[i] };
+      }
       // A Gear Rookie's hit is the charged swing, not a bump.
       if (rookies[i].kind === "gear") {
         continue;
@@ -7932,15 +8132,9 @@
       if (rookies[i].safeHold || rookies[i].hitPush > 0 || rookies[i].stun > 0) {
         continue;
       }
-      const sprite = rookies[i].sprite;
-      const half = rookieHalf(rookies[i]);
-      const halfW = (PLAYER_SIZE / 2) + half + pad;
-      const halfH = (PLAYER_SIZE / 2) + half;
-      if (Math.abs(player.x - sprite.x) < halfW && Math.abs(player.y - sprite.y) < halfH) {
-        let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
-        damage = Math.round(damage * (rookies[i].damageMul || 1));
-        return { x: sprite.x, damage: damage };
-      }
+      let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
+      damage = Math.round(damage * (rookies[i].damageMul || 1));
+      return { x: sprite.x, damage: damage };
     }
     return null;
   }
@@ -8036,6 +8230,9 @@
     resetMotion();
     updateHealthBar();
     updateAmmoHud();
+    if (activeFloor === 6 && VX.floor6Proving && VX.floor6Proving.onRespawn) {
+      VX.floor6Proving.onRespawn();
+    }
     VX.fx.death(player.scene);
     armCheckpointSafety(checkpointAtRespawn());
     if (boss && boss.started && !boss.beaten) {
@@ -8296,7 +8493,10 @@
 
   function addBoardRows(scene, left, top, depth, layout) {
     const nodes = [];
-    const board = readLeaderboard();
+    const filter = layout && layout.floorFilter ? layout.floorFilter : 0;
+    const board = readLeaderboard().filter(function (row) {
+      return !filter || row.floor === filter;
+    });
     const latest = readLatestMark();
     const rowStep = layout && layout.rowStep ? layout.rowStep : 24;
     const headerGap = layout && layout.headerGap ? layout.headerGap : 26;
@@ -8579,12 +8779,16 @@
     const clock = formatCountdown();
     const enemyLabel = activeFloor === 1 ? "Rookies" : "Enemies";
     const bossLabel = activeFloor === 6 ? "Ultimate Professor Cube" : activeFloor === 5 ? "Titan Crusher" : activeFloor === 4 ? "Mutant Prime" : activeFloor === 3 ? "Tesla Coil" : activeFloor === 2 ? "Gear Boss" : "Rookie Captain";
-    const scoreY = activeFloor === 6 ? 128 : 108;
+    const scoreY = activeFloor === 6 ? 112 : 100;
     addResultLine(scene, scoreY, enemyLabel, shown(rookiePoints), "results-rookies", false);
     addResultLine(scene, scoreY + 28, bossLabel, shown(bossPoints), "results-boss", false);
     addResultLine(scene, scoreY + 56, "Secret", shown(secretScore), "results-secret", false);
     addResultLine(scene, scoreY + 84, "Time bonus (" + clock + ")", shown(timeBonusPoints()), "results-time", false);
-    addResultLine(scene, scoreY + 120, "Total", shown(finalScore), "results-total", true);
+    addResultLine(scene, scoreY + 112, "Level Score", shown(finalScore), "results-total", true);
+    const prevBest = VX.progress ? (VX.progress.floor(activeFloor).bestScore || 0) : 0;
+    const savedTotal = VX.progress && VX.progress.totalScore ? VX.progress.totalScore() : 0;
+    const shownTotal = savedTotal - prevBest + Math.max(prevBest, finalScore);
+    addResultLine(scene, scoreY + 136, "Total Score", shown(Math.max(shownTotal, runTotalScore())), "results-run-total", true);
 
     if (naming) {
       namePrompt = scene.add.text(VIEW_WIDTH / 2, 264, "Top 10. Enter a name or initials.", {
@@ -8709,43 +8913,36 @@
     VX.fx.complete(scene);
   }
 
-  function continueToFloor2(scene) {
-    writeUnlocked(2);
-    activeFloor = 2;
+  function hopToFloor(scene, floor, unlock) {
+    climbCarry += finalScore || displayedScore();
+    floorHop = true;
+    writeUnlocked(unlock);
+    activeFloor = floor;
     stopMusicLoop();
     scene.scene.start("Play");
+  }
+
+  function continueToFloor2(scene) {
+    hopToFloor(scene, 2, 2);
   }
 
   function continueToFloor3(scene) {
-    writeUnlocked(3);
-    activeFloor = 3;
-    stopMusicLoop();
-    scene.scene.start("Play");
+    hopToFloor(scene, 3, 3);
   }
 
   function continueToFloor4(scene) {
-    writeUnlocked(4);
-    activeFloor = 4;
-    stopMusicLoop();
-    scene.scene.start("Play");
+    hopToFloor(scene, 4, 4);
   }
 
   function continueToFloor5(scene) {
-    writeUnlocked(5);
-    activeFloor = 5;
-    stopMusicLoop();
-    scene.scene.start("Play");
+    hopToFloor(scene, 5, 5);
   }
 
   function continueToFloor6(scene) {
     if (floorHop) {
       return;
     }
-    floorHop = true;
-    writeUnlocked(6);
-    activeFloor = 6;
-    stopMusicLoop();
-    scene.scene.start("Play");
+    hopToFloor(scene, 6, 6);
   }
 
   function publishState(scene) {
@@ -9756,7 +9953,7 @@
       if (route.active && (route.phase === "air" || route.phase === "hold")) {
         route.jumpEvents = (route.jumpEvents || 0) + 1;
       }
-      player.setVelocityY(JUMP_VELOCITY);
+      player.setVelocityY(jumpVelocity());
       if (player.body) {
         player.body.allowGravity = true;
       }
@@ -9827,7 +10024,11 @@
     }
 
     const hit = squaresTouch();
-    if (hit) {
+    if (hit && hit.stomp && hit.rookie) {
+      hitRookie(hit.rookie, "stomp");
+      player.setVelocityY(jumpVelocity() * 0.42);
+      playSound("punch");
+    } else if (hit) {
       hurt(hit.x, hit.damage);
     }
     updatePickups(time);
@@ -11182,12 +11383,20 @@
       routeReport: function () { return routeReport; },
       runElapsedMs: function () { return runElapsedMs; },
       scoreText: function () { return scoreText; },
+      totalScoreText: function () { return totalScoreText; },
+      siblingHudText: function () { return siblingHudText; },
+      climbCarry: function () { return climbCarry; },
+      grantMysteryWeapon: function () { return grantMysteryWeapon; },
+      jumpVelocity: function () { return jumpVelocity; },
       secretScore: function () { return secretScore; },
       shots: function () { return shots; },
       showEnding: function () { return showEnding; },
       showTitleMode: function () { return VX.title.showTitleMode; },
       speech: function () { return speech; },
       spikeStrips: function () { return spikeStrips; },
+      canReachPlayer: function () { return canReachPlayer; },
+      spikesBetween: function () { return spikesBetween; },
+      hitRookie: function () { return hitRookie; },
       spikeTickMs: function () { return spikeTickMs; },
       spikeTouching: function () { return spikeTouching; },
       squaresTouch: function () { return squaresTouch; },
@@ -11503,6 +11712,7 @@
     showEnding: showEnding,
     punchOverlaps: punchOverlapsBox,
     scaleDamage: scaleDamage,
+    textureFor: textureFor,
     awardBoss: function (points) {
       bossPoints += points;
       bossDefeated = true;
@@ -11569,6 +11779,7 @@
     floor: function () { return activeFloor; },
     secret: function () { return secretScore; },
     elapsed: function () { return runElapsedMs; },
+    score: function () { return finalScore || displayedScore(); },
     health: function () { return health; },
     maxHealth: function () { return MAX_HEALTH; },
     paused: function () { return gamePaused; },

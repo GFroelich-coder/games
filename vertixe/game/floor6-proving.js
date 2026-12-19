@@ -213,8 +213,10 @@
     kittens.push({ x: 4 * ZONE + 700, platformTop: G, spot: "crate" });
 
     var tail = 5 * ZONE;
-    cabinets.push({ x: 480, platformTop: G, kind: "heal" });
-    cabinets.push({ x: 2 * ZONE + 520, platformTop: G, kind: "ammo", ammo: 8 });
+    cabinets.push({ x: 360, platformTop: G, kind: "mystery" });
+    cabinets.push({ x: 500, platformTop: G, kind: "heal" });
+    cabinets.push({ x: ZONE + 560, platformTop: G, kind: "ammo", ammo: 8 });
+    cabinets.push({ x: 3 * ZONE + 900, platformTop: G, kind: "ammo", ammo: 8 });
     cabinets.push({ x: tail + 240, platformTop: G, kind: "upgrade" });
 
     var rackX = tail + 520;
@@ -313,7 +315,76 @@
     return beam;
   }
 
+  function wallTexture(scene) {
+    if (bridge && bridge.textureFor) {
+      return bridge.textureFor(scene, 0x2a3140);
+    }
+    if (VX.textures && VX.textures.textureFor) {
+      return VX.textures.textureFor(scene, 0x2a3140);
+    }
+    return null;
+  }
+
+  function collideWall(scene, body) {
+    if (!body || !scene || !scene.physics) {
+      return;
+    }
+    if (bridge && bridge.player) {
+      scene.physics.add.collider(bridge.player, body);
+    }
+    var list = (bridge && bridge.rookies) || [];
+    var i;
+    for (i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].sprite) {
+        scene.physics.add.collider(list[i].sprite, body);
+      }
+    }
+  }
+
+  function makeWallBody(scene, x, w, h) {
+    var tex = wallTexture(scene);
+    if (!bridge || !bridge.solidsGroup || !tex) {
+      return null;
+    }
+    var y = C.GROUND_TOP - h;
+    var body = bridge.solidsGroup.create(x + w / 2, y + h / 2, tex);
+    body.setDisplaySize(w, h);
+    body.refreshBody();
+    body.setVisible(false);
+    body.setName("cube-wall-body");
+    collideWall(scene, body);
+    return body;
+  }
+
+  function drawCubeStack(scene, x, name) {
+    var g = scene.add.graphics();
+    g.setDepth(6);
+    g.setName(name);
+    var size = 22;
+    var cols = 2;
+    var rows = 10;
+    var top = C.GROUND_TOP - rows * size;
+    var r;
+    var c;
+    for (r = 0; r < rows; r += 1) {
+      for (c = 0; c < cols; c += 1) {
+        var px = x + c * size;
+        var py = top + r * size;
+        g.fillStyle(0x2a3140, 1);
+        g.fillRect(px, py, size - 2, size - 2);
+        g.lineStyle(2, 0x8d97a8, 1);
+        g.strokeRect(px, py, size - 2, size - 2);
+        g.fillStyle(0x7cf6ff, 0.85);
+        g.fillRect(px + 6, py + 6, 6, 6);
+      }
+    }
+    return g;
+  }
+
   function addGate(scene, mini) {
+    if (mini.zone >= 3) {
+      return addBlockWalls(scene, mini);
+    }
     var w = 22;
     var h = 230;
     var x = mini.gateX;
@@ -330,24 +401,109 @@
     });
     label.setOrigin(0.5, 1);
     label.setDepth(7);
-    var body = null;
-    if (bridge && bridge.solidsGroup && bridge.textureFor) {
-      body = bridge.solidsGroup.create(x + w / 2, y + h / 2, bridge.textureFor(scene, 0xff4d6a));
-      body.setDisplaySize(w, h);
-      body.refreshBody();
-      body.setVisible(false);
-      if (bridge.player) {
-        scene.physics.add.collider(bridge.player, body);
-      }
-    }
+    var body = makeWallBody(scene, x, w, h);
     return {
       zone: mini.zone,
       x: x,
       open: false,
       visual: visual,
       label: label,
-      body: body
+      body: body,
+      advanced: false,
+      backClosed: false,
+      exitClosed: true,
+      defeated: false
     };
+  }
+
+  function addBlockWalls(scene, mini) {
+    var zone = mini.zone;
+    var x0 = (zone - 1) * ZONE;
+    var backX = x0 + 2680;
+    var exitX = mini.gateX;
+    var w = 44;
+    var h = 220;
+    var backArt = drawCubeStack(scene, backX, "cube-wall-back-" + zone);
+    var exitArt = drawCubeStack(scene, exitX, "cube-wall-exit-" + zone);
+    backArt.setVisible(false);
+    var backLabel = scene.add.text(backX + w / 2, C.GROUND_TOP - h - 8, "CUBE WALL", {
+      fontFamily: C.FONT,
+      fontSize: "11px",
+      fontStyle: "bold",
+      color: "#7cf6ff"
+    });
+    backLabel.setOrigin(0.5, 1);
+    backLabel.setDepth(7);
+    backLabel.setVisible(false);
+    var exitLabel = scene.add.text(exitX + w / 2, C.GROUND_TOP - h - 8, "CUBE WALL", {
+      fontFamily: C.FONT,
+      fontSize: "11px",
+      fontStyle: "bold",
+      color: "#7cf6ff"
+    });
+    exitLabel.setOrigin(0.5, 1);
+    exitLabel.setDepth(7);
+    var exitBody = makeWallBody(scene, exitX, w, h);
+    return {
+      zone: zone,
+      x: exitX,
+      backX: backX,
+      open: false,
+      visual: exitArt,
+      label: exitLabel,
+      body: exitBody,
+      backArt: backArt,
+      backLabel: backLabel,
+      backBody: null,
+      advanced: true,
+      backClosed: false,
+      exitClosed: true,
+      defeated: false,
+      entered: false,
+      crumbled: false
+    };
+  }
+
+  function setBackWall(scene, gate, closed) {
+    if (!gate || !gate.advanced || gate.defeated) {
+      return;
+    }
+    gate.backClosed = !!closed;
+    if (gate.backArt) {
+      gate.backArt.setVisible(!!closed);
+    }
+    if (gate.backLabel) {
+      gate.backLabel.setVisible(!!closed);
+    }
+    if (closed) {
+      if (!gate.backBody) {
+        gate.backBody = makeWallBody(scene, gate.backX, 44, 220);
+      }
+    } else if (gate.backBody) {
+      gate.backBody.destroy();
+      gate.backBody = null;
+    }
+  }
+
+  function crumbleWall(scene, x) {
+    var i;
+    for (i = 0; i < 8; i += 1) {
+      var chunk = scene.add.rectangle(x + 10 + (i % 2) * 18, C.GROUND_TOP - 20 - Math.floor(i / 2) * 22, 16, 16, 0x2a3140, 1);
+      chunk.setStrokeStyle(2, 0x7cf6ff, 0.9);
+      chunk.setDepth(8);
+      chunk.setName("cube-chunk");
+      scene.tweens.add({
+        targets: chunk,
+        y: C.GROUND_TOP + 40 + i * 6,
+        x: chunk.x + (i % 2 === 0 ? -28 : 32),
+        angle: (i % 2 === 0 ? -1 : 1) * (40 + i * 12),
+        alpha: 0,
+        duration: 520 + i * 30,
+        onComplete: function () {
+          chunk.destroy();
+        }
+      });
+    }
   }
 
   function openGate(gate) {
@@ -355,9 +511,40 @@
       return;
     }
     gate.open = true;
+    gate.exitClosed = false;
+    gate.backClosed = false;
+    gate.defeated = true;
     if (gate.body) {
       gate.body.destroy();
       gate.body = null;
+    }
+    if (gate.backBody) {
+      gate.backBody.destroy();
+      gate.backBody = null;
+    }
+    var scene = gate.visual && gate.visual.scene ? gate.visual.scene : (bridge && bridge.player && bridge.player.scene);
+    if (gate.advanced) {
+      if (scene) {
+        crumbleWall(scene, gate.x);
+        crumbleWall(scene, gate.backX);
+      }
+      if (gate.visual) {
+        gate.visual.setVisible(false);
+      }
+      if (gate.backArt) {
+        gate.backArt.setVisible(false);
+      }
+      if (gate.label) {
+        gate.label.setVisible(false);
+      }
+      if (gate.backLabel) {
+        gate.backLabel.setVisible(false);
+      }
+      if (bridge && bridge.playSound) {
+        bridge.playSound("break");
+      }
+      gate.crumbled = true;
+      return;
     }
     if (gate.visual) {
       gate.visual.setAlpha(0.15);
@@ -370,6 +557,49 @@
     }
     if (bridge && bridge.playSound) {
       bridge.playSound("gate");
+    }
+  }
+
+  function tickWalls(scene) {
+    if (!runtime || !bridge || !bridge.player) {
+      return;
+    }
+    var px = bridge.player.x;
+    var i;
+    for (i = 0; i < runtime.gates.length; i += 1) {
+      var gate = runtime.gates[i];
+      if (!gate || !gate.advanced || gate.defeated) {
+        continue;
+      }
+      if (!gate.entered && px > gate.backX + 36 && px < gate.x - 8) {
+        gate.entered = true;
+        setBackWall(scene, gate, true);
+        if (bridge.playSound) {
+          bridge.playSound("slam");
+        }
+      }
+      if (gate.body) {
+        collideWall(scene, gate.body);
+      }
+      if (gate.backBody) {
+        collideWall(scene, gate.backBody);
+      }
+    }
+  }
+
+  function onRespawn() {
+    if (!runtime || !bridge || !bridge.player) {
+      return;
+    }
+    var scene = bridge.player.scene;
+    var i;
+    for (i = 0; i < runtime.gates.length; i += 1) {
+      var gate = runtime.gates[i];
+      if (!gate || !gate.advanced || gate.defeated) {
+        continue;
+      }
+      gate.entered = false;
+      setBackWall(scene, gate, false);
     }
   }
 
@@ -508,6 +738,15 @@
       if (gate.body && made.rookie && made.rookie.sprite) {
         scene.physics.add.collider(made.rookie.sprite, gate.body);
       }
+      if (gate.backBody && made.rookie && made.rookie.sprite) {
+        scene.physics.add.collider(made.rookie.sprite, gate.backBody);
+      }
+      var r;
+      for (r = 0; r < bridge.rookies.length; r += 1) {
+        if (bridge.rookies[r] && bridge.rookies[r].sprite && gate.body) {
+          scene.physics.add.collider(bridge.rookies[r].sprite, gate.body);
+        }
+      }
       run.minis.push(made);
       run.gates.push(gate);
     }
@@ -609,6 +848,7 @@
       VX.floor5.tickCrusherList(runtime.crushers, delta, 0);
     }
     tickPanels(delta);
+    tickWalls(scene);
     var i;
     for (i = 0; i < runtime.minis.length; i += 1) {
       var entry = runtime.minis[i];
@@ -624,12 +864,23 @@
   function snapshot() {
     var layout = build();
     var gates = [];
+    var walls = [];
     var minis = [];
     if (runtime) {
       var i;
       for (i = 0; i < runtime.gates.length; i += 1) {
         var gate = runtime.gates[i];
         gates.push({ zone: gate.zone, x: gate.x, open: gate.open });
+        if (gate.advanced) {
+          walls.push({
+            zone: gate.zone,
+            backClosed: !!gate.backClosed,
+            exitClosed: !!gate.exitClosed,
+            defeated: !!gate.defeated,
+            backX: gate.backX,
+            exitX: gate.x
+          });
+        }
       }
       for (i = 0; i < runtime.minis.length; i += 1) {
         var rookie = runtime.minis[i].rookie;
@@ -655,6 +906,8 @@
       lights: VX.searchlight ? VX.searchlight.list() : [],
       platforms: VX.movingPlatforms ? VX.movingPlatforms.list() : [],
       gates: gates,
+      walls: walls,
+      cabinets: layout.cabinets,
       minis: minis,
       covers: layout.covers,
       spikes: layout.spikes,
@@ -671,6 +924,7 @@
     spawn: spawn,
     tick: tick,
     snapshot: snapshot,
+    onRespawn: onRespawn,
     MINIS: MINIS
   };
 })();
