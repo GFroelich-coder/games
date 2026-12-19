@@ -709,6 +709,9 @@
       tone({ type: "sine", from: 784, to: 784, dur: 0.12, vol: v * 0.5, delay: 0.07 });
     } else if (name === "pickup") {
       tone({ type: "sine", from: 660, to: 990, dur: 0.12, vol: v * 0.55 });
+    } else if (name === "revive") {
+      tone({ type: "sine", from: 523, to: 784, dur: 0.12, vol: v * 0.5 });
+      tone({ type: "sine", from: 784, to: 1046, dur: 0.16, vol: v * 0.45, delay: 0.1 });
     } else if (name === "hurt") {
       tone({ type: "sawtooth", from: 180, to: 50, dur: 0.16, vol: v * 0.4 });
     } else if (name === "kitten") {

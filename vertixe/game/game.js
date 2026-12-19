@@ -24,7 +24,7 @@
 
   // Shared modules. config, audio, textures, floors 4 through 6, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || !VX.siblings || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || !VX.siblings || !VX.coop || !VX.netCoop || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -2586,14 +2586,17 @@
     }
     if (activeFloor === 4) {
       VX.floor4.addCage(scene);
+      applyRescueSwap(scene);
       return;
     }
     if (activeFloor === 3) {
       addQuadraCage(scene);
+      applyRescueSwap(scene);
       return;
     }
     if (activeFloor === 2) {
       addEdgeCage(scene);
+      applyRescueSwap(scene);
       return;
     }
     makeBlocksterTexture(scene);
@@ -2639,6 +2642,62 @@
       timer: 0,
       talked: false
     };
+    applyRescueSwap(scene);
+  }
+
+  function rescueTexture(id) {
+    if (id === "titan") {
+      return "rhombo";
+    }
+    if (id === "vertixe" || id === "blockster" || id === "edge" || id === "quadra") {
+      return id;
+    }
+    return "vertixe";
+  }
+
+  function applyRescueSwap(scene) {
+    if (!blockster || !VX.siblings || !VX.siblings.rescuedSiblingForFloor) {
+      return;
+    }
+    const rescued = VX.siblings.rescuedSiblingForFloor(activeFloor);
+    if (!rescued) {
+      return;
+    }
+    const normal = VX.siblings.floorRescueId(activeFloor);
+    blockster.rescueId = rescued.id;
+    blockster.rescueName = rescued.id === "titan" && rescued.id === normal ? "Rhombo" : rescued.name;
+    if (rescued.id === normal) {
+      return;
+    }
+    if (rescued.id === "vertixe") {
+      makePlayerTexture(scene);
+    } else if (rescued.id === "blockster") {
+      makeBlocksterTexture(scene);
+    } else if (rescued.id === "edge") {
+      makeEdgeTexture(scene);
+    } else if (rescued.id === "quadra") {
+      makeQuadraTexture(scene);
+    } else if (rescued.id === "titan" && VX.textures.makeRhomboTexture) {
+      VX.textures.makeRhomboTexture(scene);
+    }
+    const key = rescueTexture(rescued.id);
+    if (blockster.sprite && scene.textures.exists(key)) {
+      blockster.sprite.setTexture(key);
+      blockster.sprite.setName("rescued-" + rescued.id);
+      if (rescued.id === "vertixe" && blockster.sprite.clearTint) {
+        blockster.sprite.clearTint();
+      }
+    }
+    if (blockster.left) {
+      blockster.left.setFillStyle(rescued.fist, 1);
+    }
+    if (blockster.right) {
+      blockster.right.setFillStyle(rescued.fist, 1);
+    }
+    blockster.line = VX.siblings.formatHeroText("Thanks, VertiXe! I knew you'd come.");
+    blockster.rescuedText = rescued.name + " rescued!";
+    blockster.rescuedColor = rescued.css;
+    blockster.who = rescued.id === "titan" ? "rhombo" : rescued.id === "vertixe" ? "vertixe" : rescued.id;
   }
 
   function updateBlockster(time, delta) {
@@ -2694,7 +2753,7 @@
       x: blockster.freeX,
       duration: 260
     });
-    const line = blockster.who === "rhombo" ? blockster.line : blockster.who === "quadra" ? blockster.line : blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE;
+    const line = blockster.line || (blockster.who === "rhombo" ? blockster.line : blockster.who === "quadra" ? blockster.line : blockster.who === "edge" ? EDGE_LINE : BLOCKSTER_LINE);
     showSpeech(scene, blockster.freeX + 150, blockster.baseY - 36, line, "mid");
     playSound("rescue");
   }
@@ -2722,8 +2781,8 @@
       blockster.timer -= delta;
       if (blockster.timer <= 0) {
         clearSpeech();
-        const banner = blockster.who === "rhombo" ? VX.floor4.RESCUED_TEXT : blockster.who === "quadra" ? QUADRA_RESCUED_TEXT : blockster.who === "edge" ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT;
-        const bannerColor = blockster.who === "rhombo" ? "#d7b3ff" : blockster.who === "quadra" ? "#3cba6a" : blockster.who === "edge" ? "#f5d90a" : "#ffd0c9";
+        const banner = blockster.rescuedText || (blockster.who === "rhombo" ? VX.floor4.RESCUED_TEXT : blockster.who === "quadra" ? QUADRA_RESCUED_TEXT : blockster.who === "edge" ? EDGE_RESCUED_TEXT : blockster.who === "vertixe" ? "VertiXe rescued!" : BLOCKSTER_RESCUED_TEXT);
+        const bannerColor = blockster.rescuedColor || (blockster.who === "rhombo" ? "#d7b3ff" : blockster.who === "quadra" ? "#3cba6a" : blockster.who === "edge" ? "#f5d90a" : blockster.who === "vertixe" ? "#f4f6fb" : "#ffd0c9");
         floatText(scene, x, blockster.baseY - 70, banner, bannerColor, 18);
         blockster.state = "banner";
         blockster.timer = LIFT_AFTER_RESCUE_MS;
@@ -4051,7 +4110,8 @@
     fill.setOrigin(0, 0.5);
     fill.setScrollFactor(0);
     fill.setDepth(27);
-    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(activeFloor === 6 ? C.ULTIMATE_MAX_HP : activeFloor === 5 ? C.TITAN_MAX_HP : activeFloor === 4 ? C.PRIME_MAX_HP : activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP), {
+    const bossHpShown = Math.round((activeFloor === 6 ? C.ULTIMATE_MAX_HP : activeFloor === 5 ? C.TITAN_MAX_HP : activeFloor === 4 ? C.PRIME_MAX_HP : activeFloor === 3 ? COIL_MAX_HP : activeFloor === 2 ? GEAR_BOSS_MAX_HP : BOSS_MAX_HP) * (VX.coop && VX.coop.active() ? 1.5 : 1));
+    const text = scene.add.text(BOSS_BAR_X + BOSS_BAR_W + 10, BOSS_BAR_Y, shown(bossHpShown), {
       fontFamily: FONT,
       fontSize: "16px",
       fontStyle: "bold",
@@ -5491,7 +5551,12 @@
     scene.time.paused = false;
     scene.tweens.resumeAll();
     scene.physics.resume();
-    if (player) {
+    if (VX.coop && VX.coop.active() && VX.coop.cameraMid) {
+      const mid = VX.coop.cameraMid();
+      if (mid && player) {
+        scene.cameras.main.startFollow(player, true, 0.12, 0.12);
+      }
+    } else if (player) {
       scene.cameras.main.startFollow(player, true, 0.12, 0.12);
     }
     applyMusicGain();
@@ -5662,6 +5727,9 @@
 
   function showSpeech(scene, x, y, text, mode) {
     clearSpeech();
+    if (VX.siblings && VX.siblings.formatHeroText) {
+      text = VX.siblings.formatHeroText(text);
+    }
     const label = scene.add.text(0, 0, text, {
       fontFamily: FONT,
       fontSize: "15px",
@@ -5913,6 +5981,9 @@
     boardCursor.step = 0;
     playTapQueue = [];
     VX.fx.reset();
+    if (VX.coop) {
+      VX.coop.reset();
+    }
   }
 
   function onPlayKeyDown(event) {
@@ -6094,6 +6165,9 @@
     scene.events.on("preupdate", moveGearPlatforms);
     addBlocksterCage(scene);
     addBoss(scene);
+    if (VX.coop && VX.coop.active() && boss) {
+      VX.coop.scaleBoss(boss);
+    }
     addLift(scene);
     addBossBar(scene);
 
@@ -6121,6 +6195,9 @@
     ]);
     scene.input.keyboard.on("keydown", onPlayKeyDown);
     scene.cameras.main.startFollow(player, true, 0.12, 0.12);
+    if (VX.coop) {
+      VX.coop.boot(scene);
+    }
     addSigns(scene);
     addHealthBar(scene);
     addAmmoHud(scene);
@@ -6882,7 +6959,7 @@
     }
     for (let c = 0; c < cabinets.length; c += 1) {
       const cab = cabinets[c];
-      if (cab.getData("opened")) {
+      if (VX.coop && VX.coop.active() ? VX.coop.skipOpenedCabinet(cab) : cab.getData("opened")) {
         continue;
       }
       if (punchOverlapsBox(cab.x, cab.y - CABINET_H / 2, CABINET_W / 2, CABINET_H / 2)) {
@@ -6936,7 +7013,7 @@
     }
     for (let c = 0; c < cabinets.length; c += 1) {
       const cab = cabinets[c];
-      if (cab.getData("opened")) {
+      if (VX.coop && VX.coop.active() ? VX.coop.skipOpenedCabinet(cab) : cab.getData("opened")) {
         continue;
       }
       if (punchOverlapsBox(cab.x, cab.y - CABINET_H / 2, CABINET_W / 2, CABINET_H / 2)) {
@@ -6990,7 +7067,12 @@
   }
 
   function openCabinet(cab) {
-    if (cab.getData("opened")) {
+    if (VX.coop && VX.coop.active()) {
+      if (VX.coop.skipOpenedCabinet(cab)) {
+        return;
+      }
+      VX.coop.onP1Cabinet(cab);
+    } else if (cab.getData("opened")) {
       return;
     }
     cab.setData("opened", true);
@@ -7153,7 +7235,9 @@
     rookie.state = "down";
     rookie.defeatTime = 0;
     const gained = rookie.points || ROOKIE_SCORE;
-    rookiePoints += gained;
+    if (!(VX.coop && VX.coop.active() && VX.coop.addScore(gained))) {
+      rookiePoints += gained;
+    }
     rookiesDefeated += 1;
     updateScoreHud();
     VX.fx.defeat(rookie.sprite.scene);
@@ -7503,7 +7587,10 @@
     kitten.timer = 0;
     kitten.sprite.y = kitten.baseY;
     const lines = activeFloor === 6 ? VX.floor6.CAT_LINES : activeFloor === 5 ? VX.floor5.CAT_LINES : activeFloor === 4 ? VX.floor4.CAT_LINES : activeFloor === 3 ? CORE_CAT_LINES : activeFloor === 2 ? FACTORY_CAT_LINES : KITTEN_LINES;
-    const line = lines[Math.floor(Math.random() * lines.length)];
+    let line = lines[Math.floor(Math.random() * lines.length)];
+    if (VX.siblings && VX.siblings.formatHeroText) {
+      line = VX.siblings.formatHeroText(line);
+    }
     kitten.line = line;
     showKittenBubble(scene, line);
     secretScore += KITTEN_BONUS;
@@ -7732,15 +7819,41 @@
     playSound("shot");
   }
 
+  function gunEnemy(rookie) {
+    return !!(rookie && (rookie.kind === "power" || rookie.kind === "power-junior"));
+  }
+
+  function turnFromSpikes(rookie, sprite) {
+    const spikes = spikeAhead(sprite, rookie.dir);
+    const cutOff = player && spikesBetween(sprite.x, player.x);
+    if (!spikes && !cutOff) {
+      return false;
+    }
+    rookie.gaveUp = true;
+    rookie.gaveUpFeet = player && player.body ? player.body.bottom : sprite.body.bottom;
+    rookie.mode = "patrol";
+    rookie.stuckMs = 0;
+    if (spikes || (player && (player.x - sprite.x) * rookie.dir > 0)) {
+      rookie.dir = -rookie.dir;
+    }
+    rookie.turnLock = 220;
+    sprite.setVelocityX(rookie.dir * BASE_RUN_SPEED * ROOKIE_PATROL_SPEED);
+    return true;
+  }
+
   function steerPowerRookie(rookie, delta) {
     const sprite = rookie.sprite;
     if (rookie.shotWait > 0) {
       rookie.shotWait -= delta;
     }
     const speed = BASE_RUN_SPEED * ROOKIE_PATROL_SPEED;
-    if (!powerSeesPlayer(sprite)) {
+    if (spikeAhead(sprite, rookie.dir) || (player && spikesBetween(sprite.x, player.x) && (player.x - sprite.x) * rookie.dir > 0)) {
+      turnFromSpikes(rookie, sprite);
+      return;
+    }
+    if (!powerSeesPlayer(sprite) || (player && spikesBetween(sprite.x, player.x))) {
       rookie.mode = "patrol";
-      if (powerEdge(sprite, rookie.dir) && rookie.turnLock <= 0) {
+      if (powerEdge(sprite, rookie.dir)) {
         rookie.dir *= -1;
         rookie.turnLock = 200;
       }
@@ -7753,7 +7866,7 @@
     rookie.mode = "aim";
     if (dist < POWER_SAFE) {
       const away = -face;
-      if (powerEdge(sprite, away)) {
+      if (powerEdge(sprite, away) || spikeAhead(sprite, away)) {
         rookie.dir = face;
         sprite.setVelocityX(0);
         rookie.mode = "aim";
@@ -8126,13 +8239,14 @@
         return { x: sprite.x, damage: 0, stomp: true, rookie: rookies[i] };
       }
       // A Gear Rookie's hit is the charged swing, not a bump.
-      if (rookies[i].kind === "gear") {
+      // Gun enemies fight with their gun only, even at close range.
+      if (rookies[i].kind === "gear" || gunEnemy(rookies[i])) {
         continue;
       }
       if (rookies[i].safeHold || rookies[i].hitPush > 0 || rookies[i].stun > 0) {
         continue;
       }
-      let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : (rookies[i].kind === "power" || rookies[i].kind === "power-junior") ? POWER_TOUCH_DAMAGE : ROOKIE_DAMAGE;
+      let damage = rookies[i].isBossClone ? C.CLONE_DAMAGE : rookies[i].kind === "junior" ? JUNIOR_DAMAGE : ROOKIE_DAMAGE;
       damage = Math.round(damage * (rookies[i].damageMul || 1));
       return { x: sprite.x, damage: damage };
     }
@@ -8142,6 +8256,15 @@
   function hurt(fromX, amount, force, knock) {
     if (route.active && route.god) {
       return false;
+    }
+    if (VX.coop && VX.coop.active()) {
+      const who = VX.coop.hurtTarget(fromX);
+      if (who === 2) {
+        return VX.coop.hurtP2(fromX, amount);
+      }
+      if (who === 3) {
+        VX.coop.hurtP2(fromX, amount);
+      }
     }
     if ((!force && invincibleTimer > 0) || ended || health <= 0) {
       return false;
@@ -8157,6 +8280,9 @@
     updateHealthBar();
     playSound("hurt");
     if (health <= 0) {
+      if (VX.coop && VX.coop.active() && VX.coop.onP1Fatal()) {
+        return true;
+      }
       respawnPlayer();
       return true;
     }
@@ -8234,6 +8360,10 @@
       VX.floor6Proving.onRespawn();
     }
     VX.fx.death(player.scene);
+    if (VX.coop && VX.coop.active()) {
+      VX.coop.respawnP1Bubble();
+      VX.coop.respawnP2();
+    }
     armCheckpointSafety(checkpointAtRespawn());
     if (boss && boss.started && !boss.beaten) {
       abortBossFight();
@@ -8751,7 +8881,7 @@
     const rescued = scene.add.text(
       VIEW_WIDTH / 2,
       72,
-      activeFloor === 6 ? VX.floor6.RESCUED_TEXT : activeFloor === 5 ? VX.floor5.RESCUED_TEXT : activeFloor === 4 ? VX.floor4.RESCUED_TEXT : activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT,
+      (blockster && blockster.rescuedText) || (activeFloor === 6 ? VX.floor6.RESCUED_TEXT : activeFloor === 5 ? VX.floor5.RESCUED_TEXT : activeFloor === 4 ? VX.floor4.RESCUED_TEXT : activeFloor === 3 ? QUADRA_RESCUED_TEXT : activeFloor === 2 ? EDGE_RESCUED_TEXT : BLOCKSTER_RESCUED_TEXT),
       {
         fontFamily: FONT,
         fontSize: "22px",
@@ -8789,6 +8919,9 @@
     const savedTotal = VX.progress && VX.progress.totalScore ? VX.progress.totalScore() : 0;
     const shownTotal = savedTotal - prevBest + Math.max(prevBest, finalScore);
     addResultLine(scene, scoreY + 136, "Total Score", shown(Math.max(shownTotal, runTotalScore())), "results-run-total", true);
+    if (VX.coop && VX.coop.active()) {
+      VX.coop.paintResults(scene);
+    }
 
     if (naming) {
       namePrompt = scene.add.text(VIEW_WIDTH / 2, 264, "Top 10. Enter a name or initials.", {
@@ -9895,9 +10028,12 @@
     }
     const scripted = route.active;
     const runSpeed = playerRunSpeed();
-    const pad = VX.gamepad && VX.gamepad.state;
-    const left = scripted ? route.holdLeft : (cursors.left.isDown || keyA.isDown || touchLeftHeld || !!(pad && pad.left));
-    const right = scripted ? route.holdRight : (cursors.right.isDown || keyD.isDown || touchRightHeld || !!(pad && pad.right));
+    const coopOn = !!(VX.coop && VX.coop.active());
+    const guest = !!(coopOn && VX.coop.guestView());
+    const p1Down = !!(coopOn && VX.coop.p1Downed());
+    const pad = coopOn && VX.coop.p1Pad ? VX.coop.p1Pad() : (VX.gamepad && VX.gamepad.state);
+    const left = scripted ? route.holdLeft : (!guest && !p1Down && (cursors.left.isDown || keyA.isDown || touchLeftHeld || !!(pad && pad.left)));
+    const right = scripted ? route.holdRight : (!guest && !p1Down && (cursors.right.isDown || keyD.isDown || touchRightHeld || !!(pad && pad.right)));
     if (left && !right) {
       facing = -1;
     } else if (right && !left) {
@@ -9927,14 +10063,14 @@
     }
     const jumpPressed = scripted
       ? route.jumpTap
-      : (Phaser.Input.Keyboard.JustDown(cursors.up) ||
+      : (!guest && !p1Down && (Phaser.Input.Keyboard.JustDown(cursors.up) ||
         Phaser.Input.Keyboard.JustDown(keyW) ||
         Phaser.Input.Keyboard.JustDown(keySpace) ||
         jumpRequested ||
-        !!(pad && pad.jumpEdge));
+        !!(pad && pad.jumpEdge)));
     const jumpHeld = scripted
       ? !!route.jumpHeld
-      : (cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld || !!(pad && pad.jumpDown));
+      : (!guest && !p1Down && (cursors.up.isDown || keyW.isDown || keySpace.isDown || touchJumpHeld || !!(pad && pad.jumpDown)));
     jumpRequested = false;
     if (scripted) {
       route.jumpTap = false;
@@ -9964,13 +10100,13 @@
       wasPlanted = false;
       playSound("jump");
     }
-    const punchDown = scripted ? false : (keyF.isDown || keyShift.isDown || heldPointers.punch !== null || !!(pad && pad.punchDown));
+    const punchDown = scripted ? false : (!guest && !p1Down && (keyF.isDown || keyShift.isDown || heldPointers.punch !== null || !!(pad && pad.punchDown)));
     const punchPressed = scripted
       ? route.punchTap
-      : (Phaser.Input.Keyboard.JustDown(keyF) ||
+      : (!guest && !p1Down && (Phaser.Input.Keyboard.JustDown(keyF) ||
         Phaser.Input.Keyboard.JustDown(keyShift) ||
         punchRequested ||
-        !!(pad && pad.punchEdge));
+        !!(pad && pad.punchEdge)));
     punchRequested = false;
     if (scripted) {
       route.punchTap = false;
@@ -9991,7 +10127,7 @@
       startPunch();
     }
     tickWeaponClock(delta);
-    if (keyE.isDown || touchFireHeld || (pad && pad.fireDown)) {
+    if (!guest && !p1Down && (keyE.isDown || touchFireHeld || (pad && pad.fireDown))) {
       tryFire(scene);
     }
     updateShots(delta);
@@ -10053,7 +10189,9 @@
 
     applyFallGravity();
     if (player.y > GROUND_TOP + 80) {
-      respawnPlayer();
+      if (!(VX.coop && VX.coop.active() && VX.coop.onP1Pit())) {
+        respawnPlayer();
+      }
     }
     if (regenDelay > 0) {
       regenDelay = Math.max(0, regenDelay - delta);
@@ -10079,6 +10217,9 @@
     leftFist.setAlpha(alpha);
     rightFist.setAlpha(alpha);
     VX.fx.tick(scene, delta, time);
+    if (VX.coop && VX.coop.active()) {
+      VX.coop.tick(scene, delta, time);
+    }
     if (heldGun) {
       heldGun.setAlpha(alpha);
     }
@@ -11394,9 +11535,12 @@
       showTitleMode: function () { return VX.title.showTitleMode; },
       speech: function () { return speech; },
       spikeStrips: function () { return spikeStrips; },
+      spawnRookie: function () { return spawnRookie; },
+      solidsGroup: function () { return solidsGroup; },
       canReachPlayer: function () { return canReachPlayer; },
       spikesBetween: function () { return spikesBetween; },
       hitRookie: function () { return hitRookie; },
+      damageBoss: function () { return damageBoss; },
       spikeTickMs: function () { return spikeTickMs; },
       spikeTouching: function () { return spikeTouching; },
       squaresTouch: function () { return squaresTouch; },
@@ -11720,6 +11864,41 @@
     },
     arenaLeft: function () { return ARENA_LEFT; },
     arenaRight: function () { return ARENA_RIGHT; }
+  });
+
+  VX.coop.install({
+    get player() { return player; },
+    get rookies() { return rookies; },
+    get cabinets() { return cabinets; },
+    get pickups() { return pickups; },
+    get solidsGroup() { return solidsGroup; },
+    get spikeStrips() { return spikeStrips; },
+    get boss() { return boss; },
+    maxHealth: function () { return MAX_HEALTH; },
+    health: function () { return health; },
+    setHealth: function (value) {
+      health = value;
+      updateHealthBar();
+    },
+    setInvincible: function (ms) {
+      invincibleTimer = ms;
+      flashTimer = ms;
+    },
+    p1Score: function () { return pointsEarned(); },
+    floor: function () { return activeFloor; },
+    playSound: playSound,
+    floatText: floatText,
+    hitRookie: hitRookie,
+    damageBoss: damageBoss,
+    respawnBoth: function () { respawnPlayer(); },
+    leaveToTitle: leaveToTitle,
+    startFloor: function (id) {
+      activeFloor = id === 6 ? 6 : id === 5 ? 5 : id === 4 ? 4 : id === 3 ? 3 : id === 2 ? 2 : 1;
+      const play = player && player.scene;
+      if (play) {
+        play.scene.start("Play");
+      }
+    }
   });
 
   VX.title.install({

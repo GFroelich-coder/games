@@ -332,6 +332,9 @@
     if (bridge && bridge.player) {
       scene.physics.add.collider(bridge.player, body);
     }
+    if (VX.coop && VX.coop.partner && VX.coop.partner()) {
+      scene.physics.add.collider(VX.coop.partner(), body);
+    }
     var list = (bridge && bridge.rookies) || [];
     var i;
     for (i = 0; i < list.length; i += 1) {
@@ -565,14 +568,21 @@
       return;
     }
     var px = bridge.player.x;
+    var p2 = VX.coop && VX.coop.partner ? VX.coop.partner() : null;
+    var p2x = p2 ? p2.x : -99999;
     var i;
     for (i = 0; i < runtime.gates.length; i += 1) {
       var gate = runtime.gates[i];
       if (!gate || !gate.advanced || gate.defeated) {
         continue;
       }
-      if (!gate.entered && px > gate.backX + 36 && px < gate.x - 8) {
+      var p1in = px > gate.backX + 36 && px < gate.x - 8;
+      var p2in = p2x > gate.backX + 36 && p2x < gate.x - 8;
+      if (!gate.entered && (p1in || p2in)) {
         gate.entered = true;
+        if (VX.coop && VX.coop.pullPartnerInside) {
+          VX.coop.pullPartnerInside(gate);
+        }
         setBackWall(scene, gate, true);
         if (bridge.playSound) {
           bridge.playSound("slam");
@@ -663,6 +673,9 @@
     rookie.damageMul = spec.damageMul;
     rookie.scale = spec.scale || 1;
     rookie.miniName = spec.name;
+    if (VX.coop && VX.coop.scaleMini) {
+      VX.coop.scaleMini(rookie);
+    }
     rookie.miniZone = spec.zone;
     rookie.baseKind = spec.baseKind;
     rookie.canRespawn = false;

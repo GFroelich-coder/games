@@ -76,6 +76,9 @@
     if (!scene || !line) {
       return line;
     }
+    if (VX.siblings && VX.siblings.formatHeroText) {
+      line = VX.siblings.formatHeroText(line);
+    }
     clear();
     if (VX.audio && VX.audio.playSound) {
       VX.audio.playSound("crackle");

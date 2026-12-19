@@ -47,7 +47,8 @@
     "Mute: M or LB     Music: N or Y",
     "Touch controls: T or RB",
     "Touch: Left, Right, Punch, Jump, Fire",
-    "Menus: D-pad highlight, A confirm, B back"
+    "Menus: D-pad highlight, A confirm, B back",
+    "2P: couch co-op or 4-letter room code"
   ].join("\n");
   var HOW_WEAPONS_TITLE = "Floor Weapons, Reloads & Shortcuts";
   var HOW_WEAPONS = [
@@ -417,7 +418,8 @@
       if (!titleUi || titleUi.listName !== listName) {
         return;
       }
-      titleUi.index = index;
+      const live = titleUi.choices ? titleUi.choices.indexOf(choice) : -1;
+      titleUi.index = live >= 0 ? live : index;
       paintTitleSelection();
     });
     choice.button.on("pointerup", function (pointer) {
@@ -427,7 +429,8 @@
       if (pointer && !pointer.wasTouch && pointer.button !== 0) {
         return;
       }
-      titleUi.index = index;
+      const live = titleUi.choices ? titleUi.choices.indexOf(choice) : -1;
+      titleUi.index = live >= 0 ? live : index;
       paintTitleSelection();
       activateTitleChoice(scene);
     });
@@ -503,7 +506,8 @@
     const locked = titleUi.siblingPreview && !VX.siblings.unlocked(titleUi.siblingPreview);
     const shown = locked ? VX.siblings.get(titleUi.siblingPreview) : spec;
     titleUi.siblingChoice.kind = "sibling";
-    titleUi.siblingChoice.text.setText("Sibling: " + shown.name + (locked ? " (Locked)" : ""));
+    const twoP = VX.coop && VX.coop.mode() !== "1p";
+    titleUi.siblingChoice.text.setText((twoP ? "P1 Sibling: " : "Sibling: ") + shown.name + (locked ? " (Locked)" : ""));
     if (titleUi.siblingSwatch) {
       titleUi.siblingSwatch.setFillStyle(shown.color, 1);
     }
@@ -539,11 +543,95 @@
     }
   }
 
+  function coopMenuMode() {
+    if (!VX.coop) {
+      return "1p";
+    }
+    const mode = VX.coop.mode();
+    if (mode === "host" || mode === "join") {
+      return "online";
+    }
+    return mode === "local" ? "local" : "1p";
+  }
+
+  function refreshP2Choice() {
+    if (!titleUi || !titleUi.p2Choice || !VX.coop || !VX.siblings) {
+      return;
+    }
+    const sess = VX.coop.session();
+    const spec = VX.siblings.get(sess.p2);
+    titleUi.p2Choice.text.setText("P2 Sibling: " + spec.name);
+    if (titleUi.p2Swatch) {
+      titleUi.p2Swatch.setFillStyle(spec.color, 1);
+    }
+  }
+
+  function refreshCoopMenu() {
+    if (!titleUi) {
+      return;
+    }
+    const menu = coopMenuMode();
+    const twoP = menu !== "1p";
+    const online = menu === "online";
+    const joining = !!(titleUi.coopJoin);
+    setNodeLive(titleUi.p2Choice && titleUi.p2Choice.button, twoP);
+    setNodeLive(titleUi.p2Choice && titleUi.p2Choice.text, twoP);
+    setNodeLive(titleUi.p2Swatch, twoP);
+    setNodeLive(titleUi.hostChoice && titleUi.hostChoice.button, online);
+    setNodeLive(titleUi.hostChoice && titleUi.hostChoice.text, online);
+    setNodeLive(titleUi.joinChoice && titleUi.joinChoice.button, online);
+    setNodeLive(titleUi.joinChoice && titleUi.joinChoice.text, online);
+    setNodeLive(titleUi.coopStatus, online && !joining);
+    setNodeLive(titleUi.joinPrompt, joining);
+    refreshP2Choice();
+    if (titleUi.coopStatus) {
+      let line = "";
+      if (VX.netCoop && VX.netCoop.code) {
+        line = "Room " + VX.netCoop.code;
+        if (VX.netCoop.statusText) {
+          line += "  ·  " + VX.netCoop.statusText;
+        }
+      } else if (VX.coop && VX.coop.mode() === "join" && VX.coop.session().joinCode) {
+        line = "Join code " + VX.coop.session().joinCode;
+      }
+      titleUi.coopStatus.setText(line);
+    }
+    if (titleUi.joinPrompt) {
+      const typed = (titleUi.joinTyped || "").padEnd(4, "_");
+      titleUi.joinPrompt.setText(joining ? ("Enter room code: " + typed) : "");
+    }
+    const choices = [titleUi.startChoice, titleUi.levelChoices[0], titleUi.levelChoices[1], titleUi.levelChoices[2], titleUi.levelChoices[3], titleUi.levelChoices[4], titleUi.levelChoices[5], titleUi.siblingChoice];
+    if (twoP) {
+      choices.push(titleUi.p2Choice);
+    }
+    choices.push(titleUi.levelChoices[6]);
+    choices.push(titleUi.mode1p, titleUi.modeLocal, titleUi.modeOnline);
+    if (online) {
+      choices.push(titleUi.hostChoice, titleUi.joinChoice);
+    }
+    titleUi.playChoices = choices;
+    if (titleUi.mode === "levels") {
+      titleUi.choices = titleUi.playChoices;
+      if (titleUi.index >= titleUi.choices.length) {
+        titleUi.index = 0;
+      }
+    }
+  }
+
+  function applyCoopSession() {
+    if (!VX.coop) {
+      return;
+    }
+    const sess = VX.coop.session();
+    VX.coop.setSiblings(sess.p1, sess.p2);
+  }
+
   function refreshLevelButtons() {
     if (!titleUi || !titleUi.levelChoices) {
       return;
     }
     refreshSiblingChoice();
+    refreshCoopMenu();
     const unlocked = bridge.readUnlocked();
     const floor2 = titleUi.levelChoices[1];
     const open2 = unlocked >= 2;
@@ -640,6 +728,7 @@
       titleUi.index = 1;
       bridge.setMusicTrack("title");
     } else if (mode === "levels") {
+      titleUi.coopJoin = false;
       refreshLevelButtons();
       titleUi.choices = titleUi.playChoices;
       titleUi.listName = "levels";
@@ -686,6 +775,7 @@
     bridge.unlockAudio();
     bridge.ensureMusicGraph();
     if (choice.kind === "start") {
+      applyCoopSession();
       bridge.activeFloor = 1;
       scene.scene.start("Play");
       return;
@@ -694,8 +784,59 @@
       if (choice.floorId > bridge.readUnlocked()) {
         return;
       }
+      applyCoopSession();
       bridge.activeFloor = choice.floorId;
       scene.scene.start("Play");
+      return;
+    }
+    if (choice.kind === "coop-mode") {
+      if (VX.coop) {
+        if (choice.coopMode === "local") {
+          VX.coop.setMode("local");
+        } else if (choice.coopMode === "online") {
+          VX.coop.setMode(VX.coop.mode() === "join" ? "join" : "host");
+        } else {
+          VX.coop.setMode("1p");
+          if (VX.netCoop) {
+            VX.netCoop.disconnect();
+          }
+        }
+        const sess = VX.coop.session();
+        VX.coop.setSiblings(sess.p1 === sess.p2 ? "vertixe" : sess.p1, VX.coop.defaultP2(sess.p1 === sess.p2 ? "vertixe" : sess.p1));
+      }
+      titleUi.coopJoin = false;
+      refreshLevelButtons();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "coop-host") {
+      if (VX.coop) {
+        VX.coop.setMode("host");
+      }
+      titleUi.coopJoin = false;
+      if (VX.netCoop) {
+        VX.netCoop.host();
+      }
+      refreshCoopMenu();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "coop-join") {
+      if (VX.coop) {
+        VX.coop.setMode("join");
+      }
+      titleUi.coopJoin = true;
+      titleUi.joinTyped = "";
+      refreshCoopMenu();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "sibling-p2") {
+      if (VX.coop) {
+        VX.coop.cycleSibling(2, 1);
+      }
+      refreshP2Choice();
+      paintTitleSelection();
       return;
     }
     if (choice.kind === "locked") {
@@ -713,7 +854,12 @@
     }
     if (choice.kind === "sibling") {
       cycleSibling(1);
+      if (VX.coop && VX.progress) {
+        const sess = VX.coop.session();
+        VX.coop.setSiblings(VX.progress.sibling(), sess.p2);
+      }
       refreshSiblingChoice();
+      refreshP2Choice();
       paintTitleSelection();
       return;
     }
@@ -735,6 +881,31 @@
       return;
     }
     const key = event.key || "";
+    if (titleUi && titleUi.coopJoin) {
+      if (key === "Escape") {
+        titleTaps.push("back");
+        return;
+      }
+      if (key === "Backspace") {
+        titleUi.joinTyped = (titleUi.joinTyped || "").slice(0, -1);
+        refreshCoopMenu();
+        return;
+      }
+      if (key === "Enter") {
+        titleTaps.push("join-go");
+        return;
+      }
+      if (/^[a-zA-Z]$/.test(key) && (titleUi.joinTyped || "").length < 4) {
+        titleUi.joinTyped = ((titleUi.joinTyped || "") + key).toUpperCase();
+        refreshCoopMenu();
+        if (titleUi.joinTyped.length === 4 && VX.netCoop) {
+          VX.netCoop.join(titleUi.joinTyped);
+          titleUi.coopJoin = false;
+          refreshCoopMenu();
+        }
+        return;
+      }
+    }
     if (key === "ArrowUp" || key === "w" || key === "W") {
       titleTaps.push("up");
     } else if (key === "ArrowDown" || key === "s" || key === "S") {
@@ -755,9 +926,21 @@
       return;
     }
     if (tap === "back") {
+      if (titleUi.coopJoin) {
+        titleUi.coopJoin = false;
+        refreshCoopMenu();
+        paintTitleSelection();
+        return;
+      }
       if (titleUi.mode !== "menu") {
         showTitleMode(scene, "menu");
       }
+      return;
+    }
+    if (tap === "join-go" && titleUi.coopJoin && VX.netCoop) {
+      VX.netCoop.join(titleUi.joinTyped || "");
+      titleUi.coopJoin = (titleUi.joinTyped || "").length !== 4;
+      refreshCoopMenu();
       return;
     }
     const count = titleUi.choices.length;
@@ -784,7 +967,20 @@
     }
     if (choice && choice.kind === "sibling" && (tap === "left" || tap === "right")) {
       cycleSibling(tap === "left" ? -1 : 1);
+      if (VX.coop && VX.progress) {
+        const sess = VX.coop.session();
+        VX.coop.setSiblings(VX.progress.sibling(), sess.p2);
+      }
       refreshSiblingChoice();
+      refreshP2Choice();
+      paintTitleSelection();
+      return;
+    }
+    if (choice && choice.kind === "sibling-p2" && (tap === "left" || tap === "right" || tap === "go")) {
+      if (VX.coop) {
+        VX.coop.cycleSibling(2, tap === "left" ? -1 : 1);
+      }
+      refreshP2Choice();
       paintTitleSelection();
       return;
     }
@@ -1287,9 +1483,18 @@
     const levelHeading = panelHeading(scene, "Play", "levels-heading");
     levelHeading.setY(158);
     levelHeading.setFontSize(22);
-    const levelNote = scene.add.text(VIEW_W / 2, 180, "Beat a floor to unlock the next one.", {
+    const mode1p = makeChoice(scene, VIEW_W / 2 - 210, 184, 190, 24, "1-Player", "coop-mode-1p");
+    mode1p.kind = "coop-mode";
+    mode1p.coopMode = "1p";
+    const modeLocal = makeChoice(scene, VIEW_W / 2, 184, 190, 24, "2P Local Co-op", "coop-mode-local");
+    modeLocal.kind = "coop-mode";
+    modeLocal.coopMode = "local";
+    const modeOnline = makeChoice(scene, VIEW_W / 2 + 210, 184, 190, 24, "2P Online", "coop-mode-online");
+    modeOnline.kind = "coop-mode";
+    modeOnline.coopMode = "online";
+    const levelNote = scene.add.text(VIEW_W / 2, 206, "Beat a floor to unlock the next one.", {
       fontFamily: FONT,
-      fontSize: "15px",
+      fontSize: "14px",
       color: "#c9d4e4"
     });
     levelNote.setOrigin(0.5);
@@ -1315,65 +1520,86 @@
       medalTexts.push({ floorId: floorId, text: medal });
       return medal;
     }
-    const start = makeChoice(scene, VIEW_W / 2, 206, levelWidth, 26, "Start Game", "play-start");
+    const start = makeChoice(scene, VIEW_W / 2, 226, levelWidth, 24, "Start Game", "play-start");
     start.kind = "start";
-    wireChoice(scene, start, 0, "levels");
-    const floor1 = makeChoice(scene, VIEW_W / 2, 234, levelWidth, 26, "Floor 1: Lobby Laboratory", "level-floor-1");
+    const floor1 = makeChoice(scene, VIEW_W / 2, 250, levelWidth, 22, "Floor 1: Lobby Laboratory", "level-floor-1");
     floor1.kind = "floor";
     floor1.floorId = 1;
     pinFloorLabel(floor1);
     const medal1 = addMedal(floor1, 1);
-    wireChoice(scene, floor1, 1, "levels");
-    const floor2 = makeChoice(scene, VIEW_W / 2, 262, levelWidth, 26, "Floor 2: Factory (Locked)", "level-floor-2");
+    const floor2 = makeChoice(scene, VIEW_W / 2, 272, levelWidth, 22, "Floor 2: Factory (Locked)", "level-floor-2");
     floor2.kind = "locked";
     floor2.floorId = 2;
     pinFloorLabel(floor2);
     const medal2 = addMedal(floor2, 2);
-    wireChoice(scene, floor2, 2, "levels");
-    const floor3 = makeChoice(scene, VIEW_W / 2, 290, levelWidth, 26, "Floor 3: Power Core (Locked)", "level-floor-3");
+    const floor3 = makeChoice(scene, VIEW_W / 2, 294, levelWidth, 22, "Floor 3: Power Core (Locked)", "level-floor-3");
     floor3.kind = "locked";
     floor3.floorId = 3;
     pinFloorLabel(floor3);
     const medal3 = addMedal(floor3, 3);
-    wireChoice(scene, floor3, 3, "levels");
-    const floor4 = makeChoice(scene, VIEW_W / 2, 318, levelWidth, 26, "Floor 4: Mutation Facility (Locked)", "level-floor-4");
+    const floor4 = makeChoice(scene, VIEW_W / 2, 316, levelWidth, 22, "Floor 4: Mutation Facility (Locked)", "level-floor-4");
     floor4.kind = "locked";
     floor4.floorId = 4;
     pinFloorLabel(floor4);
     const medal4 = addMedal(floor4, 4);
-    wireChoice(scene, floor4, 4, "levels");
-    const floor5 = makeChoice(scene, VIEW_W / 2, 346, levelWidth, 26, "Floor 5: Cube Citadel (Locked)", "level-floor-5");
+    const floor5 = makeChoice(scene, VIEW_W / 2, 338, levelWidth, 22, "Floor 5: Cube Citadel (Locked)", "level-floor-5");
     floor5.kind = "locked";
     floor5.floorId = 5;
     pinFloorLabel(floor5);
     const medal5 = addMedal(floor5, 5);
-    wireChoice(scene, floor5, 5, "levels");
-    const floor6 = makeChoice(scene, VIEW_W / 2, 374, levelWidth, 26, "Floor 6: Rooftop (Locked)", "level-floor-6");
+    const floor6 = makeChoice(scene, VIEW_W / 2, 360, levelWidth, 22, "Floor 6: Rooftop (Locked)", "level-floor-6");
     floor6.kind = "locked";
     floor6.floorId = 6;
     pinFloorLabel(floor6);
     const medal6 = addMedal(floor6, 6);
-    wireChoice(scene, floor6, 6, "levels");
-    const siblingChoice = makeChoice(scene, VIEW_W / 2, 408, levelWidth, 28, "Sibling: VertiXe", "level-sibling");
+    const siblingChoice = makeChoice(scene, VIEW_W / 2, 384, levelWidth, 24, "P1 Sibling: VertiXe", "level-sibling");
     siblingChoice.kind = "sibling";
-    wireChoice(scene, siblingChoice, 7, "levels");
-    const siblingSwatch = scene.add.rectangle(VIEW_W / 2 - levelWidth / 2 + 28, 408, 16, 16, 0xf4f6fb, 1);
+    const siblingSwatch = scene.add.rectangle(VIEW_W / 2 - levelWidth / 2 + 28, 384, 16, 16, 0xf4f6fb, 1);
     siblingSwatch.setStrokeStyle(2, 0x10141e, 1);
     siblingSwatch.setDepth(16);
     siblingSwatch.setName("level-sibling-swatch");
     siblingChoice.text.setX(siblingChoice.button.x - levelWidth / 2 + 46);
     siblingChoice.text.setOrigin(0, 0.5);
-    const siblingPerk = scene.add.text(VIEW_W / 2, 432, "Balanced all-rounder", {
+    const siblingPerk = scene.add.text(VIEW_W / 2, 402, "Balanced all-rounder", {
       fontFamily: FONT,
-      fontSize: "13px",
+      fontSize: "12px",
       color: "#c9d4e4"
     });
     siblingPerk.setOrigin(0.5);
     siblingPerk.setDepth(14);
     siblingPerk.setName("level-sibling-perk");
-    const levelBack = makeChoice(scene, VIEW_W / 2, 468, 180, 28, "Back", "back-levels");
+    const p2Choice = makeChoice(scene, VIEW_W / 2, 422, levelWidth, 24, "P2 Sibling: Blockster", "level-sibling-p2");
+    p2Choice.kind = "sibling-p2";
+    const p2Swatch = scene.add.rectangle(VIEW_W / 2 - levelWidth / 2 + 28, 422, 16, 16, 0xe23b3b, 1);
+    p2Swatch.setStrokeStyle(2, 0x10141e, 1);
+    p2Swatch.setDepth(16);
+    p2Swatch.setName("level-sibling-p2-swatch");
+    p2Choice.text.setX(p2Choice.button.x - levelWidth / 2 + 46);
+    p2Choice.text.setOrigin(0, 0.5);
+    const hostChoice = makeChoice(scene, VIEW_W / 2 - 160, 448, 200, 24, "Host Room", "coop-host");
+    hostChoice.kind = "coop-host";
+    const joinChoice = makeChoice(scene, VIEW_W / 2 + 160, 448, 200, 24, "Join Room", "coop-join");
+    joinChoice.kind = "coop-join";
+    const coopStatus = scene.add.text(VIEW_W / 2, 472, "", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#ffe08a"
+    });
+    coopStatus.setOrigin(0.5);
+    coopStatus.setDepth(14);
+    coopStatus.setName("coop-status");
+    const joinPrompt = scene.add.text(VIEW_W / 2, 472, "", {
+      fontFamily: FONT,
+      fontSize: "16px",
+      fontStyle: "bold",
+      color: "#8be9ff"
+    });
+    joinPrompt.setOrigin(0.5);
+    joinPrompt.setDepth(14);
+    joinPrompt.setName("coop-join-code");
+    const levelBack = makeChoice(scene, VIEW_W / 2, 508, 180, 26, "Back", "back-levels");
     levelBack.kind = "back";
-    wireChoice(scene, levelBack, 8, "levels");
 
     function makeTab(x, label, mode, name, index) {
       const tab = makeChoice(scene, x, 156, 180, 36, label, name);
@@ -1448,7 +1674,19 @@
       shell: shell,
       howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howBack.button, howBack.text],
       levelChoices: [floor1, floor2, floor3, floor4, floor5, floor6, levelBack],
-      playChoices: [start, floor1, floor2, floor3, floor4, floor5, floor6, siblingChoice, levelBack],
+      playChoices: [mode1p, modeLocal, modeOnline, start, floor1, floor2, floor3, floor4, floor5, floor6, siblingChoice, p2Choice, hostChoice, joinChoice, levelBack],
+      mode1p: mode1p,
+      modeLocal: modeLocal,
+      modeOnline: modeOnline,
+      startChoice: start,
+      p2Choice: p2Choice,
+      p2Swatch: p2Swatch,
+      hostChoice: hostChoice,
+      joinChoice: joinChoice,
+      coopStatus: coopStatus,
+      joinPrompt: joinPrompt,
+      coopJoin: false,
+      joinTyped: "",
       medalTexts: medalTexts,
       levelNodes: [
         levelHeading, levelNote,
@@ -1460,6 +1698,10 @@
         floor5.button, floor5.text, medal5,
         floor6.button, floor6.text, medal6,
         siblingChoice.button, siblingChoice.text, siblingSwatch, siblingPerk,
+        mode1p.button, mode1p.text, modeLocal.button, modeLocal.text, modeOnline.button, modeOnline.text,
+        p2Choice.button, p2Choice.text, p2Swatch,
+        hostChoice.button, hostChoice.text, joinChoice.button, joinChoice.text,
+        coopStatus, joinPrompt,
         levelBack.button, levelBack.text
       ],
       siblingChoice: siblingChoice,
@@ -1598,6 +1840,22 @@
       wireChoice(scene, trophy.back, 1, "trophy");
       titleUi.trophyNodes = trophy.nodes;
       titleUi.trophyChoices = [trophy.gold, trophy.back];
+    }
+
+    const playWire = [mode1p, modeLocal, modeOnline, start, floor1, floor2, floor3, floor4, floor5, floor6, siblingChoice, p2Choice, hostChoice, joinChoice, levelBack];
+    for (let w = 0; w < playWire.length; w += 1) {
+      wireChoice(scene, playWire[w], w, "levels");
+    }
+    if (VX.coop) {
+      VX.coop.setMode("1p");
+      VX.coop.setSiblings("vertixe", "blockster");
+    }
+    if (VX.netCoop) {
+      VX.netCoop.onStatus = function () {
+        if (titleUi && titleUi.mode === "levels") {
+          refreshCoopMenu();
+        }
+      };
     }
 
     showTitleMode(scene, "menu");
