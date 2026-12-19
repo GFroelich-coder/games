@@ -108,7 +108,8 @@
     }
     var total = VX.progress.coinTotal();
     var unlocked = VX.progress.goldUnlocked();
-    built.banner.setText(unlocked ? "ALL 16 CUBE COINS!" : ("Cube Coins " + total + "/16"));
+    var totalScore = VX.progress.totalScore ? VX.progress.totalScore() : 0;
+    built.banner.setText((unlocked ? "ALL 16 CUBE COINS!" : ("Cube Coins " + total + "/16")) + "   Total Score " + totalScore);
     var on = VX.progress.goldOn();
     built.gold.text.setText(unlocked ? ("Gold skin: " + (on ? "ON" : "OFF")) : "Gold skin: locked");
     var i;
@@ -116,7 +117,8 @@
       var row = built.rows[i];
       var saved = VX.progress.floor(row.floor);
       var found = !!(saved && saved.hen);
-      row.label.setText("Floor " + row.floor + "   " + VX.medals.blurb(row.floor));
+      var best = saved && saved.bestScore ? saved.bestScore : 0;
+      row.label.setText("Floor " + row.floor + "   " + VX.medals.blurb(row.floor) + "   Best " + best);
       if (row.photo) {
         row.photo.setVisible(found);
       }

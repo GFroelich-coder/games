@@ -61,7 +61,7 @@
     "12-shot reload, then 1 second.",
     "Total ammo can pass 16.",
     "Floor 5: Electric Flail and Rhombus Gun.",
-    "Floor 6: rack, moving platforms, searchlight cover.",
+    "Floor 6: mystery cabinet, ammo, weapon rack.",
     "Upgrades: one cabinet on each floor.",
     "Gear Ratchet (Floor 2): hold F, release."
   ].join("\n");
@@ -475,10 +475,75 @@
     return text;
   }
 
+  function cycleSibling(dir) {
+    if (!VX.siblings || !titleUi) {
+      return;
+    }
+    const roster = VX.siblings.roster();
+    const current = titleUi.siblingPreview || VX.siblings.activeId();
+    let idx = 0;
+    for (let i = 0; i < roster.length; i += 1) {
+      if (roster[i].id === current) {
+        idx = i;
+        break;
+      }
+    }
+    idx = (idx + (dir < 0 ? -1 : 1) + roster.length) % roster.length;
+    titleUi.siblingPreview = roster[idx].id;
+    if (VX.siblings.unlocked(roster[idx].id) && VX.progress && VX.progress.setSibling) {
+      VX.progress.setSibling(roster[idx].id);
+    }
+  }
+
+  function refreshSiblingChoice() {
+    if (!titleUi || !titleUi.siblingChoice || !VX.siblings) {
+      return;
+    }
+    const spec = VX.siblings.active();
+    const locked = titleUi.siblingPreview && !VX.siblings.unlocked(titleUi.siblingPreview);
+    const shown = locked ? VX.siblings.get(titleUi.siblingPreview) : spec;
+    titleUi.siblingChoice.kind = "sibling";
+    titleUi.siblingChoice.text.setText("Sibling: " + shown.name + (locked ? " (Locked)" : ""));
+    if (titleUi.siblingSwatch) {
+      titleUi.siblingSwatch.setFillStyle(shown.color, 1);
+    }
+    if (titleUi.siblingPerk) {
+      titleUi.siblingPerk.setText(locked ? VX.siblings.unlockHint(shown.id) : shown.perk);
+    }
+  }
+
+  function refreshBoardFilter(scene) {
+    if (!titleUi) {
+      return;
+    }
+    const filter = titleUi.boardFilter || 0;
+    const layout = {
+      rowStep: BOARD_LAYOUT.rowStep,
+      headerGap: BOARD_LAYOUT.headerGap,
+      fontSize: BOARD_LAYOUT.fontSize,
+      rowH: BOARD_LAYOUT.rowH,
+      cheer: BOARD_LAYOUT.cheer,
+      floorFilter: filter
+    };
+    clearBoardRows();
+    titleUi.boardRows = bridge.addBoardRows(scene, 188, 258, 15, layout);
+    const chips = titleUi.boardFilters || [];
+    for (let i = 0; i < chips.length; i += 1) {
+      const on = chips[i].filter === filter;
+      chips[i].button.setFillStyle(on ? 0x8be9ff : 0x141820, 1);
+      chips[i].text.setColor(on ? "#102028" : "#f4f6fb");
+    }
+    if (titleUi.boardTotal) {
+      const total = VX.progress && VX.progress.totalScore ? VX.progress.totalScore() : 0;
+      titleUi.boardTotal.setText(filter ? ("Floor " + filter + " scores") : ("Overall  ·  Total Score " + total));
+    }
+  }
+
   function refreshLevelButtons() {
     if (!titleUi || !titleUi.levelChoices) {
       return;
     }
+    refreshSiblingChoice();
     const unlocked = bridge.readUnlocked();
     const floor2 = titleUi.levelChoices[1];
     const open2 = unlocked >= 2;
@@ -562,9 +627,12 @@
     setGroup(titleUi.trophyNodes, mode === "trophy");
     if (mode === "board") {
       clearBoardRows();
-      titleUi.boardRows = bridge.addBoardRows(scene, 188, 258, 15, BOARD_LAYOUT);
+      refreshBoardFilter(scene);
     } else {
       clearBoardRows();
+    }
+    if (titleUi.boardFilterNodes) {
+      setGroup(titleUi.boardFilterNodes, mode === "board");
     }
     if (mode === "menu") {
       titleUi.choices = titleUi.menuChoices;
@@ -643,6 +711,18 @@
       paintTitleSelection();
       return;
     }
+    if (choice.kind === "sibling") {
+      cycleSibling(1);
+      refreshSiblingChoice();
+      paintTitleSelection();
+      return;
+    }
+    if (choice.kind === "board-filter") {
+      titleUi.boardFilter = choice.filter;
+      refreshBoardFilter(scene);
+      paintTitleSelection();
+      return;
+    }
     if (choice.kind === "back") {
       showTitleMode(scene, "menu");
     }
@@ -699,6 +779,19 @@
     if (choice && choice.kind === "toggle" && (tap === "left" || tap === "right" || tap === "go")) {
       choice.toggle();
       refreshSettingsText();
+      paintTitleSelection();
+      return;
+    }
+    if (choice && choice.kind === "sibling" && (tap === "left" || tap === "right")) {
+      cycleSibling(tap === "left" ? -1 : 1);
+      refreshSiblingChoice();
+      paintTitleSelection();
+      return;
+    }
+    if (titleUi.mode === "board" && (tap === "left" || tap === "right")) {
+      const next = ((titleUi.boardFilter || 0) + (tap === "left" ? 6 : 1)) % 7;
+      titleUi.boardFilter = next;
+      refreshBoardFilter(scene);
       paintTitleSelection();
       return;
     }
@@ -1192,11 +1285,11 @@
     wireChoice(scene, howBack, 0, "how");
 
     const levelHeading = panelHeading(scene, "Play", "levels-heading");
-    levelHeading.setY(188);
+    levelHeading.setY(158);
     levelHeading.setFontSize(22);
-    const levelNote = scene.add.text(VIEW_W / 2, 218, "Beat a floor to unlock the next one.", {
+    const levelNote = scene.add.text(VIEW_W / 2, 180, "Beat a floor to unlock the next one.", {
       fontFamily: FONT,
-      fontSize: "16px",
+      fontSize: "15px",
       color: "#c9d4e4"
     });
     levelNote.setOrigin(0.5);
@@ -1222,48 +1315,65 @@
       medalTexts.push({ floorId: floorId, text: medal });
       return medal;
     }
-    const start = makeChoice(scene, VIEW_W / 2, 256, levelWidth, 30, "Start Game", "play-start");
+    const start = makeChoice(scene, VIEW_W / 2, 206, levelWidth, 26, "Start Game", "play-start");
     start.kind = "start";
     wireChoice(scene, start, 0, "levels");
-    const floor1 = makeChoice(scene, VIEW_W / 2, 290, levelWidth, 30, "Floor 1: Lobby Laboratory", "level-floor-1");
+    const floor1 = makeChoice(scene, VIEW_W / 2, 234, levelWidth, 26, "Floor 1: Lobby Laboratory", "level-floor-1");
     floor1.kind = "floor";
     floor1.floorId = 1;
     pinFloorLabel(floor1);
     const medal1 = addMedal(floor1, 1);
     wireChoice(scene, floor1, 1, "levels");
-    const floor2 = makeChoice(scene, VIEW_W / 2, 324, levelWidth, 30, "Floor 2: Factory (Locked)", "level-floor-2");
+    const floor2 = makeChoice(scene, VIEW_W / 2, 262, levelWidth, 26, "Floor 2: Factory (Locked)", "level-floor-2");
     floor2.kind = "locked";
     floor2.floorId = 2;
     pinFloorLabel(floor2);
     const medal2 = addMedal(floor2, 2);
     wireChoice(scene, floor2, 2, "levels");
-    const floor3 = makeChoice(scene, VIEW_W / 2, 358, levelWidth, 30, "Floor 3: Power Core (Locked)", "level-floor-3");
+    const floor3 = makeChoice(scene, VIEW_W / 2, 290, levelWidth, 26, "Floor 3: Power Core (Locked)", "level-floor-3");
     floor3.kind = "locked";
     floor3.floorId = 3;
     pinFloorLabel(floor3);
     const medal3 = addMedal(floor3, 3);
     wireChoice(scene, floor3, 3, "levels");
-    const floor4 = makeChoice(scene, VIEW_W / 2, 392, levelWidth, 30, "Floor 4: Mutation Facility (Locked)", "level-floor-4");
+    const floor4 = makeChoice(scene, VIEW_W / 2, 318, levelWidth, 26, "Floor 4: Mutation Facility (Locked)", "level-floor-4");
     floor4.kind = "locked";
     floor4.floorId = 4;
     pinFloorLabel(floor4);
     const medal4 = addMedal(floor4, 4);
     wireChoice(scene, floor4, 4, "levels");
-    const floor5 = makeChoice(scene, VIEW_W / 2, 426, levelWidth, 30, "Floor 5: Cube Citadel (Locked)", "level-floor-5");
+    const floor5 = makeChoice(scene, VIEW_W / 2, 346, levelWidth, 26, "Floor 5: Cube Citadel (Locked)", "level-floor-5");
     floor5.kind = "locked";
     floor5.floorId = 5;
     pinFloorLabel(floor5);
     const medal5 = addMedal(floor5, 5);
     wireChoice(scene, floor5, 5, "levels");
-    const floor6 = makeChoice(scene, VIEW_W / 2, 460, levelWidth, 30, "Floor 6: Rooftop (Locked)", "level-floor-6");
+    const floor6 = makeChoice(scene, VIEW_W / 2, 374, levelWidth, 26, "Floor 6: Rooftop (Locked)", "level-floor-6");
     floor6.kind = "locked";
     floor6.floorId = 6;
     pinFloorLabel(floor6);
     const medal6 = addMedal(floor6, 6);
     wireChoice(scene, floor6, 6, "levels");
-    const levelBack = makeChoice(scene, VIEW_W / 2, 494, 180, 30, "Back", "back-levels");
+    const siblingChoice = makeChoice(scene, VIEW_W / 2, 408, levelWidth, 28, "Sibling: VertiXe", "level-sibling");
+    siblingChoice.kind = "sibling";
+    wireChoice(scene, siblingChoice, 7, "levels");
+    const siblingSwatch = scene.add.rectangle(VIEW_W / 2 - levelWidth / 2 + 28, 408, 16, 16, 0xf4f6fb, 1);
+    siblingSwatch.setStrokeStyle(2, 0x10141e, 1);
+    siblingSwatch.setDepth(16);
+    siblingSwatch.setName("level-sibling-swatch");
+    siblingChoice.text.setX(siblingChoice.button.x - levelWidth / 2 + 46);
+    siblingChoice.text.setOrigin(0, 0.5);
+    const siblingPerk = scene.add.text(VIEW_W / 2, 432, "Balanced all-rounder", {
+      fontFamily: FONT,
+      fontSize: "13px",
+      color: "#c9d4e4"
+    });
+    siblingPerk.setOrigin(0.5);
+    siblingPerk.setDepth(14);
+    siblingPerk.setName("level-sibling-perk");
+    const levelBack = makeChoice(scene, VIEW_W / 2, 468, 180, 28, "Back", "back-levels");
     levelBack.kind = "back";
-    wireChoice(scene, levelBack, 7, "levels");
+    wireChoice(scene, levelBack, 8, "levels");
 
     function makeTab(x, label, mode, name, index) {
       const tab = makeChoice(scene, x, 156, 180, 36, label, name);
@@ -1295,7 +1405,7 @@
       settingNodes.push(choice.button, choice.text);
     }
 
-    const creditsBody = scene.add.text(VIEW_W / 2, 240, "Game design by the VertiXe Team\nBlockster, Edge, Quadra, and Rhombo\n\nBuilt with Phaser", {
+    const creditsBody = scene.add.text(VIEW_W / 2, 240, "Game design by the VertiXe Team\nBlockster, Edge, Quadra, and Titan Square\n\nBuilt with Phaser", {
       fontFamily: FONT,
       fontSize: "22px",
       color: "#f4f6fb",
@@ -1338,7 +1448,7 @@
       shell: shell,
       howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howBack.button, howBack.text],
       levelChoices: [floor1, floor2, floor3, floor4, floor5, floor6, levelBack],
-      playChoices: [start, floor1, floor2, floor3, floor4, floor5, floor6, levelBack],
+      playChoices: [start, floor1, floor2, floor3, floor4, floor5, floor6, siblingChoice, levelBack],
       medalTexts: medalTexts,
       levelNodes: [
         levelHeading, levelNote,
@@ -1349,8 +1459,13 @@
         floor4.button, floor4.text, medal4,
         floor5.button, floor5.text, medal5,
         floor6.button, floor6.text, medal6,
+        siblingChoice.button, siblingChoice.text, siblingSwatch, siblingPerk,
         levelBack.button, levelBack.text
       ],
+      siblingChoice: siblingChoice,
+      siblingSwatch: siblingSwatch,
+      siblingPerk: siblingPerk,
+      siblingPreview: "vertixe",
       levelNote: levelNote,
       trophyNodes: [],
       trophyChoices: [],
@@ -1361,6 +1476,10 @@
       boardChoices: [],
       boardNodes: [],
       boardRows: [],
+      boardFilter: 0,
+      boardFilters: [],
+      boardFilterNodes: [],
+      boardTotal: null,
       moreChrome: [],
       holeClicks: 0,
       shakes: 0,
@@ -1391,8 +1510,51 @@
       wireChoice(scene, moreBack, choices.length, listName);
       choices.push(moreBack);
     }
+    const boardTotal = scene.add.text(VIEW_W / 2, 176, "Overall  ·  Total Score 0", {
+      fontFamily: FONT,
+      fontSize: "14px",
+      fontStyle: "bold",
+      color: "#ffe08a"
+    });
+    boardTotal.setOrigin(0.5);
+    boardTotal.setDepth(14);
+    boardTotal.setName("board-total");
+    const filterSpecs = [
+      { filter: 0, label: "All", x: 168 },
+      { filter: 1, label: "F1", x: 248 },
+      { filter: 2, label: "F2", x: 328 },
+      { filter: 3, label: "F3", x: 408 },
+      { filter: 4, label: "F4", x: 488 },
+      { filter: 5, label: "F5", x: 568 },
+      { filter: 6, label: "F6", x: 648 }
+    ];
+    const boardFilters = [];
+    const boardFilterNodes = [boardTotal];
+    for (let i = 0; i < filterSpecs.length; i += 1) {
+      const spec = filterSpecs[i];
+      const chip = makeChoice(scene, spec.x, 200, 68, 24, spec.label, "board-filter-" + spec.filter);
+      chip.kind = "board-filter";
+      chip.filter = spec.filter;
+      chip.text.setFontSize(13);
+      boardFilters.push(chip);
+      boardFilterNodes.push(chip.button, chip.text);
+    }
+    titleUi.boardTotal = boardTotal;
+    titleUi.boardFilters = boardFilters;
+    titleUi.boardFilterNodes = boardFilterNodes;
+    titleUi.boardFilter = 0;
     const boardChoices = [];
-    wireTabs("board", boardChoices);
+    for (let i = 0; i < boardFilters.length; i += 1) {
+      wireChoice(scene, boardFilters[i], i, "board");
+      boardChoices.push(boardFilters[i]);
+    }
+    const boardTabs = [tabBoard, tabSettings, tabCredits];
+    for (let i = 0; i < boardTabs.length; i += 1) {
+      wireChoice(scene, boardTabs[i], boardChoices.length, "board");
+      boardChoices.push(boardTabs[i]);
+    }
+    wireChoice(scene, moreBack, boardChoices.length, "board");
+    boardChoices.push(moreBack);
     titleUi.boardChoices = boardChoices;
     titleUi.boardNodes = [];
     const settingsAll = [tabBoard, tabSettings, tabCredits];

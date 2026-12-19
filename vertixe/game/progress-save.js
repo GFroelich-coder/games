@@ -15,6 +15,8 @@
   function blankFloor() {
     return {
       bestMs: null,
+      bestScore: 0,
+      completed: false,
       medals: { time: false, nodeath: false, hen: false, coins: false },
       hen: false,
       coins: []
@@ -27,7 +29,7 @@
     for (f = 1; f <= 6; f += 1) {
       floors[String(f)] = blankFloor();
     }
-    return { version: 1, shake: true, gold: false, floors: floors };
+    return { version: 1, shake: true, gold: false, sibling: "vertixe", floors: floors };
   }
 
   function copyFloor(src) {
@@ -38,6 +40,10 @@
     if (typeof src.bestMs === "number" && src.bestMs >= 0 && isFinite(src.bestMs)) {
       row.bestMs = Math.round(src.bestMs);
     }
+    if (typeof src.bestScore === "number" && src.bestScore >= 0 && isFinite(src.bestScore)) {
+      row.bestScore = Math.round(src.bestScore);
+    }
+    row.completed = !!src.completed || row.bestMs !== null;
     var keys = ["time", "nodeath", "hen", "coins"];
     var i;
     for (i = 0; i < keys.length; i += 1) {
@@ -55,6 +61,24 @@
     return row;
   }
 
+  function siblingAllowed(id, data) {
+    if (!id || typeof id !== "string") {
+      return false;
+    }
+    if (VX.siblings && VX.siblings.known && !VX.siblings.known(id)) {
+      return false;
+    }
+    if (id === "vertixe") {
+      return true;
+    }
+    var need = id === "blockster" ? 1 : id === "edge" ? 2 : id === "quadra" ? 3 : id === "titan" ? 4 : 0;
+    if (!need) {
+      return false;
+    }
+    var row = data.floors[String(need)];
+    return !!(row && (row.completed || row.bestMs !== null));
+  }
+
   function normalize(raw) {
     var data = blank();
     if (!raw || typeof raw !== "object") {
@@ -70,6 +94,7 @@
     if (!goldUnlocked(data)) {
       data.gold = false;
     }
+    data.sibling = siblingAllowed(raw.sibling, data) ? raw.sibling : "vertixe";
     return data;
   }
 
@@ -166,8 +191,15 @@
     if (info.hen) {
       row.hen = true;
     }
+    row.completed = true;
     if (typeof info.elapsedMs === "number" && info.elapsedMs >= 0 && (row.bestMs == null || info.elapsedMs < row.bestMs)) {
       row.bestMs = Math.round(info.elapsedMs);
+    }
+    if (row.bestMs == null) {
+      row.bestMs = 0;
+    }
+    if (typeof info.score === "number" && info.score >= 0 && isFinite(info.score)) {
+      row.bestScore = Math.max(row.bestScore || 0, Math.round(info.score));
     }
     var seen = {};
     for (i = 0; i < row.coins.length; i += 1) {
@@ -230,6 +262,28 @@
       persist();
       return data.gold;
     },
+    sibling: function () {
+      var data = ensure();
+      if (!siblingAllowed(data.sibling, data)) {
+        data.sibling = "vertixe";
+      }
+      return data.sibling || "vertixe";
+    },
+    setSibling: function (id) {
+      var data = ensure();
+      data.sibling = siblingAllowed(id, data) ? id : "vertixe";
+      persist();
+      return data.sibling;
+    },
+    totalScore: function () {
+      var data = ensure();
+      var sum = 0;
+      var f;
+      for (f = 1; f <= 6; f += 1) {
+        sum += data.floors[String(f)].bestScore || 0;
+      }
+      return sum;
+    },
     shakeOn: function () {
       return ensure().shake !== false;
     },
@@ -264,6 +318,9 @@
       return snapshot();
     },
     applySkin: function (player, fists) {
+      if (VX.siblings && VX.siblings.applySkin) {
+        return VX.siblings.applySkin(player, fists);
+      }
       var on = VX.progress.goldOn();
       var tint = 0xffd15a;
       if (player && player.setTint) {

@@ -30,7 +30,7 @@
     "This roof is mine. The H is for Hen."
   ];
 
-  var HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: F\nWeapon rack: punch a melee and a gun, swap before the arena     Fire: hold E     Pause: P or Esc     Mute: M     Music: N";
+  var HINT = "Move: Arrows or WASD     Jump: Up, W, Space     Punch: F\nMystery cabinet, ammo cabinets, then the weapon rack     Fire: hold E     Pause: P or Esc     Mute: M     Music: N";
   var RESCUED_TEXT = "The Square Siblings stopped Professor Cube!";
 
   var MELEE = [
@@ -598,7 +598,7 @@
     });
     title.setDepth(5);
     title.setName("floor-title");
-    var note = scene.add.text(48, 822, "Five rooftop drills, then the weapon rack. Hide under cover when the searchlight sweeps.", {
+    var note = scene.add.text(48, 822, "Mystery cabinet first, then five rooftop drills and the weapon rack. Hide under cover when the searchlight sweeps.", {
       fontFamily: C.FONT,
       fontSize: "16px",
       color: "#d5deea"

@@ -100,6 +100,11 @@
         if (running && running.scene.isActive()) {
           api.stopMusicLoop();
         }
+        const title = this.game.scene.getScene("Title");
+        if (title && title.scene.isActive()) {
+          title.scene.start("Play");
+          return;
+        }
         this.game.scene.start("Play");
       },
       goTitle: function () {
@@ -3530,10 +3535,37 @@
           check(P.floor(1).hen === true, "memory fallback kept the hen");
           P.forceMemory(true);
           P.debugReset();
-          P.commitRun({ floor: 3, elapsedMs: 8000, hen: false, coinIds: ["f3-catwalk"], medals: { time: true, nodeath: true, hen: false, coins: false } });
+          P.commitRun({ floor: 3, elapsedMs: 8000, hen: false, coinIds: ["f3-catwalk"], medals: { time: true, nodeath: true, hen: false, coins: false }, score: 3333 });
           const mem = P.snapshot();
           P.reload();
           check(P.snapshot().floors["3"].bestMs === mem.floors["3"].bestMs, "memory round trip");
+          check(P.floor(3).bestScore === 3333, "best score saved");
+          P.forceMemory(false);
+          P.debugReset();
+          const legacy = {
+            version: 1,
+            shake: false,
+            gold: true,
+            floors: {
+              1: { bestMs: 0, medals: { time: true, nodeath: true, hen: true, coins: true }, hen: true, coins: ["f1-yard", "f1-nook", "f1-pipe"] },
+              2: { bestMs: 120000, medals: { time: true, nodeath: false, hen: false, coins: false }, hen: false, coins: ["f2-line"] }
+            }
+          };
+          window.localStorage.setItem(key, JSON.stringify(legacy));
+          P.reload();
+          const migrated = P.snapshot();
+          check(migrated.shake === false, "legacy shake lost");
+          check(migrated.floors["1"].bestMs === 0 && migrated.floors["1"].completed === true, "bestMs 0 still completes");
+          check(migrated.floors["1"].coins.length === 3 && migrated.floors["1"].hen === true, "legacy coins/hen lost");
+          check(migrated.floors["2"].bestMs === 120000 && migrated.floors["2"].coins[0] === "f2-line", "legacy floor 2 lost");
+          check(migrated.floors["1"].bestScore === 0, "legacy bestScore default");
+          check(migrated.sibling === "vertixe", "legacy sibling default");
+          window.localStorage.setItem(key, JSON.stringify({ version: 1, sibling: "titan", gold: false, floors: { 1: { bestMs: 1000, completed: true } } }));
+          P.reload();
+          check(P.sibling() === "vertixe", "locked sibling fell back");
+          window.localStorage.setItem(key, "{not json");
+          P.reload();
+          check(P.snapshot().sibling === "vertixe" && P.floor(1).bestMs == null, "corrupt json fallback");
         } finally {
           P.forceMemory(false);
           try {
@@ -3668,7 +3700,8 @@
           this.step(2);
           const ui = api.titleUi;
           check(!!(ui && ui.choices && ui.choices[6] && ui.choices[6].floorId === 6), "floor 6 is not choice 6");
-          check(!!(ui.choices[7] && ui.choices[7].kind === "back"), "back button shifted");
+          check(!!(ui.choices[7] && ui.choices[7].kind === "sibling"), "sibling selector missing");
+          check(!!(ui.choices[8] && ui.choices[8].kind === "back"), "back button shifted");
           check(ui.choices[6].kind === "floor", "floor 6 still locked with unlock 6");
           const button = title.children.getByName("level-floor-6");
           check(!!(button && button.visible && button.input && button.input.enabled), "floor 6 hit area disabled");
@@ -3697,6 +3730,405 @@
           } catch (err) {
             // Unlock can stay in memory for this visit.
           }
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditFloor6Cabinet: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        try {
+          check(this.bootFloor(6), "floor 6 boot");
+          const cabs = this.cabinets();
+          const mystery = cabs.filter(function (cab) { return cab.kind === "mystery"; })[0];
+          check(!!mystery && mystery.x < 500, "zone 1 mystery cabinet");
+          const ammo = cabs.filter(function (cab) { return cab.kind === "ammo"; });
+          check(ammo.length >= 2, "ammo cabinets " + ammo.length);
+          check(ammo.some(function (cab) { return cab.x > 3360 && cab.x < 6720; }), "zone 2 ammo");
+          check(ammo.some(function (cab) { return cab.x > 10080 && cab.x < 13440; }), "zone 4 ammo");
+          const rack = window.VertiXe.floor6.snapshot().rack;
+          check(rack && rack.length >= 7, "weapon rack stayed");
+          const list = api.cabinets;
+          let opened = null;
+          for (let i = 0; i < list.length; i += 1) {
+            if (list[i].getData("kind") === "mystery") {
+              api.openCabinet(list[i]);
+              opened = list[i];
+              break;
+            }
+          }
+          check(!!opened && opened.getData("opened"), "mystery opened");
+          const melee = !api.hasGun && !api.hasPlasma && !api.hasWave && !api.hasRhombus;
+          const gun = (api.hasGun && api.ammo > 0) || api.hasPlasma || (api.hasWave && api.ammo > 0) || (api.hasRhombus && api.ammo > 0);
+          check(melee || gun, "mystery granted a weapon");
+          const before = api.ammo;
+          if (!api.hasPlasma && (api.hasGun || api.hasWave || api.hasRhombus)) {
+            api.ammo = Math.max(0, api.ammo - 4);
+          }
+          for (let i = 0; i < list.length; i += 1) {
+            if (list[i].getData("kind") === "ammo" && !list[i].getData("opened")) {
+              api.openCabinet(list[i]);
+            }
+          }
+          if (!api.hasPlasma && (api.hasGun || api.hasWave || api.hasRhombus)) {
+            check(api.ammo > 0, "ammo cabinets grant ammo " + api.ammo + " from " + before);
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditMiniBossWalls: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        const stand = function (x) {
+          api.player.setPosition(x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          if (api.player.body) {
+            api.player.body.reset(x, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        try {
+          check(this.bootFloor(6), "floor 6 boot");
+          const names = ["ADVANCED", "ADVANCED GEAR", "ADVANCED POWER"];
+          for (let n = 0; n < names.length; n += 1) {
+            const snap = window.VertiXe.floor6Proving.snapshot();
+            const wall = snap.walls.filter(function (row) { return row.zone === n + 3; })[0];
+            check(!!wall, names[n] + " wall missing");
+            if (!wall) {
+              continue;
+            }
+            check(wall.exitClosed === true && wall.backClosed === false && wall.defeated === false, names[n] + " start state");
+            stand(wall.backX + 80);
+            this.step(8);
+            window.VertiXe.floor6Proving.tick(api.player.scene, 40, 0);
+            const entered = window.VertiXe.floor6Proving.snapshot().walls.filter(function (row) { return row.zone === n + 3; })[0];
+            check(entered.backClosed === true && entered.exitClosed === true, names[n] + " back did not close");
+            stand(wall.exitX - 18);
+            api.facing = 1;
+            const x0 = api.player.x;
+            const keyD = api.player.scene.input.keyboard.keys[Phaser.Input.Keyboard.KeyCodes.D];
+            keyD.isDown = true;
+            this.step(20);
+            keyD.isDown = false;
+            check(api.player.x < wall.exitX + 8, names[n] + " player crossed exit " + api.player.x);
+            check(api.player.x >= x0 - 4, names[n] + " player walked away");
+            const mini = api.rookies.filter(function (rookie) { return rookie.miniName === names[n] && rookie.state === "live"; })[0];
+            check(!!mini, names[n] + " mini missing");
+            if (mini && mini.sprite) {
+              mini.sprite.setPosition(wall.exitX - 30, mini.sprite.y);
+              if (mini.sprite.body) {
+                mini.sprite.body.reset(wall.exitX - 30, mini.sprite.y);
+                mini.sprite.body.setVelocityX(180);
+              }
+              this.step(16);
+              check(mini.sprite.x < wall.exitX + 10, names[n] + " enemy crossed exit " + mini.sprite.x);
+            }
+            api.health = 1;
+            api.invincibleTimer = 0;
+            api.hurt(api.player.x + 20, 80);
+            this.step(4);
+            const afterDeath = window.VertiXe.floor6Proving.snapshot().walls.filter(function (row) { return row.zone === n + 3; })[0];
+            check(afterDeath.backClosed === false && afterDeath.exitClosed === true, names[n] + " respawn wall reset");
+            if (mini) {
+              api.beginDefeat(mini);
+            }
+            window.VertiXe.floor6Proving.tick(api.player.scene, 40, 0);
+            const opened = window.VertiXe.floor6Proving.snapshot().walls.filter(function (row) { return row.zone === n + 3; })[0];
+            check(opened.defeated === true && opened.exitClosed === false && opened.backClosed === false, names[n] + " walls stayed");
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditSiblings: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const P = window.VertiXe.progress;
+        const S = window.VertiXe.siblings;
+        const cfg = window.VertiXe.config;
+        try {
+          P.debugReset();
+          check(S.unlocked("vertixe") && !S.unlocked("blockster") && !S.unlocked("edge") && !S.unlocked("quadra") && !S.unlocked("titan"), "fresh unlocks");
+          P.commitRun({ floor: 1, elapsedMs: 0, score: 10, medals: {} });
+          check(S.unlocked("blockster") && !S.unlocked("edge"), "floor 1 unlock");
+          P.commitRun({ floor: 2, elapsedMs: 1000, score: 20, medals: {} });
+          check(S.unlocked("edge") && !S.unlocked("quadra"), "floor 2 unlock");
+          P.commitRun({ floor: 3, elapsedMs: 1000, score: 30, medals: {} });
+          check(S.unlocked("quadra") && !S.unlocked("titan"), "floor 3 unlock");
+          P.commitRun({ floor: 4, elapsedMs: 1000, score: 40, medals: {} });
+          check(S.unlocked("titan"), "floor 4 unlock");
+          P.setSibling("blockster");
+          check(this.bootFloor(1), "blockster boot");
+          check(api.MAX_HEALTH === 100 + S.HEART_HP, "blockster hp " + api.MAX_HEALTH);
+          check(api.siblingHudText && api.siblingHudText.text === "Blockster", "blockster hud");
+          P.setSibling("edge");
+          check(this.bootFloor(1), "edge boot");
+          check(api.playerRunSpeed() > cfg.BASE_RUN_SPEED * cfg.VERTIXE_SPEED, "edge speed " + api.playerRunSpeed());
+          check(Math.abs(api.jumpVelocity()) > Math.abs(cfg.JUMP_VELOCITY), "edge jump " + api.jumpVelocity());
+          P.setSibling("quadra");
+          check(this.bootFloor(1), "quadra boot");
+          const gunCab = api.cabinets.filter(function (item) { return item.getData("kind") === "gun"; })[0];
+          check(!!gunCab, "quadra gun cabinet");
+          if (gunCab) {
+            api.openCabinet(gunCab);
+          }
+          const cab = api.cabinets.filter(function (item) { return item.getData("kind") === "ammo" && !item.getData("opened"); })[0];
+          if (cab) {
+            const before = api.ammo;
+            api.openCabinet(cab);
+            check(api.ammo >= before + 4, "quadra ammo bonus " + api.ammo);
+          }
+          api.fireCooldown = 0;
+          api.tryFire(api.player.scene);
+          check(api.fireCooldown > 0 && api.fireCooldown < cfg.FIRE_COOLDOWN_MS, "quadra fire " + api.fireCooldown);
+          P.setSibling("titan");
+          check(this.bootFloor(1), "titan boot");
+          const live = api.rookies.filter(function (rookie) { return rookie.state === "live"; })[0];
+          check(!!live, "titan target");
+          if (live) {
+            const hp0 = live.hp;
+            api.facing = 1;
+            const px = live.sprite.x - 30;
+            const py = live.sprite.y;
+            api.player.setPosition(px, py);
+            if (api.player.body) {
+              api.player.body.reset(px, py);
+            }
+            api.startPunch();
+            check(hp0 - live.hp >= Math.round(cfg.PUNCH_DAMAGE * 1.5) - 1, "titan punch " + (hp0 - live.hp));
+            const hp1 = live.hp;
+            live.sprite.body.setVelocityY(0);
+            api.player.setPosition(live.sprite.x, live.sprite.y - 28);
+            if (api.player.body) {
+              api.player.body.reset(live.sprite.x, live.sprite.y - 28);
+              api.player.body.setVelocityY(120);
+            }
+            const stomped = api.squaresTouch();
+            check(!!(stomped && stomped.stomp), "titan stomp detect");
+            if (stomped && stomped.stomp) {
+              api.hitRookie ? api.hitRookie(live, "stomp") : null;
+            }
+          }
+          check(api.siblingHudText && api.siblingHudText.text === "Titan Square", "titan hud");
+          P.setSibling("vertixe");
+          check(this.bootFloor(1), "vertixe boot");
+          check(api.siblingHudText && api.siblingHudText.text === "VertiXe", "vertixe hud");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+          P.setSibling("vertixe");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditLevelSelect: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        try {
+          window.localStorage.removeItem(cfg.UNLOCK_KEY);
+          window.VertiXe.progress.debugReset();
+          this.goTitle();
+          this.step(16);
+          this.openLevels();
+          this.step(2);
+          const title = this.game.scene.getScene("Title");
+          const ui = api.titleUi;
+          check(!!(ui && ui.playChoices && ui.playChoices.length >= 9), "level choices");
+          const names = ["level-floor-1", "level-floor-2", "level-floor-3", "level-floor-4", "level-floor-5", "level-floor-6", "level-sibling", "back-levels"];
+          for (let i = 0; i < names.length; i += 1) {
+            this.openLevels();
+            this.step(1);
+            const button = title.children.getByName(names[i]);
+            check(!!(button && button.visible), names[i] + " missing");
+            if (button) {
+              button.emit("pointerup", { button: 0, wasTouch: false });
+              this.step(4);
+            }
+            if (names[i] === "level-floor-1") {
+              check(this.state().floor === 1, "floor 1 click");
+              this.goTitle();
+              this.step(12);
+            }
+          }
+          this.openLevels();
+          this.step(1);
+          const back = title.children.getByName("back-levels");
+          if (back) {
+            back.emit("pointerup", { button: 0, wasTouch: false });
+            this.step(2);
+          }
+          check(api.titleUi && api.titleUi.mode === "menu", "back to menu");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditScores: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const P = window.VertiXe.progress;
+        try {
+          P.debugReset();
+          P.commitRun({ floor: 1, elapsedMs: 1000, score: 1111, medals: {} });
+          P.commitRun({ floor: 2, elapsedMs: 1000, score: 2222, medals: {} });
+          P.commitRun({ floor: 1, elapsedMs: 2000, score: 900, medals: {} });
+          check(P.floor(1).bestScore === 1111, "floor 1 best kept");
+          check(P.totalScore() === 3333, "total score " + P.totalScore());
+          this.goTitle();
+          this.step(16);
+          const title = this.game.scene.getScene("Title");
+          api.showTitleMode(title, "board");
+          this.step(2);
+          const total = title.children.getByName("board-total");
+          check(!!total && total.text.indexOf("Total Score") >= 0, "overall total label");
+          const f2 = title.children.getByName("board-filter-2");
+          check(!!f2, "floor 2 filter");
+          if (f2) {
+            f2.emit("pointerup", { button: 0, wasTouch: false });
+            this.step(2);
+          }
+          check(api.titleUi.boardFilter === 2, "switched to floor 2");
+          const all = title.children.getByName("board-filter-0");
+          if (all) {
+            all.emit("pointerup", { button: 0, wasTouch: false });
+            this.step(2);
+          }
+          check(api.titleUi.boardFilter === 0, "switched to overall");
+          check(this.bootFloor(1), "score hud boot");
+          check(api.scoreText && api.scoreText.text.indexOf("LEVEL") === 0, "level hud " + (api.scoreText && api.scoreText.text));
+          check(api.totalScoreText && api.totalScoreText.text.indexOf("TOTAL") === 0, "total hud");
+          api.showEnding(api.player.scene);
+          const level = api.player.scene.children.getByName("results-total");
+          const run = api.player.scene.children.getByName("results-run-total");
+          check(!!level && level.text === "Level Score", "results level score");
+          check(!!run && run.text === "Total Score", "results total score");
+          this.goTitle();
+          this.step(12);
+          api.showTitleMode(this.game.scene.getScene("Title"), "trophy");
+          const banner = this.game.scene.getScene("Title").children.getByName("trophy-banner");
+          check(!!banner && banner.text.indexOf("Total Score") >= 0, "trophy total");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditSpikePatrol: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const origErr = console.error;
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        const cfg = window.VertiXe.config;
+        try {
+          check(this.bootFloor(2), "floor 2 boot");
+          const spikes = api.spikeStrips || [];
+          check(spikes.length > 0, "no spikes");
+          const spike = spikes[0];
+          const enemy = api.rookies.filter(function (rookie) {
+            return rookie.state === "live" && rookie.kind !== "gear" && rookie.sprite && Math.abs(rookie.sprite.body.bottom - cfg.GROUND_TOP) < 40;
+          })[0];
+          check(!!enemy, "ground enemy missing");
+          if (enemy && spike) {
+            api.player.setPosition(spike.x - 70, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            api.player.body.reset(spike.x - 70, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            enemy.sprite.setPosition(spike.x + spike.w + 36, cfg.GROUND_TOP - cfg.ROOKIE_SIZE / 2 - 6);
+            enemy.sprite.body.reset(spike.x + spike.w + 36, cfg.GROUND_TOP - cfg.ROOKIE_SIZE / 2 - 6);
+            enemy.mode = "chase";
+            enemy.gaveUp = false;
+            const edgeX = spike.x + spike.w + 20;
+            let pinned = 0;
+            let minX = enemy.sprite.x;
+            let maxX = enemy.sprite.x;
+            let turned = false;
+            let lastDir = enemy.dir;
+            for (let i = 0; i < 180; i += 1) {
+              this.step(1);
+              minX = Math.min(minX, enemy.sprite.x);
+              maxX = Math.max(maxX, enemy.sprite.x);
+              if (enemy.dir !== lastDir) {
+                turned = true;
+              }
+              lastDir = enemy.dir;
+              if (enemy.sprite.x < edgeX + 10 && Math.abs(enemy.sprite.body.velocity.x) < 8) {
+                pinned += 1;
+              } else {
+                pinned = 0;
+              }
+              check(pinned < 45, "enemy camped at spike edge");
+              if (pinned >= 45) {
+                break;
+              }
+            }
+            check(turned || maxX - minX > 24, "enemy did not turn and patrol");
+            check(enemy.sprite.x > spike.x + spike.w - 4, "enemy crossed spikes");
+            check(!api.canReachPlayer(enemy.sprite), "spikes still count as reachable");
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+        } finally {
+          console.error = origErr;
         }
         return { ok: fail.length === 0, failures: fail };
       }
