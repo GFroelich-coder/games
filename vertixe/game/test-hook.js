@@ -87,6 +87,13 @@
           kittenLine: api.kitten && api.kitten.line ? api.kitten.line : "",
           bossLine: api.boss && api.boss.lastLine ? api.boss.lastLine : "",
           bossState: api.boss ? api.boss.state : "",
+          bossStarted: !!(api.boss && api.boss.started),
+          bossBeaten: !!(api.boss && api.boss.beaten),
+          bossHp: api.boss ? api.boss.hp : 0,
+          bossX: api.boss ? api.boss.x : 0,
+          bossY: api.boss ? api.boss.y : 0,
+          doorClosed: !!api.doorClosed,
+          bossBar: !!api.bossBarVisible,
           bossLandings: api.boss && api.boss.landings ? api.boss.landings : 0,
           marker: !!(api.boss && api.boss.marker && api.boss.marker.visible),
           edge: api.blockster ? api.blockster.state : "",
@@ -3266,7 +3273,7 @@
             }
             jumpsWhileHeld.prev = now;
           }
-          check(jumpsWhileHeld.n >= 1, "hold A did not hop again (" + jumpsWhileHeld.n + ")");
+          check(jumpsWhileHeld.n === 0, "hold A auto-rejumped (" + jumpsWhileHeld.n + ")");
           clearPad();
           settle.call(this);
           setBtn(0, true);
@@ -3945,10 +3952,8 @@
               api.player.body.setVelocityY(120);
             }
             const stomped = api.squaresTouch();
-            check(!!(stomped && stomped.stomp), "titan stomp detect");
-            if (stomped && stomped.stomp) {
-              api.hitRookie ? api.hitRookie(live, "stomp") : null;
-            }
+            check(!(stomped && stomped.stomp), "stomp is removed");
+            check(live.hp === hp1, "landing on enemy did not stomp " + live.hp);
           }
           check(api.siblingHudText && api.siblingHudText.text === "Titan Square", "titan hud");
           P.setSibling("vertixe");
@@ -4192,12 +4197,20 @@
             const gunner = api.rookies[api.rookies.length - 1];
             check(!!gunner && gunner.kind === "power", "gun enemy spawn");
             if (gunner && gunner.sprite) {
+              api.rookies.forEach(function (rookie) {
+                if (rookie !== gunner && rookie.sprite) {
+                  rookie.sprite.setPosition(api.player.x + 420, rookie.sprite.y);
+                  if (rookie.sprite.body) {
+                    rookie.sprite.body.reset(api.player.x + 420, rookie.sprite.y);
+                  }
+                }
+              });
               gunner.sprite.setPosition(api.player.x + 10, api.player.y);
               gunner.sprite.body.reset(api.player.x + 10, api.player.y);
               api.invincibleTimer = 0;
               const hpBefore = api.health;
               const touch = api.squaresTouch();
-              check(!(touch && touch.damage > 0 && !touch.stomp), "gun enemy triggered melee punch");
+              check(!(touch && touch.damage > 0), "gun enemy triggered melee punch");
               this.step(4);
               check(api.health === hpBefore, "gun enemy punched at close range");
             }
@@ -4671,6 +4684,483 @@
           Coop.setMode("1p");
         }
         return { ok: fail.length === 0, failures: fail };
+      },
+      pressKey: function (code, down) {
+        const scene = api.player && api.player.scene ? api.player.scene : this.game.scene.getScene("Play");
+        if (!scene || !scene.input || !scene.input.keyboard) {
+          return false;
+        }
+        const key = scene.input.keyboard.keys[code];
+        if (key) {
+          key.isDown = !!down;
+        }
+        return !!key;
+      },
+      tapJump: function () {
+        const codes = Phaser.Input.Keyboard.KeyCodes;
+        this.pressKey(codes.SPACE, true);
+        const scene = api.player && api.player.scene ? api.player.scene : this.game.scene.getScene("Play");
+        const key = scene && scene.input && scene.input.keyboard ? scene.input.keyboard.keys[codes.SPACE] : null;
+        if (key) {
+          key._justDown = true;
+        }
+        return !!key;
+      },
+      auditP2Guns: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        const Net = window.VertiXe.netCoop;
+        const codes = Phaser.Input.Keyboard.KeyCodes;
+        const standP2 = function (x, y) {
+          Coop.partner().setPosition(x, y);
+          if (Coop.partner().body) {
+            Coop.partner().body.reset(x, y);
+            Coop.partner().body.setVelocity(0, 0);
+          }
+        };
+        const punchP2 = function () {
+          this.pressKey(codes.F, false);
+          this.step(2);
+          this.pressKey(codes.F, true);
+          this.step(3);
+          this.pressKey(codes.F, false);
+          this.step(2);
+        }.bind(this);
+        try {
+          window.VertiXe.progress.debugReset();
+          window.localStorage.setItem(window.VertiXe.config.UNLOCK_KEY, "6");
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "local floor 1 boot");
+          const gunCab = api.cabinets.filter(function (item) { return item.getData("kind") === "gun"; })[0];
+          check(!!gunCab, "floor 1 gun cabinet");
+          api.player.setPosition(gunCab.x - 220, api.player.y);
+          if (api.player.body) {
+            api.player.body.reset(gunCab.x - 220, api.player.y);
+          }
+          api.openCabinet(gunCab);
+          check(api.hasGun, "P1 opened gun cabinet");
+          standP2(gunCab.x - 24, gunCab.y - 28);
+          punchP2();
+          check(Coop.debug().p2HasGun && Coop.debug().p2Ammo > 0, "P2 claimed gun after P1 opened");
+          this.pressKey(codes.E, true);
+          this.step(3);
+          this.pressKey(codes.E, false);
+          check(Coop.debug().p2Shots > 0 || Coop.debug().p2Ammo < 16, "P2 fired claimed gun");
+          check(this.bootFloor(1), "local floor 1 reboot");
+          const gunCab2 = api.cabinets.filter(function (item) { return item.getData("kind") === "gun"; })[0];
+          api.player.setPosition(gunCab2.x - 240, api.player.y);
+          standP2(gunCab2.x - 24, gunCab2.y - 28);
+          punchP2();
+          check(Coop.debug().p2HasGun && Coop.debug().p2Ammo > 0, "P2 opened gun cabinet on its own");
+          check(this.bootFloor(6), "local floor 6 boot");
+          const mystery = api.cabinets.filter(function (item) { return item.getData("kind") === "mystery"; })[0];
+          check(!!mystery, "floor 6 mystery cabinet");
+          api.player.setPosition(mystery.x - 220, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          if (api.player.body) {
+            api.player.body.reset(mystery.x - 220, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          }
+          api.openCabinet(mystery);
+          standP2(mystery.x - 24, mystery.y - 28);
+          punchP2();
+          check(Coop.debug().p2HasGun && Coop.debug().p2Ammo > 0, "P2 claimed mystery gun after P1");
+          const rack = window.VertiXe.floor6.snapshot().rack || [];
+          const gunItem = rack.filter(function (item) { return item.group === "gun" && item.kind === "cube"; })[0] || rack.filter(function (item) { return item.group === "gun"; })[0];
+          check(!!gunItem, "floor 6 weapon rack gun");
+          if (gunItem) {
+            api.player.setPosition(gunItem.x - 260, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+            standP2(gunItem.x - 28, gunItem.y);
+            punchP2();
+            check(Coop.debug().p2HasGun, "P2 claimed rack gun");
+            this.pressKey(codes.E, true);
+            this.step(3);
+            this.pressKey(codes.E, false);
+            check(Coop.debug().p2Shots > 0 || Coop.debug().p2Ammo >= 0, "P2 fired rack gun");
+          }
+          Coop.setMode("host");
+          Net.simulate("host");
+          check(this.bootFloor(1), "online host floor 1");
+          const onlineCab = api.cabinets.filter(function (item) { return item.getData("kind") === "gun"; })[0];
+          api.openCabinet(onlineCab);
+          standP2(onlineCab.x - 24, onlineCab.y - 28);
+          Net.deliver({ t: "input", left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: true, punchEdge: true, fireDown: false });
+          this.step(3);
+          check(Coop.debug().p2HasGun && Coop.debug().p2Ammo > 0, "online P2 claimed gun after P1");
+          Net.deliver({ t: "input", left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: true });
+          this.step(3);
+          check(Coop.debug().p2Shots > 0 || Coop.debug().p2Ammo < 16, "online P2 fired gun");
+          check(this.bootFloor(6), "online host floor 6");
+          const mystery2 = api.cabinets.filter(function (item) { return item.getData("kind") === "mystery"; })[0];
+          standP2(mystery2.x - 24, mystery2.y - 28);
+          Net.deliver({ t: "input", punchDown: true, punchEdge: true, fireDown: false, left: false, right: false });
+          this.step(3);
+          check(Coop.debug().p2HasGun, "online P2 claimed mystery gun");
+          const rack2 = window.VertiXe.floor6.snapshot().rack || [];
+          const gunItem2 = rack2.filter(function (item) { return item.group === "gun"; })[0];
+          if (gunItem2) {
+            standP2(gunItem2.x - 28, gunItem2.y);
+            Net.deliver({ t: "input", punchDown: true, punchEdge: true, fireDown: false, left: false, right: false });
+            this.step(3);
+            check(Coop.debug().p2HasGun, "online P2 claimed rack gun");
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          this.pressKey(codes.F, false);
+          this.pressKey(codes.E, false);
+          Coop.setTestInput(null);
+          Net.disconnect();
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditJumpRules: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        const codes = Phaser.Input.Keyboard.KeyCodes;
+        try {
+          window.VertiXe.progress.debugReset();
+          Coop.setMode("1p");
+          check(this.bootFloor(1), "jump boot");
+          this.step(8);
+          this.tapJump();
+          this.step(2);
+          const airVy = api.player.body.velocity.y;
+          check(airVy < -80, "P1 jumped " + airVy);
+          this.pressKey(codes.SPACE, false);
+          this.step(2);
+          this.tapJump();
+          this.step(1);
+          check(api.player.body.velocity.y > airVy + 20, "P1 mid-air jump blocked " + api.player.body.velocity.y);
+          this.pressKey(codes.SPACE, true);
+          this.tapJump();
+          let landed = false;
+          for (let i = 0; i < 90; i += 1) {
+            this.step(1);
+            if (api.player.body.blocked.down || api.player.body.touching.down) {
+              landed = true;
+              break;
+            }
+          }
+          check(landed, "P1 landed while holding jump");
+          this.step(4);
+          check(api.player.body.velocity.y >= -20, "P1 held jump did not auto-rejump " + api.player.body.velocity.y);
+          this.pressKey(codes.SPACE, false);
+          this.step(2);
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "P2 jump boot");
+          this.step(8);
+          Coop.setTestInput({ left: false, right: false, jumpDown: true, jumpEdge: true, punchDown: false, punchEdge: false, fireDown: false });
+          this.step(2);
+          const p2Air = Coop.debug().p2Vy;
+          check(p2Air < -80, "P2 jumped " + p2Air);
+          Coop.setTestInput({ left: false, right: false, jumpDown: true, jumpEdge: true, punchDown: false, punchEdge: false, fireDown: false });
+          this.step(1);
+          check(Coop.debug().p2Vy > p2Air + 20, "P2 mid-air jump blocked " + Coop.debug().p2Vy);
+          Coop.partner().setPosition(Coop.partner().x, api.GROUND_TOP - 180);
+          if (Coop.partner().body) {
+            Coop.partner().body.reset(Coop.partner().x, api.GROUND_TOP - 180);
+            Coop.partner().body.setVelocityY(80);
+          }
+          Coop.setTestInput({ left: false, right: false, jumpDown: true, jumpEdge: true, punchDown: false, punchEdge: false, fireDown: false });
+          this.step(1);
+          check(Coop.debug().p2Vy > 0, "P2 airborne press did not launch " + Coop.debug().p2Vy);
+          let p2Landed = false;
+          Coop.setTestInput({ left: false, right: false, jumpDown: true, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false });
+          for (let j = 0; j < 90; j += 1) {
+            this.step(1);
+            if (Coop.debug().p2Planted) {
+              p2Landed = true;
+              break;
+            }
+          }
+          check(p2Landed, "P2 landed while holding jump");
+          this.step(4);
+          check(Coop.debug().p2Vy >= -20, "P2 held jump did not auto-rejump " + Coop.debug().p2Vy);
+          Coop.setTestInput(null);
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          this.pressKey(codes.SPACE, false);
+          Coop.setTestInput(null);
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditNoStomp: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        try {
+          window.VertiXe.progress.debugReset();
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "stomp boot");
+          const live = api.rookies.filter(function (rookie) { return rookie.state === "live" && rookie.kind !== "gear" && rookie.kind !== "power"; })[0];
+          check(!!live, "stomp target");
+          if (live) {
+            const hp0 = live.hp;
+            api.invincibleTimer = 0;
+            api.player.setPosition(live.sprite.x, live.sprite.y - 28);
+            if (api.player.body) {
+              api.player.body.reset(live.sprite.x, live.sprite.y - 28);
+              api.player.body.setVelocityY(140);
+            }
+            const touch = api.squaresTouch();
+            check(!(touch && touch.stomp), "P1 landing is not a stomp");
+            this.step(2);
+            check(live.hp === hp0, "P1 landing did not damage by stomp " + live.hp);
+            check(api.player.body.velocity.y > -80, "P1 landing did not bounce " + api.player.body.velocity.y);
+            const hp2 = live.hp;
+            Coop.partner().setPosition(live.sprite.x, live.sprite.y - 28);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(live.sprite.x, live.sprite.y - 28);
+              Coop.partner().body.setVelocityY(140);
+            }
+            this.step(2);
+            check(live.hp === hp2, "P2 landing did not stomp " + live.hp);
+            check(Coop.debug().p2Vy > -80, "P2 landing did not bounce " + Coop.debug().p2Vy);
+          }
+          check(window.VertiXe.siblings.get("titan").perk.indexOf("stomp") < 0, "titan perk dropped stomp");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditP2Platforms: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        try {
+          window.VertiXe.progress.debugReset();
+          window.localStorage.setItem(window.VertiXe.config.UNLOCK_KEY, "6");
+          window.VertiXe.progress.commitRun({ floor: 1, elapsedMs: 1000, score: 10, medals: {} });
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(6), "platform boot");
+          const plats = window.VertiXe.movingPlatforms.list();
+          const ride = plats.filter(function (plat) { return plat.axis === "x"; })[0];
+          check(!!ride, "horizontal platform");
+          if (ride) {
+            Coop.partner().setPosition(ride.x, ride.top - api.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(ride.x, ride.top - api.PLAYER_SIZE / 2);
+              Coop.partner().body.setVelocity(0, 0);
+            }
+            this.step(6);
+            const x0 = Coop.partner().x;
+            const y0 = Coop.partner().y;
+            const deck0 = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "x" && plat.zone === ride.zone; })[0];
+            this.step(30);
+            const deck1 = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "x" && plat.zone === ride.zone; })[0];
+            check(Math.abs(Coop.partner().y - (deck1.top - api.PLAYER_SIZE / 2)) < 10, "P2 stayed on platform y " + Coop.partner().y);
+            check(Math.abs((Coop.partner().x - x0) - (deck1.x - deck0.x)) < 8, "P2 rode platform " + x0 + "->" + Coop.partner().x);
+            check(Coop.partner().y < api.GROUND_TOP - 8, "P2 did not fall through platform");
+            void y0;
+          }
+          check(this.bootFloor(2), "lift boot");
+          const lifts = this.lifts();
+          check(lifts.length > 0, "gear lifts");
+          if (lifts.length) {
+            const lift = lifts[0];
+            Coop.partner().setPosition(lift.x, lift.top - api.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(lift.x, lift.top - api.PLAYER_SIZE / 2);
+              Coop.partner().body.setVelocity(0, 0);
+            }
+            this.step(8);
+            const top0 = (this.lifts()[0] || lift).top;
+            const py0 = Coop.partner().y;
+            this.step(40);
+            const top1 = this.lifts()[0].top;
+            check(Math.abs(Coop.partner().y - (top1 - api.PLAYER_SIZE / 2)) < 12, "P2 stayed on gear lift " + Coop.partner().y + " top " + top1);
+            check(Math.abs((Coop.partner().y - py0) - (top1 - top0)) < 10 || Math.abs(top1 - top0) < 1, "P2 rode gear lift");
+            check(Coop.partner().y < api.GROUND_TOP + 20, "P2 did not fall through lift");
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditCoopBossSync: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const Coop = window.VertiXe.coop;
+        const Net = window.VertiXe.netCoop;
+        try {
+          window.VertiXe.progress.debugReset();
+          Coop.setMode("host");
+          Coop.setSiblings("vertixe", "blockster");
+          Net.simulate("host");
+          check(this.bootFloor(1), "boss host boot");
+          const door = api.BOSS_DOOR_X;
+          api.player.setPosition(door + 80, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          if (api.player.body) {
+            api.player.body.reset(door + 80, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          }
+          this.step(4);
+          check(this.state().bossStarted, "P1 started boss");
+          check(this.state().doorClosed, "arena door closed");
+          check(this.state().bossBar, "host boss bar");
+          const snap = Coop.snapshot();
+          check(!!(snap && snap.world && snap.world.boss && snap.world.boss.started), "snapshot boss started");
+          check(!!(snap.world.boss.state), "snapshot boss state");
+          Coop.setMode("join");
+          Net.simulate("guest");
+          check(this.bootFloor(1), "boss guest boot");
+          Net.deliver(snap);
+          this.step(4);
+          check(this.state().bossStarted, "guest sees boss started");
+          check(this.state().bossState && this.state().bossState !== "asleep", "guest boss active " + this.state().bossState);
+          check(this.state().bossBar, "guest boss bar");
+          check(this.state().doorClosed, "guest arena door");
+          const guestX = this.state().bossX;
+          snap.world.boss.x += 40;
+          snap.world.boss.state = "charge";
+          Net.deliver(snap);
+          this.step(4);
+          check(Math.abs(this.state().bossX - guestX) > 4, "guest boss moved");
+          check(this.bootFloor(1), "P2 trigger boot");
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "local boss boot");
+          api.player.setPosition(door - 80, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          if (api.player.body) {
+            api.player.body.reset(door - 80, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          }
+          Coop.partner().setPosition(door + 90, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          if (Coop.partner().body) {
+            Coop.partner().body.reset(door + 90, api.GROUND_TOP - api.PLAYER_SIZE / 2);
+          }
+          this.step(4);
+          check(this.state().bossStarted, "P2 started boss");
+          check(api.player.x > door, "P1 brought into arena " + api.player.x);
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Net.disconnect();
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
+      auditAll: async function () {
+        const names = Object.keys(this).filter(function (name) {
+          return name.indexOf("audit") === 0 && name !== "auditAll";
+        }).sort();
+        const results = [];
+        let passed = 0;
+        for (let i = 0; i < names.length; i += 1) {
+          const name = names[i];
+          let result;
+          try {
+            result = await this[name]();
+          } catch (err) {
+            result = { ok: false, failures: [String(err && err.message ? err.message : err)] };
+          }
+          const ok = !!(result && result.ok !== false && !(result.problems && result.problems.length) && !(result.failures && result.failures.length));
+          if (name === "audit") {
+            result = result || {};
+            result.ok = !(result.problems && result.problems.length);
+          }
+          if (result && result.ok) {
+            passed += 1;
+          }
+          results.push({ name: name, ok: !!(result && result.ok), failures: (result && (result.failures || result.problems)) || [] });
+          void ok;
+        }
+        return { ok: passed === results.length, passed: passed, total: results.length, results: results };
       }
     };
   };

@@ -15,6 +15,7 @@
   var bridge = null;
   var built = null;
   var runtime = null;
+  var guestHazards = [];
 
   var INTRO_LINE = "You climbed ALL those floors just to get squished on my roof? Behold... ULTIMATE PROFESSOR CUBE!";
   var PHASE2_LINE = "Okay, THAT tickled. Time to turn up the lasers!";
@@ -152,6 +153,7 @@
 
   function reset() {
     runtime = null;
+    guestHazards = [];
     if (VX.floor6Proving) {
       VX.floor6Proving.reset();
     }
@@ -1844,6 +1846,34 @@
     tryRackFor: tryRackFor,
     syncFlail: syncFlail,
     snapshot: snapshot,
+    paintGuest: function (time) {
+      paintBoss(time || 0);
+    },
+    applyGuest: function (snap) {
+      const scene = bridge && bridge.boss && bridge.boss.root ? bridge.boss.root.scene : null;
+      paintBoss(scene && scene.time ? scene.time.now : 0);
+      if (!scene) {
+        return;
+      }
+      const hazards = snap && snap.hazards ? snap.hazards : [];
+      while (guestHazards.length > hazards.length) {
+        const extra = guestHazards.pop();
+        if (extra && extra.destroy) {
+          extra.destroy();
+        }
+      }
+      for (let i = 0; i < hazards.length; i += 1) {
+        const rect = hazards[i];
+        if (!guestHazards[i]) {
+          guestHazards[i] = scene.add.rectangle(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w, rect.h, 0xff4d6a, 0.28);
+          guestHazards[i].setDepth(11);
+          guestHazards[i].setName("guest-hazard");
+        }
+        guestHazards[i].setPosition(rect.x + rect.w / 2, rect.y + rect.h / 2);
+        guestHazards[i].setSize(rect.w, rect.h);
+        guestHazards[i].setVisible(true);
+      }
+    },
     bandFor: bandFor,
     HINT: HINT,
     RESCUED_TEXT: RESCUED_TEXT,

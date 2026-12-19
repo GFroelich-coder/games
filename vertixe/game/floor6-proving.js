@@ -930,6 +930,35 @@
     };
   }
 
+  function applyWalls(rows) {
+    if (!runtime || !rows) {
+      return;
+    }
+    var scene = bridge && bridge.player ? bridge.player.scene : null;
+    var i;
+    for (i = 0; i < rows.length; i += 1) {
+      var src = rows[i];
+      var gate = null;
+      var g;
+      for (g = 0; g < runtime.gates.length; g += 1) {
+        if (runtime.gates[g] && runtime.gates[g].zone === src.zone) {
+          gate = runtime.gates[g];
+          break;
+        }
+      }
+      if (!gate || !src) {
+        continue;
+      }
+      if (src.defeated && !gate.defeated) {
+        openGate(gate);
+        continue;
+      }
+      if (gate.advanced && scene) {
+        setBackWall(scene, gate, !!src.backClosed);
+      }
+    }
+  }
+
   VX.floor6Proving = {
     install: install,
     reset: reset,
@@ -937,6 +966,7 @@
     spawn: spawn,
     tick: tick,
     snapshot: snapshot,
+    applyWalls: applyWalls,
     onRespawn: onRespawn,
     MINIS: MINIS
   };

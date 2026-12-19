@@ -26,12 +26,12 @@ Only one sibling escapes capture: VertiXe, a determined white square who refuses
 - Running gag: A genius but terrible at safety testing. Plans fail because machines are unfinished, buttons are mislabeled, robots malfunction, and escape devices break at the worst moments.
 
 ### The Siblings
-Each rescued sibling increases Max Health for VertiXe and for every sibling already rescued, going into the next chapter. VertiXe still gets that health increase. The rescue also unlocks the next chapter. Sibling Mode unlocks that sibling as a playable square. Every sibling keeps jump, stomp, punch, and guns, plus one perk. Unlocks are derived from floor completion and are not stored separately.
+Each rescued sibling increases Max Health for VertiXe and for every sibling already rescued, going into the next chapter. VertiXe still gets that health increase. The rescue also unlocks the next chapter. Sibling Mode unlocks that sibling as a playable square. Every sibling keeps jump, punch, and guns, plus one perk. Unlocks are derived from floor completion and are not stored separately.
 - VertiXe (white): Always unlocked. Balanced all-rounder. Gold skin toggle after all 16 Cube Coins.
 - Blockster (red): Brother. Tank. Unlocked by beating Floor 1. Perk: +1 max heart.
 - Edge (yellow): Brother. Speed specialist. Unlocked by beating Floor 2. Perk: faster run speed and a slightly higher jump.
 - Quadra (green): Sister. Weapon expert. Unlocked by beating Floor 3. Perk: faster fire rate and bonus ammo from ammo pickups.
-- Titan Square (purple): Brother. Heavy hitter. Unlocked by beating Floor 4. Perk: stronger punch and stomp damage.
+- Titan Square (purple): Brother. Heavy hitter. Unlocked by beating Floor 4. Perk: stronger punch damage.
 
 ## The Skyscraper
 Five major floors plus the final tower. Each floor is a stage of Professor Cube's experiments; the higher VertiXe climbs, the more dangerous the technology.
@@ -111,7 +111,7 @@ Playing as a rescued sibling is built. Level Select has a Sibling picker. Unlock
 - After Floor 2: + Edge
 - After Floor 3: + Quadra
 - After Floor 4: + Titan Square
-Each sibling keeps jump, stomp, punch, and guns, plus one perk. Quadra is VertiXe's sister.
+Each sibling keeps jump, punch, and guns, plus one perk. Quadra is VertiXe's sister.
 
 ## 2-Player Co-op
 Level Select can start 1-Player, 2P Local Co-op, or 2P Online. Local play uses the keyboard plus one controller, or two controllers. Online play hosts or joins with a 4-letter room code. Each player picks a different unlocked sibling. On a fresh save, Blockster is Player 2's starter partner so Floor 1 works immediately. Players share a camera, bubble back if left behind, and revive a downed partner by touch. Both players keep their own weapons, ammo, hearts, and score. Floor bosses and the three Advanced mini-bosses have 50% more health.

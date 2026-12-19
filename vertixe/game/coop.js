@@ -28,6 +28,7 @@
   var startRetry = 0;
   var pendingEdges = { jump: false, punch: false };
   var sampledGuest = null;
+  var INPUT_STALE_MS = 180;
 
   function C() {
     return VX.config || {};
@@ -171,7 +172,8 @@
       downed: false,
       offscreenMs: 0,
       shots: [],
-      cabinets: {}
+      cabinets: {},
+      racks: {}
     };
   }
 
@@ -236,6 +238,7 @@
     if (bridge && bridge.solidsGroup) {
       scene.physics.add.collider(sprite, bridge.solidsGroup);
     }
+    bindP2Movers(scene, sprite);
     var left = scene.add.circle(0, 0, C().FIST_RADIUS || 6, 0xd5e2f2);
     var right = scene.add.circle(0, 0, C().FIST_RADIUS || 6, 0xd5e2f2);
     left.setStrokeStyle(2, 0x10141e);
@@ -347,7 +350,11 @@
       cam: null,
       lastHitter: 1,
       p1Cabinets: {},
-      disconnect: null
+      disconnect: null,
+      keyPrev: { jump: false, punch: false },
+      remoteInput: null,
+      remoteAge: 0,
+      edgePending: { jump: false, punch: false }
     };
     spawnP2(scene);
     addHud(scene);
@@ -878,8 +885,11 @@
     }
     var jumpDown = cursors.up.isDown || cursors.w.isDown || cursors.space.isDown;
     var punchDown = cursors.f.isDown || cursors.shift.isDown;
-    var jumpEdge = Phaser.Input.Keyboard.JustDown(cursors.up) || Phaser.Input.Keyboard.JustDown(cursors.w) || Phaser.Input.Keyboard.JustDown(cursors.space);
-    var punchEdge = Phaser.Input.Keyboard.JustDown(cursors.f) || Phaser.Input.Keyboard.JustDown(cursors.shift);
+    // Track previous-frame key state. Phaser JustDown is consumed by P1 first.
+    var prev = live.keyPrev || { jump: false, punch: false };
+    var jumpEdge = jumpDown && !prev.jump;
+    var punchEdge = punchDown && !prev.punch;
+    live.keyPrev = { jump: jumpDown, punch: punchDown };
     return {
       left: cursors.left.isDown || cursors.a.isDown,
       right: cursors.right.isDown || cursors.d.isDown,
@@ -891,11 +901,130 @@
     };
   }
 
+  function spriteOnMover(sprite) {
+    if (!sprite || !sprite.body || sprite.body.velocity.y < -30) {
+      return false;
+    }
+    var movers = (bridge && bridge.movers) || [];
+    var i;
+    for (i = 0; i < movers.length; i += 1) {
+      var mover = movers[i];
+      if (!mover) {
+        continue;
+      }
+      var left = mover.x - mover.w / 2;
+      var right = mover.x + mover.w / 2;
+      if (sprite.x < left + 10 || sprite.x > right - 4) {
+        continue;
+      }
+      var feet = sprite.body.bottom;
+      if (feet < mover.top - 24 || feet > mover.top + 36) {
+        continue;
+      }
+      if (sprite.y > mover.top - 2) {
+        continue;
+      }
+      return true;
+    }
+    if (VX.movingPlatforms && VX.movingPlatforms.list) {
+      var plats = VX.movingPlatforms.list();
+      for (i = 0; i < plats.length; i += 1) {
+        var plat = plats[i];
+        var pLeft = plat.x - plat.w / 2;
+        var pRight = plat.x + plat.w / 2;
+        if (sprite.x < pLeft + 8 || sprite.x > pRight - 8) {
+          continue;
+        }
+        var pFeet = sprite.body.bottom;
+        if (pFeet < plat.top - 18 || pFeet > plat.top + 20) {
+          continue;
+        }
+        if (sprite.y > plat.top - 2) {
+          continue;
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function spriteOnSurface(sprite) {
+    if (!sprite || !sprite.body) {
+      return false;
+    }
+    var feet = sprite.body.bottom;
+    var left = sprite.body.left + 8;
+    var right = sprite.body.right - 8;
+    if (right <= left) {
+      return false;
+    }
+    var lists = [];
+    if (bridge && bridge.solids) {
+      lists.push(bridge.solids);
+    }
+    if (bridge && bridge.dynamicSolids) {
+      lists.push(bridge.dynamicSolids);
+    }
+    var n;
+    for (n = 0; n < lists.length; n += 1) {
+      var list = lists[n] || [];
+      var i;
+      for (i = 0; i < list.length; i += 1) {
+        var solid = list[i];
+        if (!solid) {
+          continue;
+        }
+        if (feet < solid.y - 8 || feet > solid.y + 12) {
+          continue;
+        }
+        if (sprite.y > solid.y - 2) {
+          continue;
+        }
+        if (right > solid.x && left < solid.x + solid.w) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function planted(sprite) {
     if (!sprite || !sprite.body) {
       return false;
     }
-    return !!(sprite.body.blocked.down || sprite.body.touching.down);
+    if (sprite.body.velocity.y < -30) {
+      return false;
+    }
+    var mover = spriteOnMover(sprite);
+    var physicsDown = sprite.body.blocked.down || sprite.body.touching.down;
+    if (!physicsDown && !mover) {
+      return false;
+    }
+    if (mover) {
+      return true;
+    }
+    return spriteOnSurface(sprite);
+  }
+
+  function bindP2Movers(scene, sprite) {
+    if (!scene || !sprite || !scene.physics) {
+      return;
+    }
+    var movers = (bridge && bridge.movers) || [];
+    var i;
+    for (i = 0; i < movers.length; i += 1) {
+      if (movers[i] && movers[i].block) {
+        scene.physics.add.collider(sprite, movers[i].block);
+      }
+    }
+    if (VX.movingPlatforms && VX.movingPlatforms.blocks) {
+      var blocks = VX.movingPlatforms.blocks();
+      for (i = 0; i < blocks.length; i += 1) {
+        if (blocks[i]) {
+          scene.physics.add.collider(sprite, blocks[i]);
+        }
+      }
+    }
   }
 
   function placeFists() {
@@ -1092,6 +1221,7 @@
     }
     if (bridge.floor && bridge.floor() === 6 && VX.floor6 && VX.floor6.tryRackFor) {
       if (VX.floor6.tryRackFor(p2.sprite, p2.facing, function (group, kind) {
+        p2.racks[group] = kind;
         if (group === "melee") {
           p2.hasOoze = kind === "ooze";
           p2.hasFlail = kind === "flail";
@@ -1255,16 +1385,7 @@
       var half = ((C().ROOKIE_SIZE || 34) * (rookie.scale || 1)) / 2;
       var size = C().PLAYER_SIZE || 36;
       if (Math.abs(p2.sprite.x - rookie.sprite.x) < size / 2 + half && Math.abs(p2.sprite.y - rookie.sprite.y) < size / 2 + half) {
-        var falling = p2.sprite.body && p2.sprite.body.velocity.y > 40;
-        var onHead = p2.sprite.body && rookie.sprite.body && p2.sprite.body.bottom <= rookie.sprite.body.top + 16;
-        if (falling && onHead) {
-          live.lastHitter = 2;
-          if (bridge.hitRookie) {
-            bridge.hitRookie(rookie, "stomp");
-          }
-          live.lastHitter = 1;
-          p2.sprite.setVelocityY((C().JUMP_VELOCITY || -616) * 0.42);
-        } else if (rookie.kind !== "gear" && rookie.kind !== "power" && rookie.kind !== "power-junior") {
+        if (rookie.kind !== "gear" && rookie.kind !== "power" && rookie.kind !== "power-junior") {
           hurtP2(rookie.sprite.x, 12);
         }
       }
@@ -1335,7 +1456,8 @@
     } else {
       p2.jumpBuffer = Math.max(0, p2.jumpBuffer - delta);
     }
-    var hop = (p2.jumpBuffer > 0 && p2.jumpsUsed === 0 && p2.coyote > 0) || (input.jumpDown && justLanded && p2.jumpsUsed === 0);
+    var hop = p2.jumpBuffer > 0 && p2.jumpsUsed === 0 && p2.coyote > 0;
+    void justLanded;
     if (hop) {
       p2.sprite.setVelocityY((C().JUMP_VELOCITY || -616) * (spec.jumpMul || 1));
       p2.jumpBuffer = 0;
@@ -1549,6 +1671,9 @@
     if (bridge.applyWorld) {
       bridge.applyWorld(snap.world || snap);
     }
+    if (bridge.paintGuestBoss) {
+      bridge.paintGuestBoss();
+    }
     syncGuestShots(snap.shots1, "guestShots1");
     syncGuestShots(snap.shots2, "guestShots2");
     paintHud();
@@ -1611,6 +1736,11 @@
         applySnap(pack);
       } else if (pack.t === "input" && hostView()) {
         live.remoteInput = pack;
+        live.remoteAge = 0;
+        live.edgePending = {
+          jump: !!(pack.jumpEdge),
+          punch: !!(pack.punchEdge)
+        };
       } else if (pack.t === "ready" && hostView()) {
         guestReady = true;
       } else if (pack.t === "start" && guestView() && bridge.startFloor) {
@@ -1668,6 +1798,9 @@
     tickNet(delta);
     if (guestView()) {
       placeFists();
+      if (bridge.paintGuestBoss) {
+        bridge.paintGuestBoss();
+      }
       updateCamera();
       paintHud();
       return;
@@ -1675,19 +1808,22 @@
     var input = hostView() && live.remoteInput ? live.remoteInput : p2Pad();
     input = input || {};
     if (hostView()) {
-      var jumpNow = !!(input.jumpDown || input.jumpEdge);
-      var punchNow = !!(input.punchDown || input.punchEdge);
-      input = {
-        left: !!input.left,
-        right: !!input.right,
-        jumpDown: jumpNow,
-        jumpEdge: !!(input.jumpEdge || (jumpNow && !live.prevJump)),
-        punchDown: punchNow,
-        punchEdge: !!(input.punchEdge || (punchNow && !live.prevPunch)),
-        fireDown: !!input.fireDown
-      };
-      live.prevJump = jumpNow;
-      live.prevPunch = punchNow;
+      live.remoteAge = (live.remoteAge || 0) + delta;
+      if (!live.remoteInput || live.remoteAge > INPUT_STALE_MS) {
+        input = emptyPad();
+        live.edgePending = { jump: false, punch: false };
+      } else {
+        input = {
+          left: !!live.remoteInput.left,
+          right: !!live.remoteInput.right,
+          jumpDown: !!live.remoteInput.jumpDown,
+          jumpEdge: !!(live.edgePending && live.edgePending.jump),
+          punchDown: !!live.remoteInput.punchDown,
+          punchEdge: !!(live.edgePending && live.edgePending.punch),
+          fireDown: !!live.remoteInput.fireDown
+        };
+        live.edgePending = { jump: false, punch: false };
+      }
     }
     driveP2(delta, input);
     updateP2Shots(delta);
@@ -1832,7 +1968,12 @@
       p2Max: live ? live.p2.maxHealth : 0,
       p2Ammo: live ? live.p2.ammo : 0,
       p2Score: live ? live.p2.score : 0,
-      p2HasGun: live ? live.p2.hasGun : false,
+      p2HasGun: live ? !!(live.p2.hasGun || live.p2.hasPlasma || live.p2.hasWave || live.p2.hasRhombus) : false,
+      p2HasPlasma: live ? !!live.p2.hasPlasma : false,
+      p2HasWave: live ? !!live.p2.hasWave : false,
+      p2HasRhombus: live ? !!live.p2.hasRhombus : false,
+      p2Planted: live && live.p2.sprite ? planted(live.p2.sprite) : false,
+      p2Vy: live && live.p2.sprite && live.p2.sprite.body ? live.p2.sprite.body.velocity.y : 0,
       p1Downed: live ? live.p1Downed : false,
       p2Downed: live ? live.p2.downed : false,
       p2x: live && live.p2.sprite ? live.p2.sprite.x : 0,
@@ -1890,6 +2031,14 @@
     debug: debugState,
     snapshot: snapshot,
     applySnap: applySnap,
+    bindP2Movers: function () {
+      if (live && live.scene && live.p2 && live.p2.sprite) {
+        bindP2Movers(live.scene, live.p2.sprite);
+      }
+    },
+    plantedP2: function () {
+      return !!(live && live.p2 && live.p2.sprite && planted(live.p2.sprite));
+    },
     setTestInput: function (next) { testInput = next; },
     grantP2Gun: function () {
       if (live) {

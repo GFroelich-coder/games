@@ -73,6 +73,9 @@
       if (bridge && bridge.player) {
         scene.physics.add.collider(bridge.player, block);
       }
+      if (VX.coop && VX.coop.partner && VX.coop.partner()) {
+        scene.physics.add.collider(VX.coop.partner(), block);
+      }
       var lip = scene.add.rectangle(spec.x, spec.y + 3, spec.w, 4, 0xf0c14a, 1);
       lip.setDepth(5);
       platforms.push({
@@ -97,9 +100,9 @@
     return platforms;
   }
 
-  // Feet on the deck, and he is not jumping upward.
-  function standingOn(plat) {
-    var player = bridge && bridge.player;
+  // Feet on the deck, and the rider is not jumping upward.
+  function standingOn(plat, rider) {
+    var player = rider || (bridge && bridge.player);
     if (!player || !player.body) {
       return false;
     }
@@ -119,6 +122,13 @@
       return false;
     }
     return true;
+  }
+
+  function partnerSprite() {
+    if (VX.coop && VX.coop.partner) {
+      return VX.coop.partner();
+    }
+    return null;
   }
 
   function placeDeck(plat) {
@@ -155,15 +165,24 @@
       return;
     }
     var player = bridge.player;
+    var partner = partnerSprite();
     player.body.allowGravity = true;
+    if (partner && partner.body && !(VX.coop && VX.coop.p2Downed && VX.coop.p2Downed())) {
+      partner.body.allowGravity = true;
+    }
     var rider = null;
+    var rider2 = null;
     var i;
     for (i = 0; i < platforms.length; i += 1) {
-      if (!rider && standingOn(platforms[i])) {
+      if (!rider && standingOn(platforms[i], player)) {
         rider = platforms[i];
+      }
+      if (!rider2 && partner && standingOn(platforms[i], partner)) {
+        rider2 = platforms[i];
       }
     }
     var rideDx = 0;
+    var rideDx2 = 0;
     for (i = 0; i < platforms.length; i += 1) {
       var plat = platforms[i];
       var beforeX = plat.x;
@@ -193,10 +212,26 @@
       if (rider === plat) {
         rideDx = plat.x - beforeX;
       }
+      if (rider2 === plat) {
+        rideDx2 = plat.x - beforeX;
+      }
     }
     if (rider) {
       glue(player, rider, rideDx);
     }
+    if (rider2 && partner) {
+      glue(partner, rider2, rideDx2);
+    }
+  }
+
+  function blocks() {
+    var out = [];
+    for (var i = 0; i < platforms.length; i += 1) {
+      if (platforms[i] && platforms[i].block) {
+        out.push(platforms[i].block);
+      }
+    }
+    return out;
   }
 
   function list() {
@@ -244,6 +279,7 @@
     create: create,
     preupdate: preupdate,
     list: list,
-    applyList: applyList
+    applyList: applyList,
+    blocks: blocks
   };
 })();
