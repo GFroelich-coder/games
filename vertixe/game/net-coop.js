@@ -20,6 +20,9 @@
   var inbox = [];
   var onMessage = null;
   var onStatus = null;
+  var simOutbox = [];
+  var simulated = false;
+  var channel = null;
 
   function setStatus(next, text) {
     status = next;
@@ -95,8 +98,20 @@
     conn = null;
   }
 
+  function closeChannel() {
+    if (channel) {
+      try {
+        channel.close();
+      } catch (err) {
+        // Closing a loopback channel is fine.
+      }
+    }
+    channel = null;
+  }
+
   function destroyPeer() {
     closeConn();
+    closeChannel();
     if (peer) {
       try {
         peer.destroy();
@@ -218,10 +233,153 @@
     }
     try {
       conn.send(payload);
+      if (simulated) {
+        simOutbox.push(payload);
+      }
       return true;
     } catch (err) {
       return false;
     }
+  }
+
+  function deliver(payload) {
+    inbox.push(payload);
+    if (typeof onMessage === "function") {
+      try {
+        onMessage(payload);
+      } catch (err) {
+        // A bad packet should not crash the game.
+      }
+    }
+  }
+
+  function simulate(nextRole) {
+    lastError = "";
+    simulated = true;
+    role = nextRole === "guest" ? "guest" : "host";
+    if (!code) {
+      code = role === "host" ? makeCode() : "TEST";
+    }
+    simOutbox = [];
+    conn = {
+      open: true,
+      send: function () {},
+      close: function () {
+        conn = null;
+      }
+    };
+    setStatus("connected", "Connected!");
+    return code;
+  }
+
+  function takeOutbox() {
+    var list = simOutbox.slice();
+    simOutbox = [];
+    return list;
+  }
+
+  function socketLink(nextRole, room, url) {
+    lastError = "";
+    simulated = true;
+    role = nextRole === "guest" ? "guest" : "host";
+    code = cleanCode(room) || (role === "host" ? makeCode() : "");
+    destroyPeer();
+    simOutbox = [];
+    inbox = [];
+    var sock;
+    try {
+      sock = new WebSocket(url);
+    } catch (err) {
+      setStatus("error", "Relay co-op is unavailable.");
+      return "";
+    }
+    sock.onopen = function () {
+      sock.send(JSON.stringify({ hello: role, room: code }));
+      setStatus("connected", "Connected!");
+    };
+    sock.onmessage = function (event) {
+      var payload = event && event.data;
+      try {
+        payload = JSON.parse(payload);
+      } catch (err) {
+        return;
+      }
+      if (payload && payload.t === "bye") {
+        setStatus("disconnected", "Disconnected. Returning to menu.");
+        return;
+      }
+      deliver(payload);
+    };
+    sock.onclose = function () {
+      setStatus("disconnected", "Disconnected. Returning to menu.");
+    };
+    conn = {
+      get open() {
+        return !!(sock && sock.readyState === 1);
+      },
+      send: function (payload) {
+        if (sock && sock.readyState === 1) {
+          sock.send(JSON.stringify(payload));
+        }
+      },
+      close: function () {
+        try {
+          sock.close();
+        } catch (err) {
+          // Closing a relay socket is fine.
+        }
+        conn = null;
+      }
+    };
+    channel = null;
+    conn._sock = sock;
+    setStatus("loading", "Connecting…");
+    return code;
+  }
+
+  function loopback(nextRole, room) {
+    lastError = "";
+    simulated = true;
+    role = nextRole === "guest" ? "guest" : "host";
+    code = cleanCode(room) || (role === "host" ? makeCode() : "");
+    if (code.length !== 4) {
+      setStatus("error", "Enter a 4-letter room code.");
+      return "";
+    }
+    destroyPeer();
+    simOutbox = [];
+    inbox = [];
+    try {
+      channel = new BroadcastChannel("vxcoop-" + code);
+    } catch (err) {
+      setStatus("error", "Loopback co-op is unavailable.");
+      return "";
+    }
+    channel.onmessage = function (event) {
+      var data = event && event.data;
+      if (!data || data.from === role) {
+        return;
+      }
+      if (data.payload && data.payload.t === "bye") {
+        setStatus("disconnected", "Disconnected. Returning to menu.");
+        return;
+      }
+      deliver(data.payload);
+    };
+    conn = {
+      open: true,
+      send: function (payload) {
+        if (channel) {
+          channel.postMessage({ from: role, payload: payload });
+        }
+      },
+      close: function () {
+        closeChannel();
+        conn = null;
+      }
+    };
+    setStatus("connected", "Connected!");
+    return code;
   }
 
   function takeInbox() {
@@ -231,7 +389,16 @@
   }
 
   function disconnect() {
+    if (channel && role) {
+      try {
+        channel.postMessage({ from: role, payload: { t: "bye" } });
+      } catch (err) {
+        // The other page may already be gone.
+      }
+    }
     destroyPeer();
+    simulated = false;
+    simOutbox = [];
     role = "";
     code = "";
     inbox = [];
@@ -243,6 +410,11 @@
     join: joinRoom,
     send: send,
     takeInbox: takeInbox,
+    deliver: deliver,
+    simulate: simulate,
+    loopback: loopback,
+    socket: socketLink,
+    takeOutbox: takeOutbox,
     disconnect: disconnect,
     cleanCode: cleanCode,
     makeCode: makeCode,

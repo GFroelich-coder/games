@@ -1875,11 +1875,15 @@
       return;
     }
     let touched = -1;
+    const p2 = VX.coop && VX.coop.partner ? VX.coop.partner() : null;
     for (let i = 0; i < checkpoints.length; i += 1) {
       const cp = checkpoints[i];
       const dx = Math.abs(player.x - cp.x);
       const feet = player.body.bottom;
-      const inside = dx < CHECKPOINT_HALF_W && Math.abs(feet - cp.platformTop) < CHECKPOINT_HALF_H;
+      let inside = dx < CHECKPOINT_HALF_W && Math.abs(feet - cp.platformTop) < CHECKPOINT_HALF_H;
+      if (!inside && p2 && p2.body) {
+        inside = Math.abs(p2.x - cp.x) < CHECKPOINT_HALF_W && Math.abs(p2.body.bottom - cp.platformTop) < CHECKPOINT_HALF_H;
+      }
       if (!inside) {
         continue;
       }
@@ -6198,6 +6202,18 @@
     if (VX.coop) {
       VX.coop.boot(scene);
     }
+    if (VX.netCoop && VX.coop && (VX.coop.mode() === "host" || VX.coop.mode() === "join")) {
+      VX.netCoop.onStatus = function (status) {
+        if (status === "disconnected") {
+          setTimeout(function () {
+            if (VX.netCoop) {
+              VX.netCoop.disconnect();
+            }
+            leaveToTitle(scene);
+          }, 1500);
+        }
+      };
+    }
     addSigns(scene);
     addHealthBar(scene);
     addAmmoHud(scene);
@@ -9522,6 +9538,9 @@
   // on it, he moves by the same amount the deck moves, so he rides up and
   // down without bouncing or falling through.
   function moveGearPlatforms(time) {
+    if (VX.coop && VX.coop.guestView && VX.coop.guestView()) {
+      return;
+    }
     if (!movers.length || gamePaused || ended || !player || !player.body) {
       return;
     }
@@ -10130,9 +10149,12 @@
     if (!guest && !p1Down && (keyE.isDown || touchFireHeld || (pad && pad.fireDown))) {
       tryFire(scene);
     }
-    updateShots(delta);
-    updateCheckpoints();
+    if (!guest) {
+      updateShots(delta);
+      updateCheckpoints();
+    }
 
+    if (!guest) {
     let i = 0;
     while (i < rookies.length) {
       const rookie = rookies[i];
@@ -10186,6 +10208,7 @@
     tryStartBoss(scene);
     updateBoss(scene, delta, time);
     updateBlockster(time, delta);
+    }
 
     applyFallGravity();
     if (player.y > GROUND_TOP + 80) {
@@ -11894,10 +11917,169 @@
     leaveToTitle: leaveToTitle,
     startFloor: function (id) {
       activeFloor = id === 6 ? 6 : id === 5 ? 5 : id === 4 ? 4 : id === 3 ? 3 : id === 2 ? 2 : 1;
+      if (VX.game) {
+        VX.game.scene.start("Play");
+        return;
+      }
       const play = player && player.scene;
       if (play) {
         play.scene.start("Play");
       }
+    },
+    readP1Kit: function () {
+      return {
+        face: facing,
+        punch: punchTimer,
+        punchFace: punchFacing,
+        gun: !!hasGun,
+        plasma: !!hasPlasma,
+        wave: !!hasWave,
+        rhombus: !!hasRhombus,
+        ratchet: !!hasRatchet,
+        flail: !!hasFlail,
+        ooze: !!hasOoze,
+        ammo: ammo,
+        alpha: player ? player.alpha : 1
+      };
+    },
+    applyP1Kit: function (kit) {
+      if (!kit) {
+        return;
+      }
+      facing = kit.face < 0 ? -1 : 1;
+      punchFacing = kit.punchFace < 0 ? -1 : 1;
+      punchTimer = Math.max(0, kit.punch || 0);
+      hasGun = !!kit.gun;
+      hasPlasma = !!kit.plasma;
+      hasWave = !!kit.wave;
+      hasRhombus = !!kit.rhombus;
+      hasRatchet = !!kit.ratchet;
+      hasFlail = !!kit.flail;
+      hasOoze = !!kit.ooze;
+      ammo = Math.max(0, kit.ammo || 0);
+      if (hasGun || hasPlasma || hasWave || hasRhombus) {
+        showAmmoHud();
+      }
+      updateAmmoHud();
+      if (player && typeof kit.alpha === "number") {
+        player.setAlpha(kit.alpha);
+      }
+      if (VX.progress && VX.progress.applySkin && player) {
+        VX.progress.applySkin(player, [leftFist, rightFist]);
+      }
+    },
+    readWorld: function () {
+      const rookieRows = [];
+      for (let i = 0; i < rookies.length; i += 1) {
+        const row = rookies[i];
+        if (!row || !row.sprite) {
+          continue;
+        }
+        rookieRows.push({
+          x: row.sprite.x,
+          y: row.sprite.y,
+          hp: row.hp,
+          state: row.state,
+          face: row.sprite.flipX ? -1 : 1
+        });
+      }
+      const cabRows = [];
+      for (let c = 0; c < cabinets.length; c += 1) {
+        cabRows.push({
+          x: cabinets[c].x,
+          opened: !!cabinets[c].getData("opened"),
+          kind: cabinets[c].getData("kind")
+        });
+      }
+      const pickRows = [];
+      for (let p = 0; p < pickups.length; p += 1) {
+        if (pickups[p] && pickups[p].sprite) {
+          pickRows.push({ x: pickups[p].sprite.x, y: pickups[p].sprite.y, amount: pickups[p].amount });
+        }
+      }
+      const shotRows = [];
+      for (let s = 0; s < shots.length; s += 1) {
+        if (shots[s] && shots[s].sprite) {
+          shotRows.push({ x: shots[s].sprite.x, y: shots[s].sprite.y });
+        }
+      }
+      return {
+        rookies: rookieRows,
+        boss: boss ? { x: boss.x, y: boss.y, hp: boss.hp, state: boss.state || "" } : null,
+        cabinets: cabRows,
+        pickups: pickRows,
+        shots: shotRows,
+        platforms: VX.movingPlatforms && VX.movingPlatforms.list ? VX.movingPlatforms.list() : [],
+        walls: VX.floor6Proving && VX.floor6Proving.snapshot ? VX.floor6Proving.snapshot().walls : [],
+        ended: !!ended,
+        cp: activeCp,
+        score: pointsEarned()
+      };
+    },
+    applyWorld: function (world) {
+      if (!world) {
+        return;
+      }
+      const list = world.rookies || [];
+      for (let i = 0; i < list.length && i < rookies.length; i += 1) {
+        const src = list[i];
+        const row = rookies[i];
+        if (!src || !row || !row.sprite) {
+          continue;
+        }
+        row.sprite.x += (src.x - row.sprite.x) * 0.45;
+        row.sprite.y += (src.y - row.sprite.y) * 0.45;
+        if (row.sprite.body) {
+          row.sprite.body.reset(row.sprite.x, row.sprite.y);
+        }
+        row.hp = src.hp;
+        row.state = src.state || row.state;
+        row.sprite.setVisible(src.state === "live" || src.state === "down");
+      }
+      if (boss && world.boss) {
+        boss.x += (world.boss.x - boss.x) * 0.4;
+        boss.y += (world.boss.y - boss.y) * 0.4;
+        boss.hp = world.boss.hp;
+      }
+      if (world.platforms && VX.movingPlatforms && VX.movingPlatforms.applyList) {
+        VX.movingPlatforms.applyList(world.platforms);
+      }
+      const livePickups = world.pickups || [];
+      for (let p = pickups.length - 1; p >= 0; p -= 1) {
+        const item = pickups[p];
+        if (!item || !item.sprite) {
+          continue;
+        }
+        let found = false;
+        for (let q = 0; q < livePickups.length; q += 1) {
+          if (Math.abs(livePickups[q].x - item.sprite.x) < 8) {
+            found = true;
+            break;
+          }
+        }
+        if (!found) {
+          item.sprite.destroy();
+          pickups.splice(p, 1);
+        }
+      }
+      const cabSnap = world.cabinets || [];
+      for (let c = 0; c < cabSnap.length; c += 1) {
+        for (let k = 0; k < cabinets.length; k += 1) {
+          if (Math.abs(cabinets[k].x - cabSnap[c].x) < 2 && cabSnap[c].opened && !cabinets[k].getData("opened")) {
+            cabinets[k].setData("opened", true);
+            cabinets[k].setTexture("cabinet-open");
+          }
+        }
+      }
+      if (typeof world.score === "number") {
+        rookiePoints = Math.max(rookiePoints, 0);
+      }
+      if (world.ended && !ended && player && player.scene) {
+        showEnding(player.scene);
+      }
+    },
+    p2Sprite: function () {
+      return VX.coop && VX.coop.partner ? VX.coop.partner() : null;
     }
   });
 
@@ -11970,6 +12152,7 @@
 
   installTestHook();
   const game = new Phaser.Game(config);
+  VX.game = game;
   if (window.VertiXeTest) {
     window.VertiXeTest.game = game;
   }
