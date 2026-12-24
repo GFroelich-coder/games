@@ -5,6 +5,10 @@
 
   var VX = window.VertiXe = window.VertiXe || {};
   var PEER_SRC = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+  // SHA-384 of the exact pinned peerjs@1.5.4 file (verified 2026-12-24).
+  var PEER_SRI = "sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR";
+  var CODE_LEN = 6;
+  var SHARE_NOTE = "Only share room codes with people you know.";
   var PREFIX = "vxcoop";
   var LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -36,17 +40,35 @@
     }
   }
 
+  // Cryptographically strong index in [0, max) with rejection sampling so
+  // every letter is equally likely. Falls back to Math.random only if the
+  // browser has no crypto.getRandomValues (very old browsers).
+  function randomIndex(max) {
+    var c = window.crypto || window.msCrypto;
+    var buf;
+    var limit;
+    if (c && typeof c.getRandomValues === "function") {
+      buf = new Uint8Array(1);
+      limit = 256 - (256 % max);
+      do {
+        c.getRandomValues(buf);
+      } while (buf[0] >= limit);
+      return buf[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
   function makeCode() {
     var out = "";
     var i;
-    for (i = 0; i < 4; i += 1) {
-      out += LETTERS.charAt(Math.floor(Math.random() * LETTERS.length));
+    for (i = 0; i < CODE_LEN; i += 1) {
+      out += LETTERS.charAt(randomIndex(LETTERS.length));
     }
     return out;
   }
 
   function cleanCode(raw) {
-    return String(raw || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+    return String(raw || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, CODE_LEN);
   }
 
   function peerId(room) {
@@ -74,6 +96,8 @@
     loading = true;
     var script = document.createElement("script");
     script.src = PEER_SRC;
+    script.integrity = PEER_SRI;
+    script.crossOrigin = "anonymous";
     script.async = true;
     script.onload = function () {
       loading = false;
@@ -138,19 +162,82 @@
       }
     });
     conn.on("close", function () {
-      conn = null;
-      setStatus("disconnected", "Disconnected. Returning to menu.");
+      // Only clear if this is still the active link, so a late close from an
+      // older or rejected connection cannot wipe a newer one.
+      if (conn === next) {
+        conn = null;
+        setStatus("disconnected", "Disconnected. Returning to menu.");
+      }
     });
     conn.on("error", function () {
-      setStatus("disconnected", "Disconnected. Returning to menu.");
+      if (conn === next) {
+        setStatus("disconnected", "Disconnected. Returning to menu.");
+      }
     });
+  }
+
+  // Active-guest lock: once Player 2 has a link (connecting or open), any
+  // later arrival is turned away instead of replacing the real Player 2.
+  // PeerJS 1.5.4 DataConnection exposes boolean .open and .peerConnection
+  // (an RTCPeerConnection). RTCPeerConnection uses connectionState strings
+  // such as "closed" / "failed", not a .closed boolean.
+  function guestSlotTaken() {
+    var pc;
+    var state;
+    var ice;
+    if (!conn) {
+      return false;
+    }
+    if (conn.open) {
+      return true;
+    }
+    pc = conn.peerConnection;
+    if (pc) {
+      state = pc.connectionState;
+      if (state === "closed" || state === "failed") {
+        return false;
+      }
+      if (state) {
+        return true;
+      }
+      ice = pc.iceConnectionState;
+      if (ice === "closed" || ice === "failed") {
+        return false;
+      }
+      if (ice) {
+        return true;
+      }
+      if (pc.signalingState === "closed") {
+        return false;
+      }
+    }
+    // conn is set and not open yet: Player 2 is still connecting.
+    return true;
+  }
+
+  function rejectIncoming(incoming) {
+    function drop() {
+      try {
+        incoming.close();
+      } catch (err) {
+        // Closing a rejected link is fine.
+      }
+    }
+    // Drop it now, and again if it finishes opening, so it can never be used.
+    drop();
+    try {
+      incoming.on("open", drop);
+      incoming.on("error", function () {});
+    } catch (err) {
+      // The immediate close above already ran.
+    }
   }
 
   function hostRoom() {
     lastError = "";
     role = "host";
     code = makeCode();
-    setStatus("loading", "Waiting for Player 2…");
+    setStatus("loading", "Waiting for Player 2… " + SHARE_NOTE);
     loadPeer(function (ok) {
       if (!ok) {
         setStatus("error", lastError || "Online co-op is unavailable.");
@@ -165,9 +252,13 @@
         return;
       }
       peer.on("open", function () {
-        setStatus("waiting", "Waiting for Player 2…");
+        setStatus("waiting", "Waiting for Player 2… " + SHARE_NOTE);
       });
       peer.on("connection", function (incoming) {
+        if (guestSlotTaken()) {
+          rejectIncoming(incoming);
+          return;
+        }
         bindConn(incoming);
       });
       peer.on("error", function (err) {
@@ -190,8 +281,8 @@
     lastError = "";
     role = "guest";
     code = cleanCode(raw);
-    if (code.length !== 4) {
-      setStatus("error", "Enter a 4-letter room code.");
+    if (code.length !== CODE_LEN) {
+      setStatus("error", "Enter a 6-letter room code.");
       return false;
     }
     setStatus("loading", "Connecting…");
@@ -258,7 +349,7 @@
     simulated = true;
     role = nextRole === "guest" ? "guest" : "host";
     if (!code) {
-      code = role === "host" ? makeCode() : "TEST";
+      code = role === "host" ? makeCode() : "TESTXX";
     }
     simOutbox = [];
     conn = {
@@ -278,8 +369,31 @@
     return list;
   }
 
+  // Relay links must be encrypted (wss://). Plain ws:// is allowed only for
+  // local testing on localhost / 127.0.0.1 / [::1].
+  function relayUrlAllowed(url) {
+    var text = String(url || "");
+    var m = /^(wss?):\/\/(\[[^\]]+\]|[^\/:?#]+)/i.exec(text);
+    var scheme;
+    var host;
+    if (!m) {
+      return false;
+    }
+    scheme = m[1].toLowerCase();
+    host = m[2].toLowerCase();
+    if (scheme === "wss") {
+      return true;
+    }
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  }
+
   function socketLink(nextRole, room, url) {
     lastError = "";
+    if (!relayUrlAllowed(url)) {
+      lastError = "Relay co-op needs a secure wss:// address.";
+      setStatus("error", lastError);
+      return "";
+    }
     simulated = true;
     role = nextRole === "guest" ? "guest" : "host";
     code = cleanCode(room) || (role === "host" ? makeCode() : "");
@@ -342,8 +456,8 @@
     simulated = true;
     role = nextRole === "guest" ? "guest" : "host";
     code = cleanCode(room) || (role === "host" ? makeCode() : "");
-    if (code.length !== 4) {
-      setStatus("error", "Enter a 4-letter room code.");
+    if (code.length !== CODE_LEN) {
+      setStatus("error", "Enter a 6-letter room code.");
       return "";
     }
     destroyPeer();
