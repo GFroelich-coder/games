@@ -4,7 +4,7 @@ Complete Story & Game Framework, Version 1.0
 ## Game Overview
 - Genre: 2D Action Platformer Adventure
 - Platform: Web browser (HTML5, Phaser), hosted on GitHub Pages. (Originally planned for Scratch; that's dropped.)
-- Players: 1 Player Story Mode, plus 2-Player Co-op. Sibling Mode is built: after a sibling's floor is beaten, Level Select can play as VertiXe, Blockster, Edge, Quadra, or Titan Square. 2-Player Co-op is local couch play or online with a 4-letter room code.
+- Players: 1 Player Story Mode, plus 2-Player Co-op. Sibling Mode is built: after a sibling's floor is beaten, Level Select can play as VertiXe, Blockster, Edge, Quadra, or Titan Square. 2-Player Co-op is local couch play or online with a 6-letter room code.
 - Audience: Kids, Families, Casual Gamers
 
 ## The Premise
@@ -114,7 +114,7 @@ Playing as a rescued sibling is built. Level Select has a Sibling picker. Unlock
 Each sibling keeps jump, punch, and guns, plus one perk. Quadra is VertiXe's sister.
 
 ## 2-Player Co-op
-Level Select can start 1-Player, 2P Local Co-op, or 2P Online. Local play uses the keyboard plus one controller, or two controllers. Online play hosts or joins with a 4-letter room code. Each player picks a different unlocked sibling. On a fresh save, Blockster is Player 2's starter partner so Floor 1 works immediately. Players share a camera, bubble back if left behind, and revive a downed partner by touch. Both players keep their own weapons, ammo, hearts, and score. Floor bosses and the three Advanced mini-bosses have 50% more health.
+Level Select can start 1-Player, 2P Local Co-op, or 2P Online. Local play uses the keyboard plus one controller, or two controllers. Online play hosts or joins with a 6-letter room code. Each player picks a different unlocked sibling. On a fresh save, Blockster is Player 2's starter partner so Floor 1 works immediately. Players share a camera, bubble back if left behind, and revive a downed partner by touch. Both players keep their own weapons, ammo, hearts, and score. Floor bosses and the three Advanced mini-bosses have 50% more health.
 
 ## Hidden Collectible: Hen-Fish
 A black-and-white kitten hidden somewhere on every floor (in a box, on a poster, sleeping on equipment, paw prints, hidden room). He is never required. Finding him on a finished run is kept in the Trophy Room album. A floor that has not been found yet shows a silhouette.
@@ -157,4 +157,4 @@ Ultimate Professor Cube shrinks back to his ordinary size and runs for the escap
 10. Blockster rescue
 11. Chapter Complete screen
 12. Sibling Mode: unlock Blockster, Edge, Quadra, and Titan Square by beating their floors
-13. 2-Player Co-op: local couch co-op and 4-letter room-code online co-op
+13. 2-Player Co-op: local couch co-op and 6-letter room-code online co-op

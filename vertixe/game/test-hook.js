@@ -4484,9 +4484,10 @@
             }
             if (names[i] === "coop-host") {
               const code = window.VertiXe.netCoop.code;
-              check(/^[A-Z]{4}$/.test(code), "host 4-letter code " + code);
+              check(/^[A-Z]{6}$/.test(code), "host 6-letter code " + code);
               const status = title.children.getByName("coop-status");
               check(!!status && (status.text.indexOf("Waiting for Player 2") >= 0 || status.text.indexOf(code) >= 0), "host waiting status");
+              check(!!status && status.text.indexOf("Only share room codes with people you know.") >= 0, "host share-code note");
               this.openLevels();
               this.step(1);
             }

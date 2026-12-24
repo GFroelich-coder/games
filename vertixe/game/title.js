@@ -48,7 +48,7 @@
     "Touch controls: T or RB",
     "Touch: Left, Right, Punch, Jump, Fire",
     "Menus: D-pad highlight, A confirm, B back",
-    "2P: couch co-op or 4-letter room code"
+    "2P: couch co-op or 6-letter room code"
   ].join("\n");
   var HOW_WEAPONS_TITLE = "Floor Weapons, Reloads & Shortcuts";
   var HOW_WEAPONS = [
@@ -628,7 +628,7 @@
       titleUi.coopStatus.setText(line);
     }
     if (titleUi.joinPrompt) {
-      const typed = (titleUi.joinTyped || "").padEnd(4, "_");
+      const typed = (titleUi.joinTyped || "").padEnd(6, "_");
       titleUi.joinPrompt.setText(joining ? ("Enter room code: " + typed) : "");
     }
     const choices = [titleUi.startChoice, titleUi.levelChoices[0], titleUi.levelChoices[1], titleUi.levelChoices[2], titleUi.levelChoices[3], titleUi.levelChoices[4], titleUi.levelChoices[5], titleUi.siblingChoice];
@@ -983,10 +983,10 @@
         titleTaps.push("join-go");
         return;
       }
-      if (/^[a-zA-Z]$/.test(key) && (titleUi.joinTyped || "").length < 4) {
+      if (/^[a-zA-Z]$/.test(key) && (titleUi.joinTyped || "").length < 6) {
         titleUi.joinTyped = ((titleUi.joinTyped || "") + key).toUpperCase();
         refreshCoopMenu();
-        if (titleUi.joinTyped.length === 4 && VX.netCoop) {
+        if (titleUi.joinTyped.length === 6 && VX.netCoop) {
           VX.netCoop.join(titleUi.joinTyped);
           titleUi.coopJoin = false;
           refreshCoopMenu();
@@ -1027,7 +1027,7 @@
     }
     if (tap === "join-go" && titleUi.coopJoin && VX.netCoop) {
       VX.netCoop.join(titleUi.joinTyped || "");
-      titleUi.coopJoin = (titleUi.joinTyped || "").length !== 4;
+      titleUi.coopJoin = (titleUi.joinTyped || "").length !== 6;
       refreshCoopMenu();
       return;
     }
@@ -1678,6 +1678,7 @@
     coopStatus.setOrigin(0.5);
     coopStatus.setDepth(14);
     coopStatus.setName("coop-status");
+    coopStatus.setWordWrapWidth(920);
     const joinPrompt = scene.add.text(VIEW_W / 2, 472, "", {
       fontFamily: FONT,
       fontSize: "16px",
