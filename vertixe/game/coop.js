@@ -783,6 +783,13 @@
     return typeof buttons[index].value === "number" && buttons[index].value > 0.5;
   }
 
+  function padAction(pad, action, fallbackIndex) {
+    if (VX.gamepad && typeof VX.gamepad.actionDown === "function") {
+      return VX.gamepad.actionDown(pad, action);
+    }
+    return buttonDown(pad, fallbackIndex);
+  }
+
   function readPad(index) {
     var pads = listPads();
     var empty = { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, startEdge: false, count: pads.length };
@@ -793,10 +800,10 @@
     var ax = pad.axes && typeof pad.axes[0] === "number" ? pad.axes[0] : 0;
     var left = ax < -0.3 || buttonDown(pad, 14);
     var right = ax > 0.3 || buttonDown(pad, 15);
-    var jump = buttonDown(pad, 1);
-    var punch = buttonDown(pad, 0);
-    var fire = buttonDown(pad, 2);
-    var start = buttonDown(pad, 9);
+    var jump = padAction(pad, "jump", 1);
+    var punch = padAction(pad, "punch", 0);
+    var fire = padAction(pad, "fire", 2);
+    var start = padAction(pad, "pause", 9);
     var prev = padPrev[index] || {};
     var state = {
       left: left,
@@ -920,7 +927,7 @@
       p2StartPrev = false;
       return false;
     }
-    var down = buttonDown(pads[1], 9);
+    var down = padAction(pads[1], "pause", 9);
     var edge = down && !p2StartPrev;
     p2StartPrev = down;
     return edge;
@@ -1482,8 +1489,9 @@
       p2.jumpBuffer = Math.max(0, p2.jumpBuffer - delta);
     }
     var hop = p2.jumpBuffer > 0 && p2.jumpsUsed === 0 && p2.coyote > 0;
-    void justLanded;
-    if (hop) {
+    var rising = !!(p2.sprite.body && p2.sprite.body.velocity.y < -30);
+    var heldHop = !!(input.jumpDown && justLanded && onGround && !rising && p2.jumpsUsed === 0 && p2.coyote > 0);
+    if (hop || heldHop) {
       p2.sprite.setVelocityY((C().JUMP_VELOCITY || -616) * (spec.jumpMul || 1));
       p2.jumpBuffer = 0;
       p2.coyote = 0;

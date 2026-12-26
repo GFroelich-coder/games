@@ -10251,16 +10251,15 @@
     }
     // A tap is remembered briefly, and only once. Holding does not refill it,
     // so a flicker of "ground" in the air cannot spend a second jump.
-    // Landing while Jump is still held does not hop again; press Jump again.
+    // A button that is still down hops again on a real landing, same velocity.
     if (jumpPressed) {
       jumpBufferTimer = JUMP_BUFFER_MS;
     } else {
       jumpBufferTimer = Math.max(0, jumpBufferTimer - delta);
     }
     const bufferedHop = jumpBufferTimer > 0 && jumpsUsed === 0 && coyoteTimer > 0;
-    void jumpHeld;
-    void justLanded;
-    if (bufferedHop) {
+    const heldHop = jumpHeld && justLanded && planted && !jumpIsRising && jumpsUsed === 0 && coyoteTimer > 0;
+    if (bufferedHop || heldHop) {
       if (route.active && (route.phase === "air" || route.phase === "hold")) {
         route.jumpEvents = (route.jumpEvents || 0) + 1;
       }

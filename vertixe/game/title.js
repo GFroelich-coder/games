@@ -48,6 +48,7 @@
     "Touch controls: T",
     "Touch: Left, Right, Punch, Jump, Fire",
     "Menus: D-pad highlight, A confirm, B back",
+    "Map Controller remaps a pad.",
     "2P: couch co-op or 6-letter room code"
   ].join("\n");
   var HOW_WEAPONS_TITLE = "Floor Weapons, Reloads & Shortcuts";
@@ -753,6 +754,9 @@
     if (titleUi.boardFilterNodes) {
       setGroup(titleUi.boardFilterNodes, mode === "board");
     }
+    if (mode !== "how") {
+      hideMapWizard();
+    }
     if (mode === "menu") {
       titleUi.choices = titleUi.menuChoices;
       titleUi.listName = "menu";
@@ -957,6 +961,10 @@
       paintTitleSelection();
       return;
     }
+    if (choice.kind === "map-controller") {
+      beginMapWizard();
+      return;
+    }
     if (choice.kind === "back") {
       showTitleMode(scene, "menu");
     }
@@ -1005,12 +1013,82 @@
     } else if (key === "Enter" || key === " ") {
       titleTaps.push("go");
     } else if (key === "Escape") {
+      if (mapWizardOpen()) {
+        skipMapWizard();
+        return;
+      }
       titleTaps.push("back");
     }
   }
 
+  function mapWizardOpen() {
+    const snap = VX.gamepad && typeof VX.gamepad.mapWizard === "function" ? VX.gamepad.mapWizard() : null;
+    return !!(snap && (snap.active || snap.done));
+  }
+
+  function hideMapWizard() {
+    if (VX.gamepad && typeof VX.gamepad.cancelMapWizard === "function") {
+      VX.gamepad.cancelMapWizard();
+    }
+    if (titleUi) {
+      titleUi.mapDoneAt = 0;
+    }
+    paintMapWizard();
+  }
+
+  function beginMapWizard() {
+    if (!VX.gamepad || typeof VX.gamepad.startMapWizard !== "function") {
+      return;
+    }
+    VX.gamepad.startMapWizard();
+    if (titleUi) {
+      titleUi.mapDoneAt = 0;
+    }
+    paintMapWizard();
+  }
+
+  function skipMapWizard() {
+    if (!VX.gamepad || typeof VX.gamepad.skipMapStep !== "function") {
+      return;
+    }
+    VX.gamepad.skipMapStep();
+    paintMapWizard();
+  }
+
+  function resetMapWizard() {
+    if (VX.gamepad && typeof VX.gamepad.resetMapWizard === "function") {
+      VX.gamepad.resetMapWizard();
+    }
+    if (titleUi) {
+      titleUi.mapDoneAt = 0;
+    }
+    paintMapWizard();
+  }
+
+  function paintMapWizard() {
+    if (!titleUi || !titleUi.mapWizardNodes) {
+      return;
+    }
+    const snap = VX.gamepad && typeof VX.gamepad.mapWizard === "function" ? VX.gamepad.mapWizard() : null;
+    const on = !!(snap && (snap.active || snap.done));
+    setGroup(titleUi.mapWizardNodes, on);
+    if (!on || !titleUi.mapPrompt) {
+      return;
+    }
+    let line = snap.done ? "Controller mapped" : snap.prompt;
+    if (!snap.done && snap.captured >= 0) {
+      line = "Button #" + snap.captured;
+    } else if (!snap.done && VX.gamepad && !VX.gamepad.connected) {
+      line = snap.prompt + "\nConnect a controller";
+    }
+    titleUi.mapPrompt.setText(line);
+  }
+
   function applyTitleTap(scene, tap) {
     if (!titleUi) {
+      return;
+    }
+    if (mapWizardOpen()) {
       return;
     }
     if (tap === "back") {
@@ -1564,9 +1642,51 @@
     }
     const howLeft = addHowColumn(96, HOW_CONTROLS_TITLE, HOW_CONTROLS, "how-controls");
     const howRight = addHowColumn(500, HOW_WEAPONS_TITLE, HOW_WEAPONS, "how-weapons");
+    const howMap = makeChoice(scene, VIEW_W / 2, 468, 220, 28, "Map Controller", "how-map");
+    howMap.kind = "map-controller";
+    howMap.text.setFontSize(16);
+    wireChoice(scene, howMap, 0, "how");
     const howBack = makeChoice(scene, VIEW_W / 2, BACK_Y, 180, BACK_H, "Back", "back-how");
     howBack.kind = "back";
-    wireChoice(scene, howBack, 0, "how");
+    wireChoice(scene, howBack, 1, "how");
+    const mapShell = scene.add.rectangle(VIEW_W / 2, 330, 420, 220, 0x0c1018, 0.96);
+    mapShell.setStrokeStyle(3, 0x8be9ff, 0.95);
+    mapShell.setDepth(30);
+    mapShell.setName("map-wizard-shell");
+    const mapPrompt = scene.add.text(VIEW_W / 2, 292, "Press JUMP", {
+      fontFamily: FONT,
+      fontSize: "22px",
+      fontStyle: "bold",
+      color: "#f4f6fb",
+      align: "center"
+    });
+    mapPrompt.setOrigin(0.5);
+    mapPrompt.setDepth(31);
+    mapPrompt.setName("map-wizard-prompt");
+    const mapSkip = makeChoice(scene, VIEW_W / 2 - 90, 372, 150, 32, "Skip", "map-wizard-skip");
+    mapSkip.kind = "map-skip";
+    mapSkip.button.setDepth(31);
+    mapSkip.text.setDepth(32);
+    mapSkip.text.setFontSize(16);
+    const mapReset = makeChoice(scene, VIEW_W / 2 + 90, 372, 170, 32, "Reset Defaults", "map-wizard-reset");
+    mapReset.kind = "map-reset";
+    mapReset.button.setDepth(31);
+    mapReset.text.setDepth(32);
+    mapReset.text.setFontSize(16);
+    mapSkip.button.on("pointerup", function (pointer) {
+      if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
+        return;
+      }
+      skipMapWizard();
+    });
+    mapReset.button.on("pointerup", function (pointer) {
+      if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
+        return;
+      }
+      resetMapWizard();
+    });
+    const mapWizardNodes = [mapShell, mapPrompt, mapSkip.button, mapSkip.text, mapReset.button, mapReset.text];
+    setGroup(mapWizardNodes, false);
 
     const levelHeading = panelHeading(scene, "Play", "levels-heading");
     levelHeading.setY(158);
@@ -1760,9 +1880,12 @@
       iconButtons: iconButtons,
       menuChoices: menuChoices,
       menuNodes: menuNodes,
-      howChoices: [howBack],
+      howChoices: [howMap, howBack],
       shell: shell,
-      howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howBack.button, howBack.text],
+      howNodes: [howHeading, howLeft[0], howLeft[1], howRight[0], howRight[1], howMap.button, howMap.text, howBack.button, howBack.text],
+      mapWizardNodes: mapWizardNodes,
+      mapPrompt: mapPrompt,
+      mapDoneAt: 0,
       levelChoices: [floor1, floor2, floor3, floor4, floor5, floor6, levelBack],
       playChoices: [mode1p, modeLocal, modeOnline, start, floor1, floor2, floor3, floor4, floor5, floor6, siblingChoice, p2Choice, hostChoice, joinChoice, levelBack],
       mode1p: mode1p,
@@ -1979,7 +2102,19 @@
     bridge.ensureMusicGraph();
     if (VX.gamepad) {
       VX.gamepad.poll(scene);
-      VX.gamepad.pushTitleTaps(titleTaps, titleUi.mode);
+      if (mapWizardOpen() && typeof VX.gamepad.pollMapWizard === "function") {
+        const snap = VX.gamepad.pollMapWizard();
+        if (snap && snap.done) {
+          if (!titleUi.mapDoneAt) {
+            titleUi.mapDoneAt = Date.now();
+          } else if (Date.now() - titleUi.mapDoneAt > 700) {
+            hideMapWizard();
+          }
+        }
+        paintMapWizard();
+      } else {
+        VX.gamepad.pushTitleTaps(titleTaps, titleUi.mode);
+      }
     }
     if (titleUi.pendingStart && VX.netCoop && !titleUi.guestReady) {
       titleUi.startTries = (titleUi.startTries || 0) + 1;

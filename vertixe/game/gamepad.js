@@ -23,6 +23,10 @@
 // highlighted button. B goes back where a Back button exists. Select / View /
 // Share / Minus (button 8) is the same back.
 //
+// A saved Map Controller layout in localStorage replaces those button indices.
+// Pads that report mapping other than "standard" also accept common DirectInput
+// and Switch-style fallbacks for fire, pause, and back until a custom map is saved.
+//
 // Name entry on the results screen stays on the keyboard. B or Select skips
 // that prompt. D-pad and A can also reach Save and Skip.
 // A pad with no buttons is ignored. Disconnect releases every held input.
@@ -43,6 +47,26 @@
   var DOWN = 13;
   var LEFT = 14;
   var RIGHT = 15;
+  var MAP_KEY = "vertixe-gamepad-map-v1";
+  var MAP_FIELDS = ["jump", "punch", "fire", "pause", "back", "mute", "music"];
+  var DEFAULT_MAP = {
+    jump: B,
+    punch: A,
+    fire: X,
+    pause: START,
+    back: SELECT,
+    mute: LB,
+    music: RB
+  };
+  var WIZARD_STEPS = [
+    { key: "jump", prompt: "Press JUMP" },
+    { key: "punch", prompt: "Press PUNCH" },
+    { key: "fire", prompt: "Press SHOOT" },
+    { key: "pause", prompt: "Press PAUSE" },
+    { key: "back", prompt: "Press BACK" },
+    { key: "mute", prompt: "Press MUTE SFX" },
+    { key: "music", prompt: "Press MUSIC" }
+  ];
 
   var provider = null;
   var connected = false;
@@ -51,6 +75,8 @@
   var prevDown = {};
   var cue = null;
   var cueUntil = 0;
+  var customMap = null;
+  var wizard = null;
 
   var state = {
     left: false,
@@ -101,6 +127,89 @@
     prevNavX = 0;
     prevNavY = 0;
     prevDown = {};
+  }
+
+  function cloneMap(src) {
+    var out = {};
+    var i;
+    for (i = 0; i < MAP_FIELDS.length; i += 1) {
+      out[MAP_FIELDS[i]] = src[MAP_FIELDS[i]];
+    }
+    return out;
+  }
+
+  function validIndex(value) {
+    return typeof value === "number" && isFinite(value) && value >= 0 && value <= 32 && Math.floor(value) === value;
+  }
+
+  function sanitizeMap(raw) {
+    var next = cloneMap(DEFAULT_MAP);
+    var i;
+    var key;
+    if (!raw || typeof raw !== "object") {
+      return next;
+    }
+    for (i = 0; i < MAP_FIELDS.length; i += 1) {
+      key = MAP_FIELDS[i];
+      if (validIndex(raw[key])) {
+        next[key] = raw[key];
+      }
+    }
+    return next;
+  }
+
+  function readStoredMap() {
+    try {
+      if (typeof localStorage === "undefined") {
+        return null;
+      }
+      var raw = localStorage.getItem(MAP_KEY);
+      if (!raw) {
+        return null;
+      }
+      return sanitizeMap(JSON.parse(raw));
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function writeStoredMap(map) {
+    try {
+      if (typeof localStorage === "undefined") {
+        return;
+      }
+      if (!map) {
+        localStorage.removeItem(MAP_KEY);
+        return;
+      }
+      localStorage.setItem(MAP_KEY, JSON.stringify(sanitizeMap(map)));
+    } catch (err) {
+      // Private mode or blocked storage should not break play.
+    }
+  }
+
+  function loadMap() {
+    customMap = readStoredMap();
+  }
+
+  function getMap() {
+    return cloneMap(customMap || DEFAULT_MAP);
+  }
+
+  function hasCustomMap() {
+    return !!customMap;
+  }
+
+  function setMap(next) {
+    customMap = sanitizeMap(next);
+    writeStoredMap(customMap);
+    return getMap();
+  }
+
+  function resetMap() {
+    customMap = null;
+    writeStoredMap(null);
+    return getMap();
   }
 
   function listFrom(raw) {
@@ -160,6 +269,66 @@
       return true;
     }
     return typeof button.value === "number" && button.value > 0.5;
+  }
+
+  function fallbacksFor(action, pad) {
+    if (customMap || !pad || pad.mapping === "standard") {
+      return [];
+    }
+    if (action === "fire") {
+      return [Y];
+    }
+    if (action === "pause") {
+      return [7, 11];
+    }
+    if (action === "back") {
+      return [6, 10];
+    }
+    return [];
+  }
+
+  function actionDown(pad, action) {
+    if (!usable(pad) || MAP_FIELDS.indexOf(action) < 0) {
+      return false;
+    }
+    var map = customMap || DEFAULT_MAP;
+    if (buttonDown(pad, map[action])) {
+      return true;
+    }
+    var extra = fallbacksFor(action, pad);
+    var i;
+    for (i = 0; i < extra.length; i += 1) {
+      if (extra[i] !== map[action] && buttonDown(pad, extra[i])) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function anyButtonDown(pad) {
+    if (!usable(pad)) {
+      return false;
+    }
+    var i;
+    for (i = 0; i < pad.buttons.length; i += 1) {
+      if (buttonDown(pad, i)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function firstPressedIndex(pad) {
+    if (!usable(pad)) {
+      return -1;
+    }
+    var i;
+    for (i = 0; i < pad.buttons.length; i += 1) {
+      if (buttonDown(pad, i)) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   function axis(pad, index) {
@@ -242,6 +411,111 @@
     cueUntil = Date.now() + 1600;
   }
 
+  function wizardSnapshot() {
+    if (!wizard) {
+      return null;
+    }
+    var step = WIZARD_STEPS[wizard.step] || null;
+    return {
+      active: !wizard.done,
+      done: !!wizard.done,
+      step: wizard.step,
+      total: WIZARD_STEPS.length,
+      prompt: wizard.done ? "Controller mapped" : (step ? step.prompt : ""),
+      captured: wizard.captured,
+      waiting: !!wizard.waitRelease,
+      draft: cloneMap(wizard.draft)
+    };
+  }
+
+  function finishWizard() {
+    if (!wizard) {
+      return getMap();
+    }
+    var saved = setMap(wizard.draft);
+    wizard.done = true;
+    wizard.active = false;
+    return saved;
+  }
+
+  function startMapWizard() {
+    wizard = {
+      step: 0,
+      waitRelease: true,
+      captured: -1,
+      showUntil: 0,
+      done: false,
+      draft: getMap()
+    };
+    return wizardSnapshot();
+  }
+
+  function skipMapStep() {
+    if (!wizard || wizard.done) {
+      return wizardSnapshot();
+    }
+    wizard.captured = -1;
+    wizard.showUntil = 0;
+    wizard.step += 1;
+    wizard.waitRelease = true;
+    if (wizard.step >= WIZARD_STEPS.length) {
+      finishWizard();
+    }
+    return wizardSnapshot();
+  }
+
+  function cancelMapWizard() {
+    wizard = null;
+    return null;
+  }
+
+  function resetMapWizard() {
+    resetMap();
+    wizard = null;
+    return getMap();
+  }
+
+  function pollMapWizard() {
+    if (!wizard || wizard.done) {
+      return wizardSnapshot();
+    }
+    var pad = pickPad(readRaw());
+    var now = Date.now();
+    if (wizard.showUntil && now < wizard.showUntil) {
+      return wizardSnapshot();
+    }
+    if (wizard.showUntil && now >= wizard.showUntil) {
+      wizard.showUntil = 0;
+      wizard.captured = -1;
+    }
+    if (!pad) {
+      wizard.waitRelease = true;
+      return wizardSnapshot();
+    }
+    if (wizard.waitRelease) {
+      if (!anyButtonDown(pad)) {
+        wizard.waitRelease = false;
+      }
+      return wizardSnapshot();
+    }
+    var index = firstPressedIndex(pad);
+    if (index < 0) {
+      return wizardSnapshot();
+    }
+    var step = WIZARD_STEPS[wizard.step];
+    if (step) {
+      wizard.draft[step.key] = index;
+    }
+    wizard.captured = index;
+    wizard.showUntil = now + 450;
+    wizard.step += 1;
+    wizard.waitRelease = true;
+    if (wizard.step >= WIZARD_STEPS.length) {
+      finishWizard();
+    }
+    return wizardSnapshot();
+  }
+
   function poll(scene) {
     attach(scene);
     resetHeld();
@@ -314,25 +588,31 @@
     prevNavX = navX;
     prevNavY = navY;
 
-    var aDown = buttonDown(pad, A);
-    var bDown = buttonDown(pad, B);
-    var xDown = buttonDown(pad, X);
-    var lbDown = buttonDown(pad, LB);
-    var rbDown = buttonDown(pad, RB);
-    var startDown = buttonDown(pad, START);
-    var selectDown = buttonDown(pad, SELECT);
-    state.jumpDown = bDown;
-    state.punchDown = aDown;
-    state.fireDown = xDown;
-    state.jumpEdge = edge("B", bDown);
-    state.punchEdge = edge("A", aDown);
+    if (wizard && !wizard.done) {
+      resetHeld();
+      resetEdges();
+      return state;
+    }
+
+    var jumpDown = actionDown(pad, "jump");
+    var punchDown = actionDown(pad, "punch");
+    var fireDown = actionDown(pad, "fire");
+    var pauseDown = actionDown(pad, "pause");
+    var backDown = actionDown(pad, "back");
+    var muteDown = actionDown(pad, "mute");
+    var musicDown = actionDown(pad, "music");
+    state.jumpDown = jumpDown;
+    state.punchDown = punchDown;
+    state.fireDown = fireDown;
+    state.jumpEdge = edge("jump", jumpDown);
+    state.punchEdge = edge("punch", punchDown);
     state.confirm = state.punchEdge;
     state.cancel = state.jumpEdge;
-    state.music = edge("RB", rbDown);
-    state.mute = edge("LB", lbDown);
+    state.music = edge("music", musicDown);
+    state.mute = edge("mute", muteDown);
     state.touch = false;
-    state.start = edge("START", startDown);
-    state.select = edge("SELECT", selectDown);
+    state.start = edge("pause", pauseDown);
+    state.select = edge("back", backDown);
     return state;
   }
 
@@ -393,6 +673,9 @@
     if (!queue) {
       return;
     }
+    if (wizard && !wizard.done) {
+      return;
+    }
     var horizontal = mode === "menu";
     if (horizontal) {
       var dir = 0;
@@ -424,8 +707,12 @@
     }
   }
 
+  loadMap();
+
   VX.gamepad = {
     DEADZONE: DEADZONE,
+    MAP_KEY: MAP_KEY,
+    DEFAULT_MAP: cloneMap(DEFAULT_MAP),
     state: state,
     get connected() {
       return connected;
@@ -433,6 +720,21 @@
     poll: poll,
     pushPlayTaps: pushPlayTaps,
     pushTitleTaps: pushTitleTaps,
+    getMap: getMap,
+    setMap: setMap,
+    resetMap: resetMap,
+    reloadMap: function () {
+      loadMap();
+      return getMap();
+    },
+    hasCustomMap: hasCustomMap,
+    actionDown: actionDown,
+    startMapWizard: startMapWizard,
+    skipMapStep: skipMapStep,
+    cancelMapWizard: cancelMapWizard,
+    resetMapWizard: resetMapWizard,
+    pollMapWizard: pollMapWizard,
+    mapWizard: wizardSnapshot,
     // Tests pass a function that returns the same list navigator.getGamepads would.
     setProvider: function (next) {
       provider = typeof next === "function" ? next : null;
