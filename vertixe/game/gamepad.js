@@ -4,18 +4,18 @@
 //
 // Gameplay
 //   Left stick X, deadzone 0.3, or D-pad left/right: move
-//   A / Cross (button 0): jump. A tap is one jump. Holding hops again on each
+//   B / Circle (button 1): jump. A tap is one jump. Holding hops again on each
 //     landing. Jump buffer and coyote time are the keyboard path, unchanged.
-//   X / Square (button 2): punch / melee. Also opens cabinets and the Floor 6
+//   A / Cross (button 0): punch / melee. Also opens cabinets and the Floor 6
 //     weapon rack (those are punches, not a separate interact or swap key).
 //     Hold to charge the Gear Ratchet, release to swing.
-//   B / Circle (button 1): fire. Held, same as E. Ammo, reload, and cooldown
+//   X / Square (button 2): fire. Held, same as E. Ammo, reload, and cooldown
 //     stay in the existing gun code. Reload is automatic when a magazine
 //     empties, so there is no reload button.
 //   Start / Menu / Options / Plus (button 9): pause and resume
-//   Y / Triangle (button 3): music on/off (same as N)
+//   Y / Triangle (button 3): unbound
 //   LB / L1 (button 4): mute sound effects (same as M)
-//   RB / R1 (button 5): show or hide touch controls (same as T)
+//   RB / R1 (button 5): music on/off (same as N)
 //
 // Menus (title, Play panel, leaderboard, How to Play, pause, floor complete,
 // victory): D-pad or left stick moves one highlight per press. The stick has
@@ -317,21 +317,20 @@
     var aDown = buttonDown(pad, A);
     var bDown = buttonDown(pad, B);
     var xDown = buttonDown(pad, X);
-    var yDown = buttonDown(pad, Y);
     var lbDown = buttonDown(pad, LB);
     var rbDown = buttonDown(pad, RB);
     var startDown = buttonDown(pad, START);
     var selectDown = buttonDown(pad, SELECT);
-    state.jumpDown = aDown;
-    state.punchDown = xDown;
-    state.fireDown = bDown;
-    state.jumpEdge = edge("A", aDown);
-    state.punchEdge = edge("X", xDown);
-    state.confirm = state.jumpEdge;
-    state.cancel = edge("B", bDown);
-    state.music = edge("Y", yDown);
+    state.jumpDown = bDown;
+    state.punchDown = aDown;
+    state.fireDown = xDown;
+    state.jumpEdge = edge("B", bDown);
+    state.punchEdge = edge("A", aDown);
+    state.confirm = state.punchEdge;
+    state.cancel = state.jumpEdge;
+    state.music = edge("RB", rbDown);
     state.mute = edge("LB", lbDown);
-    state.touch = edge("RB", rbDown);
+    state.touch = false;
     state.start = edge("START", startDown);
     state.select = edge("SELECT", selectDown);
     return state;

@@ -3219,7 +3219,7 @@
             this.step(1);
             const copyNode = title.children.getByName("how-controls");
             const copy = (copyNode && copyNode.text) || (howCopy && howCopy.text) || "";
-            check(copy.indexOf("left stick") >= 0 && copy.indexOf("Start") >= 0, "how-to-play controller copy");
+            check(copy.indexOf("left stick") >= 0 && copy.indexOf("or B") >= 0 && copy.indexOf("or A") >= 0 && copy.indexOf("or X") >= 0 && copy.indexOf("or +") >= 0 && copy.indexOf("LB") >= 0 && copy.indexOf("RB") >= 0, "how-to-play controller copy");
             setBtn(1, true);
             this.step(1);
             check(api.titleUi.mode === "menu", "B did not leave How to Play");
@@ -3261,9 +3261,9 @@
           setBtn(15, false);
           settle.call(this);
           const yBefore = api.player.y;
-          setBtn(0, true);
+          setBtn(1, true);
           this.step(3);
-          check(vy() < -200 && api.player.y < yBefore, "A jump vy " + vy());
+          check(vy() < -200 && api.player.y < yBefore, "B jump vy " + vy());
           const jumpsWhileHeld = { n: 0, prev: vy() };
           for (let i = 0; i < 110; i += 1) {
             this.step(1);
@@ -3273,12 +3273,12 @@
             }
             jumpsWhileHeld.prev = now;
           }
-          check(jumpsWhileHeld.n === 0, "hold A auto-rejumped (" + jumpsWhileHeld.n + ")");
+          check(jumpsWhileHeld.n === 0, "hold B auto-rejumped (" + jumpsWhileHeld.n + ")");
           clearPad();
           settle.call(this);
-          setBtn(0, true);
+          setBtn(1, true);
           this.step(1);
-          setBtn(0, false);
+          setBtn(1, false);
           const releaseHops = { n: 0, prev: vy() };
           for (let i = 0; i < 110; i += 1) {
             this.step(1);
@@ -3288,12 +3288,31 @@
             }
             releaseHops.prev = now;
           }
-          check(releaseHops.n === 0, "released A hopped again (" + releaseHops.n + ")");
+          check(releaseHops.n === 0, "released B hopped again (" + releaseHops.n + ")");
           settle.call(this);
-          setBtn(2, true);
+          setBtn(0, true);
           this.step(1);
-          check(api.punchTimer > 0, "X punch timer " + api.punchTimer);
-          setBtn(2, false);
+          check(api.punchTimer > 0, "A punch timer " + api.punchTimer);
+          setBtn(0, false);
+          this.step(20);
+          const punchCab = api.cabinets.filter(function (cab) { return !cab.getData("opened"); })[0];
+          check(!!punchCab, "cabinet for A punch");
+          if (punchCab) {
+            api.player.setPosition(punchCab.x - 36, punchCab.y - 18);
+            if (api.player.body) {
+              api.player.body.reset(punchCab.x - 36, punchCab.y - 18);
+              api.player.body.setVelocity(0, 0);
+            }
+            setBtn(15, true);
+            this.step(1);
+            setBtn(15, false);
+            this.step(1);
+            setBtn(0, true);
+            this.step(2);
+            setBtn(0, false);
+            this.step(2);
+            check(!!punchCab.getData("opened"), "A punch did not open cabinet");
+          }
           this.step(20);
           let openedGun = false;
           for (let i = 0; i < api.cabinets.length; i += 1) {
@@ -3304,35 +3323,66 @@
               break;
             }
           }
+          if (!openedGun) {
+            openedGun = !!(api.hasGun && api.ammo > 0);
+          }
           check(openedGun && api.hasGun && api.ammo > 0, "gun for fire test");
           const ammoBefore = api.ammo;
-          setBtn(1, true);
+          setBtn(2, true);
           this.step(3);
-          check(api.ammo === ammoBefore - 1 && api.fireCooldown > 0, "B fire ammo " + api.ammo + " cd " + api.fireCooldown);
+          check(api.ammo === ammoBefore - 1 && api.fireCooldown > 0, "X fire ammo " + api.ammo + " cd " + api.fireCooldown);
           const ammoAfter = api.ammo;
           this.step(4);
-          check(api.ammo === ammoAfter && api.fireCooldown > 0, "B ignored cooldown " + api.ammo + " cd " + api.fireCooldown);
+          check(api.ammo === ammoAfter && api.fireCooldown > 0, "X ignored cooldown " + api.ammo + " cd " + api.fireCooldown);
           const waitFrames = Math.ceil(api.fireCooldown / (1000 / 60)) + 2;
           this.step(waitFrames);
-          check(api.ammo === ammoAfter - 1, "held B after cooldown ammo " + api.ammo + " from " + ammoAfter);
-          setBtn(1, false);
+          check(api.ammo === ammoAfter - 1, "held X after cooldown ammo " + api.ammo + " from " + ammoAfter);
+          setBtn(2, false);
           clearPad();
           this.step(2);
           const musicBefore = api.musicOn;
+          const muteBefore = api.muted;
+          const touchBefore = api.touchOn;
           setBtn(3, true);
           this.step(1);
-          check(api.musicOn !== musicBefore, "Y music");
+          check(api.musicOn === musicBefore && api.muted === muteBefore && api.touchOn === touchBefore, "Y was not a no-op");
           setBtn(3, false);
           this.step(1);
-          setBtn(3, true);
+          setBtn(4, true);
           this.step(1);
-          check(api.musicOn === musicBefore, "Y music restore");
-          setBtn(3, false);
+          check(api.muted !== muteBefore, "LB mute");
+          setBtn(4, false);
+          this.step(1);
+          setBtn(4, true);
+          this.step(1);
+          check(api.muted === muteBefore, "LB mute restore");
+          setBtn(4, false);
+          this.step(1);
+          setBtn(5, true);
+          this.step(1);
+          check(api.musicOn !== musicBefore, "RB music");
+          check(api.touchOn === touchBefore, "RB toggled touch controls");
+          setBtn(5, false);
+          this.step(1);
+          setBtn(5, true);
+          this.step(1);
+          check(api.musicOn === musicBefore, "RB music restore");
+          setBtn(5, false);
           setBtn(9, true);
           this.step(1);
           check(api.gamePaused === true, "Start did not pause");
           this.step(2);
           check(api.gamePaused === true, "Start held toggled again");
+          setBtn(9, false);
+          this.step(1);
+          setBtn(9, true);
+          this.step(1);
+          check(api.gamePaused === false, "+ did not resume");
+          setBtn(9, false);
+          this.step(1);
+          setBtn(9, true);
+          this.step(1);
+          check(api.gamePaused === true, "+ did not pause again");
           setBtn(9, false);
           this.step(1);
           setBtn(13, true);
@@ -4299,6 +4349,147 @@
               }
               this.step(3);
               check(!coin.scene || window.VertiXe.coins.runIds().length >= 0, "P2 coin tick");
+            }
+          }
+          const makePad = function (index) {
+            const next = {
+              id: "VertiXe Co-op Pad " + index + " (STANDARD GAMEPAD Vendor: 0000 Product: 0000)",
+              index: index,
+              connected: true,
+              mapping: "standard",
+              timestamp: 1,
+              axes: [0, 0, 0, 0],
+              buttons: []
+            };
+            for (let i = 0; i < 16; i += 1) {
+              next.buttons.push({ pressed: false, value: 0 });
+            }
+            return next;
+          };
+          const pad1 = makePad(0);
+          const pad2 = makePad(1);
+          const setPadBtn = function (target, index, down) {
+            target.buttons[index].pressed = !!down;
+            target.buttons[index].value = down ? 1 : 0;
+            target.timestamp += 1;
+          };
+          const clearCoopPads = function () {
+            [pad1, pad2].forEach(function (target) {
+              for (let i = 0; i < target.buttons.length; i += 1) {
+                setPadBtn(target, i, false);
+              }
+              target.axes[0] = 0;
+              target.axes[1] = 0;
+            });
+          };
+          let origGet = null;
+          if (navigator.getGamepads) {
+            origGet = navigator.getGamepads.bind(navigator);
+          }
+          navigator.getGamepads = function () {
+            return [pad1, pad2];
+          };
+          if (window.VertiXe.gamepad) {
+            window.VertiXe.gamepad.setProvider(function () {
+              return [pad1, pad2];
+            });
+          }
+          try {
+            clearCoopPads();
+            this.step(2);
+            const p1Y = api.player.y;
+            setPadBtn(pad1, 1, true);
+            this.step(3);
+            check(api.player.body.velocity.y < -200 && api.player.y < p1Y, "P1 B jump");
+            setPadBtn(pad1, 1, false);
+            this.step(20);
+            setPadBtn(pad1, 0, true);
+            this.step(1);
+            check(api.punchTimer > 0, "P1 A punch");
+            setPadBtn(pad1, 0, false);
+            this.step(20);
+            const p2 = Coop.partner();
+            check(!!p2 && !!p2.body, "P2 body for pad");
+            if (p2 && p2.body) {
+              const p2Y = p2.y;
+              setPadBtn(pad2, 1, true);
+              this.step(3);
+              check(p2.body.velocity.y < -200 && p2.y < p2Y, "P2 B jump");
+              setPadBtn(pad2, 1, false);
+              this.step(20);
+              setPadBtn(pad2, 0, true);
+              this.step(1);
+              check(Coop.debug().p2Punch > 0, "P2 A punch");
+              setPadBtn(pad2, 0, false);
+              this.step(8);
+            }
+            api.openCabinet(gunCab);
+            Coop.grantP2Gun();
+            const p1Ammo = api.ammo;
+            setPadBtn(pad1, 2, true);
+            this.step(3);
+            check(api.ammo === p1Ammo - 1, "P1 X fire " + api.ammo);
+            setPadBtn(pad1, 2, false);
+            this.step(20);
+            const p2Ammo = Coop.debug().p2Ammo;
+            setPadBtn(pad2, 2, true);
+            this.step(3);
+            check(Coop.debug().p2Ammo === p2Ammo - 1, "P2 X fire " + Coop.debug().p2Ammo);
+            setPadBtn(pad2, 2, false);
+            this.step(4);
+            setPadBtn(pad1, 9, true);
+            this.step(1);
+            check(api.gamePaused === true, "P1 + did not pause");
+            setPadBtn(pad1, 9, false);
+            this.step(1);
+            setPadBtn(pad1, 9, true);
+            this.step(1);
+            check(api.gamePaused === false, "P1 + did not resume");
+            setPadBtn(pad1, 9, false);
+            this.step(1);
+            setPadBtn(pad2, 9, true);
+            this.step(1);
+            check(api.gamePaused === true, "P2 + did not pause");
+            this.step(2);
+            check(api.gamePaused === true, "P2 + held toggled again");
+            setPadBtn(pad2, 9, false);
+            this.step(1);
+            setPadBtn(pad2, 9, true);
+            this.step(1);
+            check(api.gamePaused === false, "P2 + did not resume");
+            setPadBtn(pad2, 9, false);
+            this.step(1);
+            Coop.setMode("join");
+            Coop.setSiblings("vertixe", "blockster");
+            check(this.bootFloor(1), "online guest boot");
+            navigator.getGamepads = function () {
+              return [pad2];
+            };
+            if (window.VertiXe.gamepad) {
+              window.VertiXe.gamepad.setProvider(function () {
+                return [pad2];
+              });
+            }
+            clearCoopPads();
+            this.step(2);
+            setPadBtn(pad2, 1, true);
+            const guestJump = Coop.p2Pad();
+            check(!!guestJump.jumpDown, "online guest B jump");
+            setPadBtn(pad2, 1, false);
+            setPadBtn(pad2, 0, true);
+            const guestPunch = Coop.p2Pad();
+            check(!!guestPunch.punchDown, "online guest A punch");
+            setPadBtn(pad2, 0, false);
+            setPadBtn(pad2, 2, true);
+            const guestFire = Coop.p2Pad();
+            check(!!guestFire.fireDown, "online guest X fire");
+            setPadBtn(pad2, 2, false);
+          } finally {
+            if (window.VertiXe.gamepad) {
+              window.VertiXe.gamepad.setProvider(null);
+            }
+            if (origGet) {
+              navigator.getGamepads = origGet;
             }
           }
           check(errors.length === 0, "console errors: " + errors.join(" | "));

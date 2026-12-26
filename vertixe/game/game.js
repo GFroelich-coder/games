@@ -10165,6 +10165,11 @@
         boardOpen: resultsBoardNodes.length > 0
       });
     }
+    if (VX.coop && VX.coop.active() && typeof VX.coop.p2StartEdge === "function") {
+      if (VX.coop.p2StartEdge() && !ended && playTapQueue.indexOf("pause") < 0) {
+        playTapQueue.push("pause");
+      }
+    }
     const taps = playTapQueue;
     playTapQueue = [];
     for (let i = 0; i < taps.length; i += 1) {
