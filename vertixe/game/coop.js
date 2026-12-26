@@ -21,6 +21,7 @@
   var live = null;
   var testInput = null;
   var padPrev = [{}, {}];
+  var p2StartPrev = false;
   var netAcc = 0;
   var guestSnap = null;
   var disconnectShown = false;
@@ -137,6 +138,8 @@
     netAcc = 0;
     disconnectShown = false;
     testInput = null;
+    padPrev = [{}, {}];
+    p2StartPrev = false;
   }
 
   function blankP2(maxHealth) {
@@ -782,7 +785,7 @@
 
   function readPad(index) {
     var pads = listPads();
-    var empty = { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, count: pads.length };
+    var empty = { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, startEdge: false, count: pads.length };
     if (index < 0 || index >= pads.length) {
       return empty;
     }
@@ -790,9 +793,10 @@
     var ax = pad.axes && typeof pad.axes[0] === "number" ? pad.axes[0] : 0;
     var left = ax < -0.3 || buttonDown(pad, 14);
     var right = ax > 0.3 || buttonDown(pad, 15);
-    var jump = buttonDown(pad, 0);
-    var punch = buttonDown(pad, 2);
-    var fire = buttonDown(pad, 1);
+    var jump = buttonDown(pad, 1);
+    var punch = buttonDown(pad, 0);
+    var fire = buttonDown(pad, 2);
+    var start = buttonDown(pad, 9);
     var prev = padPrev[index] || {};
     var state = {
       left: left,
@@ -802,9 +806,10 @@
       punchDown: punch,
       punchEdge: punch && !prev.punch,
       fireDown: fire,
+      startEdge: start && !prev.start,
       count: pads.length
     };
-    padPrev[index] = { jump: jump, punch: punch };
+    padPrev[index] = { jump: jump, punch: punch, start: start };
     return state;
   }
 
@@ -816,11 +821,11 @@
     if (pads.length >= 2) {
       return readPad(0);
     }
-    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
+    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, startEdge: false };
   }
 
   function emptyPad() {
-    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
+    return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, startEdge: false };
   }
 
   function mergePad(a, b) {
@@ -833,7 +838,8 @@
       jumpEdge: !!(a.jumpEdge || b.jumpEdge),
       punchDown: !!(a.punchDown || b.punchDown),
       punchEdge: !!(a.punchEdge || b.punchEdge),
-      fireDown: !!(a.fireDown || b.fireDown)
+      fireDown: !!(a.fireDown || b.fireDown),
+      startEdge: !!(a.startEdge || b.startEdge)
     };
   }
 
@@ -861,7 +867,7 @@
   function keyboardP2() {
     var scene = live && live.scene;
     if (!scene || !scene.input || !scene.input.keyboard) {
-      return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false };
+      return { left: false, right: false, jumpDown: false, jumpEdge: false, punchDown: false, punchEdge: false, fireDown: false, startEdge: false };
     }
     // Online guest may use the keyboard on their own device.
     var kb = scene.input.keyboard;
@@ -897,8 +903,27 @@
       jumpEdge: jumpEdge,
       punchDown: punchDown,
       punchEdge: punchEdge,
-      fireDown: cursors.e.isDown
+      fireDown: cursors.e.isDown,
+      startEdge: false
     };
+  }
+
+  // Local co-op with two pads: Player 2 is pad 1. A single pad is already
+  // polled by gamepad.js, so this stays quiet and does not double-toggle pause.
+  function p2StartEdge() {
+    if (session.mode !== "local") {
+      p2StartPrev = false;
+      return false;
+    }
+    var pads = listPads();
+    if (pads.length < 2) {
+      p2StartPrev = false;
+      return false;
+    }
+    var down = buttonDown(pads[1], 9);
+    var edge = down && !p2StartPrev;
+    p2StartPrev = down;
+    return edge;
   }
 
   function spriteOnMover(sprite) {
@@ -2005,6 +2030,7 @@
     reset: resetLive,
     p1Pad: p1Pad,
     p2Pad: p2Pad,
+    p2StartEdge: p2StartEdge,
     onP1Fatal: onP1Fatal,
     onP1Pit: onP1Pit,
     downP1: downP1,
