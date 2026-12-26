@@ -3091,6 +3091,7 @@
         const gp = window.VertiXe.gamepad;
         const savedBoard = window.localStorage.getItem(cfg.LEADERBOARD_KEY);
         const savedLatest = window.localStorage.getItem(cfg.LEADERBOARD_LATEST_KEY);
+        const savedMap = window.localStorage.getItem("vertixe-gamepad-map-v1");
         let list = [];
         let origGet = null;
         const pad = {
@@ -3220,6 +3221,18 @@
             const copyNode = title.children.getByName("how-controls");
             const copy = (copyNode && copyNode.text) || (howCopy && howCopy.text) || "";
             check(copy.indexOf("left stick") >= 0 && copy.indexOf("or B") >= 0 && copy.indexOf("or A") >= 0 && copy.indexOf("or X") >= 0 && copy.indexOf("or +") >= 0 && copy.indexOf("LB") >= 0 && copy.indexOf("RB") >= 0, "how-to-play controller copy");
+            const mapBtn = title.children.getByName("how-map");
+            check(!!mapBtn && mapBtn.visible, "Map Controller missing");
+            if (gp.startMapWizard) {
+              gp.startMapWizard();
+              this.step(2);
+              const wiz = gp.mapWizard && gp.mapWizard();
+              check(!!wiz && wiz.prompt === "Press JUMP", "map wizard prompt " + (wiz && wiz.prompt));
+              gp.skipMapStep();
+              const wiz2 = gp.mapWizard && gp.mapWizard();
+              check(!!wiz2 && wiz2.prompt === "Press PUNCH", "map wizard skip " + (wiz2 && wiz2.prompt));
+              gp.cancelMapWizard();
+            }
             setBtn(1, true);
             this.step(1);
             check(api.titleUi.mode === "menu", "B did not leave How to Play");
@@ -3273,7 +3286,7 @@
             }
             jumpsWhileHeld.prev = now;
           }
-          check(jumpsWhileHeld.n === 0, "hold B auto-rejumped (" + jumpsWhileHeld.n + ")");
+          check(jumpsWhileHeld.n >= 1, "hold B did not hop on landing (" + jumpsWhileHeld.n + ")");
           clearPad();
           settle.call(this);
           setBtn(1, true);
@@ -3289,6 +3302,40 @@
             releaseHops.prev = now;
           }
           check(releaseHops.n === 0, "released B hopped again (" + releaseHops.n + ")");
+          settle.call(this);
+          setBtn(1, true);
+          this.step(1);
+          setBtn(1, false);
+          let airReady = false;
+          for (let i = 0; i < 40; i += 1) {
+            this.step(1);
+            if (vy() > 80) {
+              airReady = true;
+              break;
+            }
+          }
+          check(airReady, "P1 did not reach fall for mid-air check");
+          setBtn(1, true);
+          this.step(2);
+          check(vy() > -40, "mid-air B jumped vy " + vy());
+          setBtn(1, false);
+          settle.call(this);
+          const keySpace = sceneOf().input.keyboard.keys[Phaser.Input.Keyboard.KeyCodes.SPACE];
+          keySpace.isDown = true;
+          keySpace._justDown = true;
+          this.step(3);
+          check(vy() < -200, "keyboard hold jump vy " + vy());
+          const keyHops = { n: 0, prev: vy() };
+          for (let i = 0; i < 110; i += 1) {
+            this.step(1);
+            const now = vy();
+            if (keyHops.prev > -40 && now < -200) {
+              keyHops.n += 1;
+            }
+            keyHops.prev = now;
+          }
+          check(keyHops.n >= 1, "hold Space did not hop on landing (" + keyHops.n + ")");
+          keySpace.isDown = false;
           settle.call(this);
           setBtn(0, true);
           this.step(1);
@@ -3338,6 +3385,63 @@
           this.step(waitFrames);
           check(api.ammo === ammoAfter - 1, "held X after cooldown ammo " + api.ammo + " from " + ammoAfter);
           setBtn(2, false);
+          clearPad();
+          this.step(Math.ceil((cfg.FIRE_COOLDOWN_MS || 240) / (1000 / 60)) + 2);
+          pad.mapping = "";
+          const ammoFallback = api.ammo;
+          setBtn(3, true);
+          this.step(3);
+          check(api.ammo === ammoFallback - 1, "nonstandard Y/X fire fallback " + api.ammo);
+          setBtn(3, false);
+          this.step(Math.ceil((cfg.FIRE_COOLDOWN_MS || 240) / (1000 / 60)) + 2);
+          setBtn(7, true);
+          this.step(1);
+          check(api.gamePaused === true, "nonstandard DirectInput Start did not pause");
+          setBtn(7, false);
+          this.step(1);
+          setBtn(7, true);
+          this.step(1);
+          check(api.gamePaused === false, "nonstandard DirectInput Start did not resume");
+          setBtn(7, false);
+          pad.mapping = "standard";
+          this.step(2);
+          if (gp.setMap) {
+            gp.setMap({ jump: 1, punch: 0, fire: 3, pause: 11, back: 8, mute: 4, music: 5 });
+            check(gp.getMap().fire === 3 && gp.getMap().pause === 11, "custom map not applied");
+            check(gp.hasCustomMap(), "custom map flag missing");
+            const stored = window.localStorage.getItem("vertixe-gamepad-map-v1") || "";
+            check(stored.indexOf("\"fire\":3") >= 0 && stored.indexOf("\"pause\":11") >= 0, "custom map not persisted");
+            gp.reloadMap();
+            check(gp.getMap().fire === 3 && gp.getMap().pause === 11, "custom map reload");
+            const ammoMapped = api.ammo;
+            setBtn(2, true);
+            this.step(3);
+            check(api.ammo === ammoMapped, "default X still fired after remap " + api.ammo);
+            setBtn(2, false);
+            this.step(Math.ceil((cfg.FIRE_COOLDOWN_MS || 240) / (1000 / 60)) + 2);
+            setBtn(3, true);
+            this.step(3);
+            check(api.ammo === ammoMapped - 1, "custom fire button 3 ammo " + api.ammo);
+            setBtn(3, false);
+            this.step(Math.ceil((cfg.FIRE_COOLDOWN_MS || 240) / (1000 / 60)) + 2);
+            setBtn(9, true);
+            this.step(1);
+            check(api.gamePaused === false, "default + paused after remap");
+            setBtn(9, false);
+            this.step(1);
+            setBtn(11, true);
+            this.step(1);
+            check(api.gamePaused === true, "custom pause button 11 did not pause");
+            setBtn(11, false);
+            this.step(1);
+            setBtn(11, true);
+            this.step(1);
+            check(api.gamePaused === false, "custom pause button 11 did not resume");
+            setBtn(11, false);
+            gp.resetMap();
+            check(!gp.hasCustomMap() && gp.getMap().fire === 2 && gp.getMap().pause === 9, "reset map defaults");
+            check(window.localStorage.getItem("vertixe-gamepad-map-v1") == null, "reset map left storage");
+          }
           clearPad();
           this.step(2);
           const musicBefore = api.musicOn;
@@ -3470,10 +3574,24 @@
           console.error = origErr;
           window.removeEventListener("error", onPageError);
           if (gp) {
+            if (gp.resetMap) {
+              gp.resetMap();
+            }
+            if (gp.cancelMapWizard) {
+              gp.cancelMapWizard();
+            }
             gp.setProvider(null);
           }
           if (origGet) {
             navigator.getGamepads = origGet;
+          }
+          if (savedMap == null) {
+            window.localStorage.removeItem("vertixe-gamepad-map-v1");
+          } else {
+            window.localStorage.setItem("vertixe-gamepad-map-v1", savedMap);
+            if (gp && gp.reloadMap) {
+              gp.reloadMap();
+            }
           }
           if (savedBoard == null) {
             window.localStorage.removeItem(cfg.LEADERBOARD_KEY);
@@ -4284,11 +4402,20 @@
           errors.push(Array.prototype.join.call(arguments, " "));
           return origErr.apply(console, arguments);
         };
+        const pageErrors = [];
+        const onPageError = function (event) {
+          pageErrors.push(event && event.message ? event.message : "page error");
+        };
+        window.addEventListener("error", onPageError);
         const P = window.VertiXe.progress;
         const Coop = window.VertiXe.coop;
+        const savedMap = window.localStorage.getItem("vertixe-gamepad-map-v1");
         try {
           P.debugReset();
           window.localStorage.removeItem(window.VertiXe.config.UNLOCK_KEY);
+          if (window.VertiXe.gamepad && window.VertiXe.gamepad.resetMap) {
+            window.VertiXe.gamepad.resetMap();
+          }
           Coop.setMode("local");
           Coop.setSiblings("vertixe", "blockster");
           check(Coop.session().p1 === "vertixe" && Coop.session().p2 === "blockster", "fresh Blockster fallback");
@@ -4401,6 +4528,33 @@
             setPadBtn(pad1, 1, true);
             this.step(3);
             check(api.player.body.velocity.y < -200 && api.player.y < p1Y, "P1 B jump");
+            const p1Hold = { n: 0, prev: api.player.body.velocity.y };
+            for (let i = 0; i < 110; i += 1) {
+              this.step(1);
+              const now = api.player.body.velocity.y;
+              if (p1Hold.prev > -40 && now < -200) {
+                p1Hold.n += 1;
+              }
+              p1Hold.prev = now;
+            }
+            check(p1Hold.n >= 1, "P1 hold B did not hop on landing (" + p1Hold.n + ")");
+            setPadBtn(pad1, 1, false);
+            this.step(20);
+            setPadBtn(pad1, 1, true);
+            this.step(1);
+            setPadBtn(pad1, 1, false);
+            let p1Air = false;
+            for (let i = 0; i < 40; i += 1) {
+              this.step(1);
+              if (api.player.body.velocity.y > 80) {
+                p1Air = true;
+                break;
+              }
+            }
+            check(p1Air, "P1 did not fall for mid-air check");
+            setPadBtn(pad1, 1, true);
+            this.step(2);
+            check(api.player.body.velocity.y > -40, "P1 mid-air B jumped vy " + api.player.body.velocity.y);
             setPadBtn(pad1, 1, false);
             this.step(20);
             setPadBtn(pad1, 0, true);
@@ -4415,6 +4569,33 @@
               setPadBtn(pad2, 1, true);
               this.step(3);
               check(p2.body.velocity.y < -200 && p2.y < p2Y, "P2 B jump");
+              const p2Hold = { n: 0, prev: p2.body.velocity.y };
+              for (let i = 0; i < 110; i += 1) {
+                this.step(1);
+                const now = p2.body.velocity.y;
+                if (p2Hold.prev > -40 && now < -200) {
+                  p2Hold.n += 1;
+                }
+                p2Hold.prev = now;
+              }
+              check(p2Hold.n >= 1, "P2 hold B did not hop on landing (" + p2Hold.n + ")");
+              setPadBtn(pad2, 1, false);
+              this.step(20);
+              setPadBtn(pad2, 1, true);
+              this.step(1);
+              setPadBtn(pad2, 1, false);
+              let p2Air = false;
+              for (let i = 0; i < 40; i += 1) {
+                this.step(1);
+                if (p2.body.velocity.y > 80) {
+                  p2Air = true;
+                  break;
+                }
+              }
+              check(p2Air, "P2 did not fall for mid-air check");
+              setPadBtn(pad2, 1, true);
+              this.step(2);
+              check(p2.body.velocity.y > -40, "P2 mid-air B jumped vy " + p2.body.velocity.y);
               setPadBtn(pad2, 1, false);
               this.step(20);
               setPadBtn(pad2, 0, true);
@@ -4459,6 +4640,58 @@
             check(api.gamePaused === false, "P2 + did not resume");
             setPadBtn(pad2, 9, false);
             this.step(1);
+            if (window.VertiXe.gamepad && window.VertiXe.gamepad.setMap) {
+              window.VertiXe.gamepad.setMap({ jump: 1, punch: 0, fire: 3, pause: 11, back: 8, mute: 4, music: 5 });
+              const p1AmmoMap = api.ammo;
+              setPadBtn(pad1, 2, true);
+              this.step(3);
+              check(api.ammo === p1AmmoMap, "P1 default X fired after remap " + api.ammo);
+              setPadBtn(pad1, 2, false);
+              this.step(16);
+              setPadBtn(pad1, 3, true);
+              this.step(3);
+              check(api.ammo === p1AmmoMap - 1, "P1 custom fire button 3 " + api.ammo);
+              setPadBtn(pad1, 3, false);
+              this.step(16);
+              const p2AmmoMap = Coop.debug().p2Ammo;
+              setPadBtn(pad2, 2, true);
+              this.step(3);
+              check(Coop.debug().p2Ammo === p2AmmoMap, "P2 default X fired after remap " + Coop.debug().p2Ammo);
+              setPadBtn(pad2, 2, false);
+              this.step(16);
+              setPadBtn(pad2, 3, true);
+              this.step(3);
+              check(Coop.debug().p2Ammo === p2AmmoMap - 1, "P2 custom fire button 3 " + Coop.debug().p2Ammo);
+              setPadBtn(pad2, 3, false);
+              this.step(8);
+              setPadBtn(pad1, 9, true);
+              this.step(1);
+              check(api.gamePaused === false, "P1 default + paused after remap");
+              setPadBtn(pad1, 9, false);
+              this.step(1);
+              setPadBtn(pad1, 11, true);
+              this.step(1);
+              check(api.gamePaused === true, "P1 custom pause 11");
+              setPadBtn(pad1, 11, false);
+              this.step(1);
+              setPadBtn(pad1, 11, true);
+              this.step(1);
+              check(api.gamePaused === false, "P1 custom pause 11 resume");
+              setPadBtn(pad1, 11, false);
+              this.step(1);
+              setPadBtn(pad2, 11, true);
+              this.step(1);
+              check(api.gamePaused === true, "P2 custom pause 11");
+              setPadBtn(pad2, 11, false);
+              this.step(1);
+              setPadBtn(pad2, 11, true);
+              this.step(1);
+              check(api.gamePaused === false, "P2 custom pause 11 resume");
+              setPadBtn(pad2, 11, false);
+              this.step(1);
+              window.VertiXe.gamepad.resetMap();
+              check(!window.VertiXe.gamepad.hasCustomMap() && window.VertiXe.gamepad.getMap().fire === 2, "co-op map reset");
+            }
             Coop.setMode("join");
             Coop.setSiblings("vertixe", "blockster");
             check(this.bootFloor(1), "online guest boot");
@@ -4484,6 +4717,18 @@
             const guestFire = Coop.p2Pad();
             check(!!guestFire.fireDown, "online guest X fire");
             setPadBtn(pad2, 2, false);
+            if (window.VertiXe.gamepad && window.VertiXe.gamepad.setMap) {
+              window.VertiXe.gamepad.setMap({ jump: 1, punch: 0, fire: 3, pause: 11, back: 8, mute: 4, music: 5 });
+              setPadBtn(pad2, 3, true);
+              const guestMapped = Coop.p2Pad();
+              check(!!guestMapped.fireDown, "online guest custom fire");
+              setPadBtn(pad2, 3, false);
+              setPadBtn(pad2, 2, true);
+              const guestOld = Coop.p2Pad();
+              check(!guestOld.fireDown, "online guest default X still fired after remap");
+              setPadBtn(pad2, 2, false);
+              window.VertiXe.gamepad.resetMap();
+            }
           } finally {
             if (window.VertiXe.gamepad) {
               window.VertiXe.gamepad.setProvider(null);
@@ -4493,8 +4738,21 @@
             }
           }
           check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
         } finally {
           console.error = origErr;
+          window.removeEventListener("error", onPageError);
+          if (window.VertiXe.gamepad && window.VertiXe.gamepad.resetMap) {
+            window.VertiXe.gamepad.resetMap();
+          }
+          if (savedMap == null) {
+            window.localStorage.removeItem("vertixe-gamepad-map-v1");
+          } else {
+            window.localStorage.setItem("vertixe-gamepad-map-v1", savedMap);
+            if (window.VertiXe.gamepad && window.VertiXe.gamepad.reloadMap) {
+              window.VertiXe.gamepad.reloadMap();
+            }
+          }
           Coop.setTestInput(null);
           Coop.setMode("1p");
           P.setSibling("vertixe");
