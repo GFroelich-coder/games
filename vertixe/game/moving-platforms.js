@@ -124,6 +124,17 @@
     return true;
   }
 
+  function standingOnAny(sprite) {
+    var rider = sprite || (bridge && bridge.player);
+    var i;
+    for (i = 0; i < platforms.length; i += 1) {
+      if (standingOn(platforms[i], rider)) {
+        return platforms[i];
+      }
+    }
+    return null;
+  }
+
   function partnerSprite() {
     if (VX.coop && VX.coop.partner) {
       return VX.coop.partner();
@@ -280,6 +291,8 @@
     preupdate: preupdate,
     list: list,
     applyList: applyList,
-    blocks: blocks
+    blocks: blocks,
+    standingOn: standingOn,
+    standingOnAny: standingOnAny
   };
 })();

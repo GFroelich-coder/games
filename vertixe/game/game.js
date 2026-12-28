@@ -6434,11 +6434,12 @@
       return false;
     }
     const mover = moverUnderFeet();
+    const ride = VX.movingPlatforms && VX.movingPlatforms.standingOnAny && VX.movingPlatforms.standingOnAny(player);
     const physicsDown = player.body.blocked.down || player.body.touching.down;
-    if (!physicsDown && !mover) {
+    if (!physicsDown && !mover && !ride) {
       return false;
     }
-    if (mover) {
+    if (mover || ride) {
       return true;
     }
     return staticSurfaceUnderFeet();
@@ -6976,10 +6977,16 @@
   }
 
   function rookieGrounded(sprite) {
+    if (!sprite || !sprite.body) {
+      return false;
+    }
     if (sprite.body.blocked.down || sprite.body.touching.down) {
       return true;
     }
-    return hasFooting(sprite.x, sprite.body.bottom);
+    if (hasFooting(sprite.x, sprite.body.bottom)) {
+      return true;
+    }
+    return footingAt(sprite.x, sprite.body.bottom);
   }
 
   function blockedAhead(sprite, dir) {
@@ -7126,7 +7133,7 @@
     if (hasFlail && player && activeFloor === 5 && VX.floor5.tryWall(player.scene)) {
       punched = true;
     }
-    if (activeFloor === 6 && VX.floor6.tryRack()) {
+    if (activeFloor === 6 && VX.floor6 && VX.floor6.tryRack && VX.floor6.tryRack()) {
       punched = true;
     }
     if (!punched) {
@@ -7175,6 +7182,12 @@
       punched = true;
     }
     if (punchCoreGadgets()) {
+      punched = true;
+    }
+    if (hasFlail && player && activeFloor === 5 && VX.floor5.tryWall(player.scene)) {
+      punched = true;
+    }
+    if (activeFloor === 6 && VX.floor6 && VX.floor6.tryRack && VX.floor6.tryRack()) {
       punched = true;
     }
     if (!punched) {
@@ -8059,6 +8072,9 @@
       return;
     }
     const grounded = rookieGrounded(sprite);
+    if (!rookie.dir) {
+      rookie.dir = 1;
+    }
     if (rookie.turnLock > 0) {
       rookie.turnLock -= delta;
     }
@@ -8136,7 +8152,9 @@
     } else if (rookie.air && grounded && !rookie.leftGround) {
       sprite.setVelocityX(rookie.airDir * speed);
     } else if (!grounded) {
-      sprite.setVelocityX(0);
+      // Brief off-ground flickers used to freeze live enemies at vx = 0.
+      // Keep the current heading so a one-frame footing miss cannot stall them.
+      sprite.setVelocityX((rookie.dir || 1) * speed);
     } else if (rookie.kind === "power" || rookie.kind === "power-junior") {
       steerPowerRookie(rookie, delta);
     } else if (rookie.mode === "chase") {
@@ -8178,16 +8196,18 @@
         // Leave stuckMs alone. A hop that does not reach a new level
         // still counts toward giving up and patrolling.
       } else {
-        sprite.setVelocityX(0);
         rookie.stuckMs += delta;
         if (rookie.stuckMs >= ROOKIE_STUCK_MS) {
           rookie.gaveUp = true;
           rookie.gaveUpFeet = player && player.body ? player.body.bottom : sprite.body.bottom;
           rookie.mode = "patrol";
           rookie.stuckMs = 0;
-          rookie.dir = -rookie.dir;
+          rookie.dir = -(rookie.dir || 1);
           rookie.turnLock = 220;
           sprite.setVelocityX(rookie.dir * BASE_RUN_SPEED * ROOKIE_PATROL_SPEED);
+        } else {
+          // Keep a little motion while deciding, then flip if the stall lasts.
+          sprite.setVelocityX((rookie.dir || 1) * speed * 0.35);
         }
       }
     } else {
@@ -8196,13 +8216,20 @@
         rookie.leftGround = false;
         rookie.hopLock = ROOKIE_HOP_LOCK_MS;
       }
-      const probeX = sprite.x + rookie.dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
-      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, rookie.dir) || spikeAhead(sprite, rookie.dir);
+      const dir = rookie.dir || 1;
+      const probeX = sprite.x + dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, dir) || spikeAhead(sprite, dir);
+      const backX = sprite.x - dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const backEdge = !hasFooting(backX, sprite.body.bottom) || blockedAhead(sprite, -dir) || spikeAhead(sprite, -dir);
       if (edge && rookie.turnLock <= 0) {
-        rookie.dir *= -1;
+        rookie.dir = -dir;
         rookie.turnLock = 200;
+      } else if (edge && backEdge) {
+        rookie.dir = -dir;
+        rookie.turnLock = 200;
+        rookie.stuckMs = 0;
       }
-      sprite.setVelocityX(rookie.dir * speed);
+      sprite.setVelocityX((rookie.dir || 1) * speed);
     }
     const moving = grounded && Math.abs(sprite.body.velocity.x) > 10;
     let bob = 0;
@@ -11634,6 +11661,8 @@
       f2Built: function () { return f2Built; },
       f3Built: function () { return f3Built; },
       facing: function () { return facing; },
+      feetPlanted: function () { return feetPlanted; },
+      solids: function () { return SOLIDS; },
       punchTimer: function () { return punchTimer; },
       finalElapsedMs: function () { return finalElapsedMs; },
       finalScore: function () { return finalScore; },
