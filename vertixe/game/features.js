@@ -35,6 +35,9 @@
       VX.coins.resetRun();
       VX.combo.reset();
       VX.juice.reset();
+      if (VX.cosmetics && VX.cosmetics.beginRun && bridge) {
+        VX.cosmetics.beginRun(bridge.floor());
+      }
     },
     boot: function (scene) {
       if (!bridge) {
@@ -46,6 +49,9 @@
       VX.coins.spawn(scene, bridge.floor());
       VX.juice.boot(scene);
       VX.intercom.floorStart(scene);
+      if (VX.cosmetics && VX.cosmetics.bootPlay) {
+        VX.cosmetics.bootPlay(scene, bridge.floor());
+      }
     },
     tick: function (scene, delta, time) {
       if (!bridge) {
@@ -56,6 +62,9 @@
         VX.coins.tick(scene, VX.coop.partner());
       }
       VX.juice.tick(scene, delta, time);
+      if (VX.cosmetics && VX.cosmetics.tickPlay) {
+        VX.cosmetics.tickPlay(scene, time);
+      }
     },
     hurt: function (amount) {
       VX.juice.onHurt(sceneOf(null), amount);
@@ -66,6 +75,9 @@
     },
     defeat: function (scene) {
       VX.combo.kill(sceneOf(scene));
+      if (VX.cosmetics && VX.cosmetics.onEnemyDown) {
+        VX.cosmetics.onEnemyDown(sceneOf(scene));
+      }
     },
     checkpoint: function (scene, cp, announce) {
       var live = sceneOf(scene);
@@ -107,6 +119,9 @@
         score: bridge.score ? bridge.score() : 0
       });
       paintResults(sceneOf(scene), floor, earned, saved);
+      if (VX.cosmetics && VX.cosmetics.onFloorClear) {
+        VX.cosmetics.onFloorClear(sceneOf(scene), floor);
+      }
       return { earned: earned, saved: saved };
     }
   };

@@ -745,6 +745,10 @@
     setGroup(titleUi.settingsNodes, mode === "settings");
     setGroup(titleUi.creditsNodes, mode === "credits");
     setGroup(titleUi.trophyNodes, mode === "trophy");
+    setGroup(titleUi.cosmeticsNodes, mode === "cosmetics");
+    if (VX.cosmetics && VX.cosmetics.setTitleVisible) {
+      VX.cosmetics.setTitleVisible(mode === "cosmetics");
+    }
     if (mode === "board") {
       clearBoardRows();
       refreshBoardFilter(scene);
@@ -794,6 +798,13 @@
       titleUi.choices = titleUi.trophyChoices || [];
       titleUi.listName = "trophy";
       bridge.setMusicTrack("title");
+    } else if (mode === "cosmetics") {
+      if (VX.cosmetics && VX.cosmetics.refreshUi) {
+        VX.cosmetics.refreshUi();
+      }
+      titleUi.choices = [];
+      titleUi.listName = "cosmetics";
+      bridge.setMusicTrack("title");
     } else {
       titleUi.choices = titleUi.boardChoices;
       titleUi.listName = "board";
@@ -815,7 +826,8 @@
       return;
     }
     const sess = VX.coop.session();
-    const pack = { t: "start", floor: floor, p1: sess.p1, p2: sess.p2 };
+    const hats = VX.cosmetics && VX.cosmetics.packHats ? VX.cosmetics.packHats() : { hatP1: "none", hatP2: "none" };
+    const pack = { t: "start", floor: floor, p1: sess.p1, p2: sess.p2, hatP1: hats.hatP1, hatP2: hats.hatP2 };
     VX.netCoop.send(pack);
     if (titleUi) {
       titleUi.pendingStart = pack;
@@ -842,9 +854,13 @@
       VX.coop.setMode("join");
       VX.coop.setSiblings(pack.p1 || VX.coop.session().p1, pack.p2 || VX.coop.session().p2);
     }
+    if (VX.cosmetics && VX.cosmetics.setLiveHats) {
+      VX.cosmetics.setLiveHats(pack.hatP1 || "none", pack.hatP2 || "none");
+    }
     bridge.activeFloor = pack.floor || 1;
     if (VX.netCoop) {
-      VX.netCoop.send({ t: "ready", floor: pack.floor || 1 });
+      var guestHat = VX.progress && VX.progress.hatP1 ? VX.progress.hatP1() : "none";
+      VX.netCoop.send({ t: "ready", floor: pack.floor || 1, hat: guestHat });
     }
     scene.scene.start("Play");
   }
@@ -1089,6 +1105,10 @@
       return;
     }
     if (mapWizardOpen()) {
+      return;
+    }
+    if (titleUi.mode === "cosmetics" && VX.cosmetics && VX.cosmetics.handleTitleTap) {
+      VX.cosmetics.handleTitleTap(tap);
       return;
     }
     if (tap === "back") {
@@ -1482,6 +1502,9 @@
     if (titleUi.holeClicks % 3 === 0) {
       spawnHen(scene);
     }
+    if (VX.cosmetics && VX.cosmetics.onHoleClick) {
+      VX.cosmetics.onHoleClick(scene);
+    }
     return {
       clicks: titleUi.holeClicks,
       shakes: titleUi.shakes,
@@ -1539,6 +1562,14 @@
 
   function createTitle() {
     const scene = this;
+    if (VX.cosmetics) {
+      if (VX.cosmetics.resetTitleSecrets) {
+        VX.cosmetics.resetTitleSecrets();
+      }
+      if (VX.cosmetics.clearLiveHats) {
+        VX.cosmetics.clearLiveHats();
+      }
+    }
     bridge.syncSettingsFromStorage();
     bridge.ensureTouchSetting(scene);
     bridge.setMusicTrack("title");
@@ -1561,6 +1592,21 @@
     VX.textures.makeShapeKitten(scene);
 
     const logo = addLogo(scene);
+    const logoHit = scene.add.rectangle(VIEW_W / 2, 52, 520, 88, 0x000000, 0.001);
+    logoHit.setDepth(11);
+    logoHit.setName("title-logo-hit");
+    handZone(logoHit, 520, 88);
+    logoHit.on("pointerup", function (pointer) {
+      if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
+        return;
+      }
+      if (titleUi && titleUi.mode !== "menu") {
+        return;
+      }
+      if (VX.cosmetics && VX.cosmetics.onLogoClick) {
+        VX.cosmetics.onLogoClick(scene);
+      }
+    });
     const iconGfx = scene.add.graphics();
     iconGfx.setDepth(9);
     iconGfx.setName("title-buttons");
@@ -1583,6 +1629,12 @@
       menuChoices.push(choice);
       menuNodes.push(zone);
     }
+    const cosmeticsBtn = makeChoice(scene, VIEW_W / 2, 318, 200, 32, "Cosmetics", "menu-cosmetics");
+    cosmeticsBtn.kind = "mode";
+    cosmeticsBtn.mode = "cosmetics";
+    wireChoice(scene, cosmeticsBtn, menuChoices.length, "menu");
+    menuChoices.push(cosmeticsBtn);
+    menuNodes.push(cosmeticsBtn.button, cosmeticsBtn.text);
 
     const hero = scene.add.image(360, FLOOR_Y, "vertixe");
     hero.setOrigin(0.5, 1);
@@ -1924,6 +1976,7 @@
       levelNote: levelNote,
       trophyNodes: [],
       trophyChoices: [],
+      cosmeticsNodes: [],
       settingChoices: settingChoices,
       settingsNodes: settingNodes,
       creditChoices: [],
@@ -2041,6 +2094,11 @@
       bridge.unlockAudio();
       bridge.ensureMusicGraph();
     });
+
+    if (VX.cosmetics && VX.cosmetics.buildTitle) {
+      const cosmeticsUi = VX.cosmetics.buildTitle(scene);
+      titleUi.cosmeticsNodes = cosmeticsUi.nodes || [];
+    }
 
     if (VX.trophyRoom) {
       const trophy = VX.trophyRoom.build(scene);
