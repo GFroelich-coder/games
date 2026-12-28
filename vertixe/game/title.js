@@ -1592,17 +1592,30 @@
     VX.textures.makeShapeKitten(scene);
 
     const logo = addLogo(scene);
-    const logoHit = scene.add.rectangle(VIEW_W / 2, 52, 520, 88, 0x000000, 0.001);
+    const logoHit = scene.add.rectangle(VIEW_W / 2, 62, 620, 112, 0x000000, 0.001);
     logoHit.setDepth(11);
     logoHit.setName("title-logo-hit");
-    handZone(logoHit, 520, 88);
-    logoHit.on("pointerup", function (pointer) {
+    handZone(logoHit, 620, 112);
+    logoHit.on("pointerdown", function (pointer) {
       if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
         return;
       }
       if (titleUi && titleUi.mode !== "menu") {
         return;
       }
+      bridge.unlockAudio();
+      if (logo && logo.root) {
+        logo.root.setScale(1.035);
+        if (scene.tweens) {
+          scene.tweens.add({
+            targets: logo.root,
+            scaleX: 1,
+            scaleY: 1,
+            duration: 120
+          });
+        }
+      }
+      bridge.playSound("switch");
       if (VX.cosmetics && VX.cosmetics.onLogoClick) {
         VX.cosmetics.onLogoClick(scene);
       }
@@ -1653,8 +1666,8 @@
     hole.setDepth(20);
     hole.setName("title-hole");
     handZone(hole, HOLE_R - HOLE_L, 84);
-    hole.on("pointerup", function (pointer) {
-      if (pointer && !pointer.wasTouch && pointer.button !== 0) {
+    hole.on("pointerdown", function (pointer) {
+      if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
         return;
       }
       pokeHole(scene);

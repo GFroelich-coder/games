@@ -1038,11 +1038,12 @@
       return false;
     }
     var mover = spriteOnMover(sprite);
+    var ride = VX.movingPlatforms && VX.movingPlatforms.standingOnAny && VX.movingPlatforms.standingOnAny(sprite);
     var physicsDown = sprite.body.blocked.down || sprite.body.touching.down;
-    if (!physicsDown && !mover) {
+    if (!physicsDown && !mover && !ride) {
       return false;
     }
-    if (mover) {
+    if (mover || ride) {
       return true;
     }
     return spriteOnSurface(sprite);

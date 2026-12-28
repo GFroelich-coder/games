@@ -262,12 +262,20 @@
     if (!live) {
       return;
     }
+    if (toast && toast.plate && toast.plate.scene) {
+      toast.plate.destroy();
+    }
     if (toast && toast.scene) {
       toast.destroy();
     }
-    var text = live.add.text(VIEW_W / 2, 78, "NEW COSMETIC: " + name + "!", {
+    var plate = live.add.rectangle(VIEW_W / 2, 52, 520, 44, 0x10141e, 0.92);
+    plate.setStrokeStyle(3, 0xffe08a, 1);
+    plate.setScrollFactor(0);
+    plate.setDepth(220);
+    plate.setName("cosmetic-toast-plate");
+    var text = live.add.text(VIEW_W / 2, 52, "NEW COSMETIC: " + name + "!", {
       fontFamily: FONT,
-      fontSize: "22px",
+      fontSize: "26px",
       fontStyle: "bold",
       color: "#ffe08a",
       stroke: "#10141e",
@@ -275,16 +283,20 @@
     });
     text.setOrigin(0.5);
     text.setScrollFactor(0);
-    text.setDepth(120);
+    text.setDepth(221);
     text.setName("cosmetic-toast");
     toast = text;
+    toast.plate = plate;
     live.tweens.add({
-      targets: text,
-      y: 58,
+      targets: [text, plate],
+      y: 40,
       alpha: 0,
       delay: TOAST_MS - 400,
       duration: 400,
       onComplete: function () {
+        if (plate && plate.scene) {
+          plate.destroy();
+        }
         if (text && text.scene) {
           text.destroy();
         }
@@ -412,7 +424,7 @@
     }
     var dx = sprite.x - box.x;
     var dy = sprite.y - box.y;
-    return dx * dx + dy * dy <= 28 * 28;
+    return dx * dx + dy * dy <= 42 * 42;
   }
 
   function collectBox(scene, box) {
@@ -825,9 +837,21 @@
     if (heading.input) {
       heading.input.cursor = "pointer";
     }
-    heading.on("pointerup", function (pointer) {
+    heading.on("pointerdown", function (pointer) {
       if (pointer && !pointer.wasTouch && pointer.button !== 0 && pointer.button !== undefined) {
         return;
+      }
+      heading.setScale(1.06);
+      if (scene.tweens) {
+        scene.tweens.add({
+          targets: heading,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 120
+        });
+      }
+      if (VX.audio && VX.audio.playSound) {
+        VX.audio.playSound("switch");
       }
       onBannerClick(scene);
     });

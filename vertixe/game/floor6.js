@@ -496,60 +496,101 @@
     return true;
   }
 
-  function tryRack() {
-    if (!bridge || !bridge.punchOverlaps || rackLocked()) {
-      return false;
-    }
-    var rack = runtime && runtime.rack;
-    if (!rack) {
-      return false;
-    }
-    for (var i = 0; i < rack.length; i += 1) {
-      var item = rack[i];
-      if (bridge.punchOverlaps(item.x, item.y, item.hw, item.hh)) {
-        if (item.group === "melee") {
-          return equipMelee(item.kind);
-        }
-        return equipGun(item.kind);
-      }
-    }
-    return false;
-  }
-
-  function punchHits(sprite, facing, item) {
+  function rackPunchHits(sprite, facing, item, range) {
     if (!sprite || !item) {
       return false;
     }
     var size = C.PLAYER_SIZE || 36;
-    var range = C.PUNCH_RANGE || 56;
-    var dx = (item.x - sprite.x) * (facing < 0 ? -1 : 1);
+    var reach = range || C.PUNCH_RANGE || 56;
+    var face = facing < 0 ? -1 : 1;
+    var dx = (item.x - sprite.x) * face;
     var nearEdge = dx - item.hw;
     var farEdge = dx + item.hw;
     var near = size / 2 - 6;
-    var overlapsX = farEdge > near && nearEdge < range;
-    var overlapsY = Math.abs(item.y - sprite.y) < 28 + item.hh;
+    var overlapsX = farEdge > near && nearEdge < reach;
+    // Rack icons sit above the floor. Standing in front leaves about 26px
+    // between player center and the icon, so keep extra Y slack.
+    var overlapsY = Math.abs(item.y - sprite.y) < 44 + item.hh;
     return overlapsX && overlapsY;
+  }
+
+  function closestRackHit(sprite, facing, range) {
+    var rack = runtime && runtime.rack;
+    if (!rack || !sprite) {
+      return null;
+    }
+    var best = null;
+    var bestDist = Infinity;
+    var i;
+    for (i = 0; i < rack.length; i += 1) {
+      var item = rack[i];
+      if (!rackPunchHits(sprite, facing, item, range)) {
+        continue;
+      }
+      var dist = Math.abs(item.x - sprite.x);
+      if (dist < bestDist) {
+        best = item;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function tryRack() {
+    if (!bridge || rackLocked()) {
+      return false;
+    }
+    var player = bridge.player;
+    if (!player) {
+      return false;
+    }
+    var facing = bridge.punchFacing || bridge.facing || 1;
+    var range = C.PUNCH_RANGE || 56;
+    if (bridge.hasFlail) {
+      range += C.FLAIL_BONUS_RANGE || 0;
+    }
+    var item = closestRackHit(player, facing, range);
+    if (!item && bridge.punchOverlaps) {
+      var rack = runtime && runtime.rack;
+      var i;
+      if (rack) {
+        for (i = 0; i < rack.length; i += 1) {
+          if (bridge.punchOverlaps(rack[i].x, rack[i].y, rack[i].hw, rack[i].hh)) {
+            item = rack[i];
+            break;
+          }
+        }
+      }
+    }
+    if (!item) {
+      return false;
+    }
+    if (item.group === "melee") {
+      return equipMelee(item.kind);
+    }
+    return equipGun(item.kind);
+  }
+
+  function punchHits(sprite, facing, item) {
+    return rackPunchHits(sprite, facing, item, C.PUNCH_RANGE || 56);
   }
 
   function tryRackFor(sprite, facing, grant) {
     if (rackLocked()) {
       return false;
     }
-    var rack = runtime && runtime.rack;
-    if (!rack || typeof grant !== "function") {
+    if (typeof grant !== "function") {
       return false;
     }
-    for (var i = 0; i < rack.length; i += 1) {
-      var item = rack[i];
-      if (punchHits(sprite, facing, item)) {
-        grant(item.group, item.kind);
-        if (bridge && bridge.playSound) {
-          bridge.playSound("pickup");
-        }
-        return true;
-      }
+    var item = closestRackHit(sprite, facing, C.PUNCH_RANGE || 56);
+    if (!item) {
+      return false;
     }
-    return false;
+    grant(item.group, item.kind);
+    if (bridge && bridge.playSound) {
+      bridge.playSound("pickup");
+    }
+    return true;
   }
 
   function addRack(scene, layout) {

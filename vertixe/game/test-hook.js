@@ -2917,6 +2917,193 @@
         }
         return { ok: fail.length === 0, failures: fail };
       },
+      auditFloor6Fixes: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const cfg = window.VertiXe.config;
+        const F = window.VertiXe.floor6;
+        const Coop = window.VertiXe.coop;
+        const stand = function (x, y) {
+          api.facing = 1;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+        };
+        try {
+          Coop.setMode("1p");
+          check(this.bootFloor(6), "floor 6 platform boot");
+          const plats = window.VertiXe.movingPlatforms.list();
+          const ride = plats.filter(function (plat) { return plat.axis === "x"; })[0];
+          const lift = plats.filter(function (plat) { return plat.axis === "y"; })[0];
+          check(!!ride, "horizontal moving platform");
+          check(typeof window.VertiXe.movingPlatforms.standingOnAny === "function", "standingOnAny export");
+          if (ride) {
+            stand(ride.x, ride.top - cfg.PLAYER_SIZE / 2);
+            this.step(8);
+            const live = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "x" && plat.zone === ride.zone; })[0];
+            stand(live.x, live.top - cfg.PLAYER_SIZE / 2);
+            this.step(4);
+            check(!!window.VertiXe.movingPlatforms.standingOnAny(api.player), "standingOnAny sees the rider");
+            check(api.feetPlanted() === true, "feetPlanted on horizontal moving platform");
+            this.tapJump();
+            this.step(2);
+            check(api.player.body.velocity.y < -100, "jump off horizontal platform vy " + api.player.body.velocity.y);
+            check(!window.VertiXe.movingPlatforms.standingOnAny(api.player), "jump releases moving-platform glue");
+            this.pressKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
+          }
+          if (lift) {
+            this.step(20);
+            const deck = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "y" && plat.zone === lift.zone; })[0];
+            stand(deck.x, deck.top - cfg.PLAYER_SIZE / 2);
+            this.step(8);
+            const liveDeck = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "y" && plat.zone === lift.zone; })[0];
+            stand(liveDeck.x, liveDeck.top - cfg.PLAYER_SIZE / 2);
+            this.step(4);
+            check(!!window.VertiXe.movingPlatforms.standingOnAny(api.player), "standingOnAny on vertical platform");
+            check(api.feetPlanted() === true, "feetPlanted on vertical moving platform");
+            this.pressKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
+            this.tapJump();
+            this.step(2);
+            check(api.player.body.velocity.y < -100, "jump off vertical platform vy " + api.player.body.velocity.y);
+            this.pressKey(Phaser.Input.Keyboard.KeyCodes.SPACE, false);
+          }
+          check(this.bootFloor(6), "ratchet rack boot");
+          const upgrade = api.cabinets.filter(function (cab) { return cab.getData("kind") === "upgrade" && !cab.getData("opened"); })[0];
+          check(!!upgrade, "upgrade cabinet");
+          if (upgrade) {
+            api.openCabinet(upgrade);
+          }
+          api.grantRatchet();
+          check(api.hasRatchet === true, "ratchet equipped");
+          const rack = F.snapshot().rack;
+          const kinds = [
+            { kind: "fists", group: "melee" },
+            { kind: "ooze", group: "melee" },
+            { kind: "flail", group: "melee" },
+            { kind: "cube", group: "gun" },
+            { kind: "plasma", group: "gun" },
+            { kind: "wave", group: "gun" },
+            { kind: "rhombus", group: "gun" }
+          ];
+          for (let i = 0; i < kinds.length; i += 1) {
+            const spec = kinds[i];
+            const item = rack.filter(function (row) { return row.kind === spec.kind; })[0];
+            check(!!item, "rack item " + spec.kind);
+            if (!item) {
+              continue;
+            }
+            stand(item.x - 18, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            api.facing = 1;
+            api.startRatchetSwing(0);
+            const snap = F.snapshot();
+            if (spec.group === "melee") {
+              check(snap.melee === spec.kind, "ratchet equips melee " + spec.kind + " got " + snap.melee);
+            } else {
+              check(snap.gun === spec.kind, "ratchet equips gun " + spec.kind + " got " + snap.gun);
+            }
+          }
+          check(this.bootFloor(6), "plain punch rack boot");
+          const plain = F.snapshot().rack.filter(function (item) { return item.kind === "flail"; })[0];
+          stand(plain.x - 18, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+          api.facing = 1;
+          api.startPunch();
+          check(api.hasFlail === true && F.snapshot().melee === "flail", "plain punch equips flail");
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(6), "P2 platform boot");
+          const p2plats = window.VertiXe.movingPlatforms.list();
+          const p2ride = p2plats.filter(function (plat) { return plat.axis === "x"; })[0];
+          if (p2ride && Coop.partner()) {
+            Coop.partner().setPosition(p2ride.x, p2ride.top - cfg.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(p2ride.x, p2ride.top - cfg.PLAYER_SIZE / 2);
+              Coop.partner().body.setVelocity(0, 0);
+            }
+            this.step(8);
+            const p2live = window.VertiXe.movingPlatforms.list().filter(function (plat) { return plat.axis === "x" && plat.zone === p2ride.zone; })[0];
+            Coop.partner().setPosition(p2live.x, p2live.top - cfg.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(p2live.x, p2live.top - cfg.PLAYER_SIZE / 2);
+            }
+            this.step(4);
+            check(!!window.VertiXe.movingPlatforms.standingOnAny(Coop.partner()), "P2 standingOnAny");
+            Coop.setTestInput({ left: false, right: false, jumpDown: true, jumpEdge: true, punchDown: false, punchEdge: false, fireDown: false });
+            this.step(2);
+            check(Coop.debug().p2Vy < -100, "P2 jump off moving platform " + Coop.debug().p2Vy);
+          }
+          const p2rack = F.snapshot().rack.filter(function (item) { return item.kind === "ooze"; })[0];
+          if (p2rack && Coop.partner()) {
+            Coop.partner().setPosition(p2rack.x - 18, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            if (Coop.partner().body) {
+              Coop.partner().body.reset(p2rack.x - 18, cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2);
+            }
+            let p2Got = "";
+            const p2Hit = F.tryRackFor(Coop.partner(), 1, function (group, kind) {
+              p2Got = kind;
+            });
+            check(p2Hit && p2Got === "ooze", "P2 tryRackFor equips ooze, got " + p2Got);
+          }
+          Coop.setMode("1p");
+          check(this.bootFloor(1), "enemy stall boot");
+          this.step(320);
+          let stalled = 0;
+          let liveCount = 0;
+          for (let n = 0; n < 45; n += 1) {
+            this.step(2);
+            const list = api.rookies || [];
+            for (let i = 0; i < list.length; i += 1) {
+              const rookie = list[i];
+              if (!rookie || rookie.state !== "live" || !rookie.sprite || !rookie.sprite.body) {
+                continue;
+              }
+              liveCount += 1;
+              const held = rookie.stun > 0 || rookie.hitPush > 0 || rookie.attack === "charge" || rookie.attack === "swing" || rookie.attack === "dashPause" || api.checkpointSafeMs > 0;
+              if (!held && Math.abs(rookie.sprite.body.velocity.x) < 1) {
+                stalled += 1;
+              }
+            }
+          }
+          check(liveCount > 0, "live enemies present");
+          check(stalled < 12, "enemies stalled at vx 0 too often (" + stalled + ")");
+          const sample = (api.rookies || []).filter(function (rookie) { return rookie.state === "live" && rookie.kind !== "power" && rookie.kind !== "power-junior"; })[0];
+          if (sample && sample.sprite && sample.sprite.body) {
+            sample.sprite.y -= 4;
+            if (sample.sprite.body.updateFromGameObject) {
+              sample.sprite.body.updateFromGameObject();
+            }
+            sample.stun = 0;
+            sample.hitPush = 0;
+            this.step(8);
+            check(Math.abs(sample.sprite.body.velocity.x) > 1 || sample.stun > 0 || api.checkpointSafeMs > 0, "enemy recovered from off-ground flicker vx " + sample.sprite.body.velocity.x);
+          }
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } catch (err) {
+          fail.push(String(err && err.message ? err.message : err));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Coop.setMode("1p");
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
       auditFloor6Proving: function () {
         const fail = [];
         const check = function (cond, msg) {
@@ -5629,6 +5816,9 @@
           check(P.hatP1() === "none" && P.hatP2() === "none", "fresh hats");
           this.goTitle();
           this.step(16);
+          for (let wait = 0; wait < 40 && !(window.VertiXe.title && window.VertiXe.title.titleUi && this.game.scene.getScene("Title") && this.game.scene.getScene("Title").scene.isActive()); wait += 1) {
+            this.step(2);
+          }
           this.showTitleMode(null, "cosmetics");
           this.step(4);
           const title = this.game.scene.getScene("Title");
@@ -5640,22 +5830,33 @@
           this.showTitleMode(null, "menu");
           this.step(4);
           Cos.resetTitleSecrets();
-          Cos.onHoleClick(title);
-          Cos.onHoleClick(title);
-          Cos.onHoleClick(title);
-          check(Cos.isUnlocked("henfish-ears"), "triple hole click unlocks henfish-ears");
-          Cos.onLogoClick(title);
-          Cos.onLogoClick(title);
-          Cos.onLogoClick(title);
-          Cos.onLogoClick(title);
-          Cos.onLogoClick(title);
-          check(Cos.isUnlocked("tophat"), "5 logo clicks unlock tophat");
+          const hole = title.children.getByName("title-hole");
+          const logoHit = title.children.getByName("title-logo-hit");
+          check(!!hole, "title hole");
+          check(!!logoHit && logoHit.width === 620 && logoHit.height === 112, "logo hit covers VERTIXE " + (logoHit && logoHit.width) + "x" + (logoHit && logoHit.height));
+          const viewW = window.VertiXe.config.VIEW_WIDTH;
+          const logoLeft = (viewW / 2) - 287;
+          const logoRight = (viewW / 2) + 287;
+          check(logoHit.x - logoHit.width / 2 <= logoLeft && logoHit.x + logoHit.width / 2 >= logoRight, "logo hit reaches outer VERTIXE edges");
+          const tap = { wasTouch: false, button: 0 };
+          hole.emit("pointerdown", tap);
+          hole.emit("pointerdown", tap);
+          hole.emit("pointerdown", tap);
+          check(Cos.isUnlocked("henfish-ears"), "triple hole pointerdown unlocks henfish-ears");
+          logoHit.emit("pointerdown", tap);
+          logoHit.emit("pointerdown", tap);
+          logoHit.emit("pointerdown", tap);
+          logoHit.emit("pointerdown", tap);
+          logoHit.emit("pointerdown", tap);
+          check(Cos.isUnlocked("tophat"), "5 logo pointerdown clicks unlock tophat");
           this.showTitleMode(null, "cosmetics");
           this.step(2);
-          Cos.onBannerClick(title);
-          Cos.onBannerClick(title);
-          Cos.onBannerClick(title);
-          check(Cos.isUnlocked("party-polkadots"), "3 cosmetics banner clicks unlock party-polkadots");
+          const banner = title.children.getByName("cosmetics-heading");
+          check(!!banner, "cosmetics banner");
+          banner.emit("pointerdown", tap);
+          banner.emit("pointerdown", tap);
+          banner.emit("pointerdown", tap);
+          check(Cos.isUnlocked("party-polkadots"), "3 cosmetics banner pointerdown clicks unlock party-polkadots");
           P.debugReset();
           Cos.resetTitleSecrets();
           check(this.bootFloor(1), "floor 1 run 1 boot");
@@ -5664,6 +5865,9 @@
           this.finish();
           this.step(6);
           check(Cos.isUnlocked("sunny-day"), "clearing Floor 1 unlocks sunny-day");
+          const clearToast = this.game.scene.getScene("Play").children.getByName("cosmetic-toast");
+          check(!!clearToast && String(clearToast.text).indexOf("NEW COSMETIC:") === 0, "floor-clear cosmetic toast");
+          check(clearToast && clearToast.depth >= 200, "toast sits above the results overlay");
           check(Cos.floorCosmeticEarned(), "floor clear sets the 1-per-run cap");
           check(!Cos.boxSpawned("boing-boing"), "second cosmetic cannot spawn in the same run");
           Cos.onFloorClear(this.game.scene.getScene("Play"), 1);
@@ -5680,6 +5884,52 @@
             this.step(6);
           }
           check(Cos.isUnlocked("boing-boing"), "touching the Floor 1 hat box unlocks boing-boing");
+          const spots = Cos.BOX_SPOTS || {};
+          let spotCount = 0;
+          const cfg = window.VertiXe.config;
+          for (let floor = 1; floor <= 6; floor += 1) {
+            const list = spots[floor] || [];
+            check(this.bootFloor(floor), "box spot boot floor " + floor);
+            const solids = api.solids || [];
+            for (let s = 0; s < list.length; s += 1) {
+              const spot = list[s];
+              spotCount += 1;
+              const top = cfg.GROUND_TOP - spot.rise;
+              const boxY = top - 22;
+              check(spot.rise > 0 && spot.rise <= 100, spot.id + " rise " + spot.rise);
+              let footing = false;
+              let buried = false;
+              for (let i = 0; i < solids.length; i += 1) {
+                const solid = solids[i];
+                if (!solid) {
+                  continue;
+                }
+                if (spot.x >= solid.x && spot.x <= solid.x + solid.w && Math.abs(solid.y - top) <= 4) {
+                  footing = true;
+                }
+                const solidH = solid.h || 22;
+                if (spot.x > solid.x && spot.x < solid.x + solid.w && boxY > solid.y && boxY < solid.y + solidH && Math.abs(solid.y - top) > 4) {
+                  buried = true;
+                }
+              }
+              check(footing, spot.id + " has footing at x " + spot.x + " top " + top);
+              check(!buried, spot.id + " is buried in a solid");
+            }
+          }
+          check(spotCount === 7, "expected 7 BOX_SPOTS, got " + spotCount);
+          P.debugReset();
+          Cos.debugUnlock("sunny-day");
+          check(this.bootFloor(1), "42px pickup boot");
+          const nearBoxes = Cos.boxes();
+          check(nearBoxes.length >= 1, "boing-boing box for 42px pickup");
+          if (nearBoxes[0] && api.player) {
+            api.player.setPosition(nearBoxes[0].x + 40, nearBoxes[0].y);
+            if (api.player.body) {
+              api.player.body.reset(nearBoxes[0].x + 40, nearBoxes[0].y);
+            }
+            this.step(6);
+          }
+          check(Cos.isUnlocked("boing-boing"), "touchesBox collects within 42px");
           P.debugReset();
           check(Cos.debugUnlock("tophat"), "debug unlock tophat");
           check(Cos.debugUnlock("sunny-day"), "debug unlock sunny-day");
