@@ -2492,6 +2492,7 @@
       airDir: 1,
       leftGround: false,
       hopLock: 0,
+      airGraceMs: 0,
       takeoffFeet: 0,
       state: "live",
       wait: 0,
@@ -8072,6 +8073,9 @@
       return;
     }
     const grounded = rookieGrounded(sprite);
+    if (grounded) {
+      rookie.airGraceMs = 0;
+    }
     if (!rookie.dir) {
       rookie.dir = 1;
     }
@@ -8152,9 +8156,15 @@
     } else if (rookie.air && grounded && !rookie.leftGround) {
       sprite.setVelocityX(rookie.airDir * speed);
     } else if (!grounded) {
-      // Brief off-ground flickers used to freeze live enemies at vx = 0.
-      // Keep the current heading so a one-frame footing miss cannot stall them.
-      sprite.setVelocityX((rookie.dir || 1) * speed);
+      // Keep hop/air branches above. For a one-frame footing flicker, hold
+      // the current vx briefly if the body is still over the platform.
+      rookie.airGraceMs = (rookie.airGraceMs || 0) + delta;
+      const dir = rookie.dir || 1;
+      const behindX = sprite.x + dir * (ROOKIE_SIZE / 2 - 6);
+      const stillOver = sprite.body && hasFooting(behindX, sprite.body.bottom);
+      if (!(rookie.airGraceMs <= 80 && stillOver)) {
+        sprite.setVelocityX(0);
+      }
     } else if (rookie.kind === "power" || rookie.kind === "power-junior") {
       steerPowerRookie(rookie, delta);
     } else if (rookie.mode === "chase") {
@@ -8196,8 +8206,10 @@
         // Leave stuckMs alone. A hop that does not reach a new level
         // still counts toward giving up and patrolling.
       } else {
+        // Stop at the ledge. Creep used to walk them off while stuckMs built.
+        sprite.setVelocityX(0);
         rookie.stuckMs += delta;
-        if (rookie.stuckMs >= ROOKIE_STUCK_MS) {
+        if (rookie.stuckMs >= 250) {
           rookie.gaveUp = true;
           rookie.gaveUpFeet = player && player.body ? player.body.bottom : sprite.body.bottom;
           rookie.mode = "patrol";
@@ -8205,9 +8217,6 @@
           rookie.dir = -(rookie.dir || 1);
           rookie.turnLock = 220;
           sprite.setVelocityX(rookie.dir * BASE_RUN_SPEED * ROOKIE_PATROL_SPEED);
-        } else {
-          // Keep a little motion while deciding, then flip if the stall lasts.
-          sprite.setVelocityX((rookie.dir || 1) * speed * 0.35);
         }
       }
     } else {
@@ -8221,15 +8230,26 @@
       const edge = !hasFooting(probeX, sprite.body.bottom) || blockedAhead(sprite, dir) || spikeAhead(sprite, dir);
       const backX = sprite.x - dir * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
       const backEdge = !hasFooting(backX, sprite.body.bottom) || blockedAhead(sprite, -dir) || spikeAhead(sprite, -dir);
-      if (edge && rookie.turnLock <= 0) {
-        rookie.dir = -dir;
-        rookie.turnLock = 200;
-      } else if (edge && backEdge) {
+      if (edge && backEdge) {
+        // Both sides blocked: keep the existing double-edge flip.
         rookie.dir = -dir;
         rookie.turnLock = 200;
         rookie.stuckMs = 0;
+      } else if (edge) {
+        // A one-sided ledge always turns, even while turnLock is running.
+        rookie.dir = -dir;
+        rookie.turnLock = 200;
       }
-      sprite.setVelocityX((rookie.dir || 1) * speed);
+      const face = rookie.dir || 1;
+      const faceX = sprite.x + face * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const faceEdge = !hasFooting(faceX, sprite.body.bottom) || blockedAhead(sprite, face) || spikeAhead(sprite, face);
+      const backFaceX = sprite.x - face * (ROOKIE_SIZE / 2 + LEDGE_LOOK);
+      const backFaceEdge = !hasFooting(backFaceX, sprite.body.bottom) || blockedAhead(sprite, -face) || spikeAhead(sprite, -face);
+      if (faceEdge && !backFaceEdge) {
+        sprite.setVelocityX(0);
+      } else {
+        sprite.setVelocityX(face * speed);
+      }
     }
     const moving = grounded && Math.abs(sprite.body.velocity.x) > 10;
     let bob = 0;

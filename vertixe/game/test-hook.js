@@ -5962,6 +5962,127 @@
         }
         return { ok: fail.length === 0, failures: fail };
       },
+      auditEnemyPatrol: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const cfg = window.VertiXe.config;
+        const Coop = window.VertiXe.coop;
+        const park = function () {
+          if (!api.player) {
+            return;
+          }
+          const x = Math.max(80, (api.WORLD_WIDTH || 960) - 90);
+          const y = cfg.GROUND_TOP - cfg.PLAYER_SIZE / 2;
+          api.player.setPosition(x, y);
+          if (api.player.body) {
+            api.player.body.reset(x, y);
+            api.player.body.setVelocity(0, 0);
+          }
+          api.health = api.MAX_HEALTH;
+          api.invincibleTimer = 60000;
+        };
+        const spawnPlatform = function (rookie) {
+          const solids = api.solids || [];
+          const feet = rookie.sprite && rookie.sprite.body ? rookie.sprite.body.bottom : (rookie.spawnY + cfg.ROOKIE_SIZE / 2);
+          const x = rookie.sprite ? rookie.sprite.x : rookie.spawnX;
+          let best = null;
+          for (let i = 0; i < solids.length; i += 1) {
+            const solid = solids[i];
+            if (!solid || solid.arena) {
+              continue;
+            }
+            if (x < solid.x - 2 || x > solid.x + solid.w + 2) {
+              continue;
+            }
+            if (Math.abs(solid.y - feet) > 12) {
+              continue;
+            }
+            if (!best || solid.w < best.w) {
+              best = solid;
+            }
+          }
+          return best;
+        };
+        try {
+          window.localStorage.clear();
+          if (Coop && Coop.setMode) {
+            Coop.setMode("1p");
+          }
+          for (let floor = 1; floor <= 6; floor += 1) {
+            check(this.bootFloor(floor), "floor " + floor + " boot");
+            park();
+            this.step(4);
+            park();
+            const start = [];
+            const list0 = api.rookies || [];
+            for (let i = 0; i < list0.length; i += 1) {
+              const rookie = list0[i];
+              if (!rookie || rookie.state !== "live" || !rookie.sprite || !rookie.sprite.body) {
+                continue;
+              }
+              const plat = spawnPlatform(rookie);
+              check(!!plat, "floor " + floor + " spawn platform for x " + Math.round(rookie.spawnX));
+              start.push({
+                rookie: rookie,
+                plat: plat,
+                spawnFeet: rookie.sprite.body.bottom,
+                samples: 0,
+                moving: 0,
+                leftPlat: false,
+                dropped: false
+              });
+            }
+            check(start.length > 0, "floor " + floor + " live rookies");
+            const frames = 20 * 60;
+            for (let n = 0; n < frames; n += 2) {
+              park();
+              this.step(2);
+              for (let i = 0; i < start.length; i += 1) {
+                const row = start[i];
+                const rookie = row.rookie;
+                if (!rookie || rookie.state !== "live" || !rookie.sprite || !rookie.sprite.body) {
+                  row.dropped = true;
+                  continue;
+                }
+                const feet = rookie.sprite.body.bottom;
+                if (row.plat && (rookie.sprite.x < row.plat.x || rookie.sprite.x > row.plat.x + row.plat.w)) {
+                  row.leftPlat = true;
+                }
+                if (feet > row.spawnFeet + 8) {
+                  row.dropped = true;
+                }
+                const held = rookie.stun > 0 || rookie.hitPush > 0 || rookie.safeHold ||
+                  rookie.attack === "charge" || rookie.attack === "swing" || rookie.attack === "dashPause";
+                if (!held) {
+                  row.samples += 1;
+                  if (Math.abs(rookie.sprite.body.velocity.x) > 10) {
+                    row.moving += 1;
+                  }
+                }
+              }
+            }
+            for (let i = 0; i < start.length; i += 1) {
+              const row = start[i];
+              const tag = "floor " + floor + " rookie@" + Math.round(row.rookie.spawnX);
+              check(!row.leftPlat, tag + " left spawn platform x-range");
+              check(!row.dropped, tag + " dropped below spawn feet");
+              const ratio = row.samples ? row.moving / row.samples : 0;
+              check(row.samples > 0 && ratio >= 0.6, tag + " frozen (|vx|>10 on " + Math.round(ratio * 100) + "% of samples)");
+            }
+          }
+        } catch (err) {
+          fail.push(String(err && err.message ? err.message : err));
+        } finally {
+          if (Coop && Coop.setMode) {
+            Coop.setMode("1p");
+          }
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
       auditAll: async function () {
         const names = Object.keys(this).filter(function (name) {
           return name.indexOf("audit") === 0 && name !== "auditAll";
