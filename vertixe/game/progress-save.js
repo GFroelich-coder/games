@@ -29,7 +29,77 @@
     for (f = 1; f <= 6; f += 1) {
       floors[String(f)] = blankFloor();
     }
-    return { version: 1, shake: true, gold: false, sibling: "vertixe", floors: floors };
+    return {
+      version: 1,
+      shake: true,
+      gold: false,
+      sibling: "vertixe",
+      cosmeticsUnlocked: [],
+      hatP1: "none",
+      hatP2: "none",
+      floors: floors
+    };
+  }
+
+  var COSMETIC_IDS = {
+    none: true,
+    tophat: true,
+    "henfish-ears": true,
+    "boing-boing": true,
+    aliens: true,
+    "sunny-day": true,
+    "party-polkadots": true,
+    "party-lightning": true,
+    "party-half": true,
+    "beep-boop": true,
+    santa: true,
+    "let-there-be-light": true,
+    bulbz: true,
+    "disco-hair": true,
+    "disco-ball": true,
+    "dropped-it": true,
+    hot: true,
+    "cock-a-doodle-doo": true,
+    "one-hair": true,
+    "cool-hair": true,
+    "gordan-bloxxy": true,
+    "stix-brows": true,
+    "poorly-drawn": true,
+    ouch: true
+  };
+
+  function copyCosmetics(src) {
+    var seen = {};
+    var out = [];
+    var list = src && src.cosmeticsUnlocked ? src.cosmeticsUnlocked : [];
+    var i;
+    if (!list || typeof list.length !== "number") {
+      return out;
+    }
+    for (i = 0; i < list.length; i += 1) {
+      var id = list[i];
+      if (typeof id === "string" && COSMETIC_IDS[id] && id !== "none" && !seen[id]) {
+        seen[id] = true;
+        out.push(id);
+      }
+    }
+    return out;
+  }
+
+  function hatAllowed(id, unlocked) {
+    if (!id || id === "none") {
+      return "none";
+    }
+    if (!COSMETIC_IDS[id]) {
+      return "none";
+    }
+    var i;
+    for (i = 0; i < unlocked.length; i += 1) {
+      if (unlocked[i] === id) {
+        return id;
+      }
+    }
+    return "none";
   }
 
   function copyFloor(src) {
@@ -95,6 +165,9 @@
       data.gold = false;
     }
     data.sibling = siblingAllowed(raw.sibling, data) ? raw.sibling : "vertixe";
+    data.cosmeticsUnlocked = copyCosmetics(raw);
+    data.hatP1 = hatAllowed(raw.hatP1, data.cosmeticsUnlocked);
+    data.hatP2 = hatAllowed(raw.hatP2, data.cosmeticsUnlocked);
     return data;
   }
 
@@ -274,6 +347,47 @@
       data.sibling = siblingAllowed(id, data) ? id : "vertixe";
       persist();
       return data.sibling;
+    },
+    cosmeticsUnlocked: function () {
+      return (ensure().cosmeticsUnlocked || []).slice();
+    },
+    unlockCosmetic: function (id) {
+      var data = ensure();
+      if (!id || id === "none" || !COSMETIC_IDS[id]) {
+        return false;
+      }
+      var list = data.cosmeticsUnlocked || [];
+      var i;
+      for (i = 0; i < list.length; i += 1) {
+        if (list[i] === id) {
+          return false;
+        }
+      }
+      list.push(id);
+      data.cosmeticsUnlocked = list;
+      persist();
+      return true;
+    },
+    hatP1: function () {
+      var data = ensure();
+      data.hatP1 = hatAllowed(data.hatP1, data.cosmeticsUnlocked || []);
+      return data.hatP1;
+    },
+    hatP2: function () {
+      var data = ensure();
+      data.hatP2 = hatAllowed(data.hatP2, data.cosmeticsUnlocked || []);
+      return data.hatP2;
+    },
+    setHat: function (who, id) {
+      var data = ensure();
+      var next = hatAllowed(id, data.cosmeticsUnlocked || []);
+      if (who === 2 || who === "p2") {
+        data.hatP2 = next;
+      } else {
+        data.hatP1 = next;
+      }
+      persist();
+      return next;
     },
     totalScore: function () {
       var data = ensure();

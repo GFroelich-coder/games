@@ -337,6 +337,9 @@
   function boot(scene) {
     resetLive();
     if (!active() || !scene || !bridge) {
+      if (VX.cosmetics && VX.cosmetics.clearLiveHats) {
+        VX.cosmetics.clearLiveHats();
+      }
       return;
     }
     if (session.p1 && VX.progress && VX.progress.setSibling) {
@@ -370,10 +373,17 @@
     pendingEdges = { jump: false, punch: false };
     sampledGuest = null;
     if (session.mode === "host" && VX.netCoop) {
-      VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2 });
+      var hats = VX.cosmetics && VX.cosmetics.packHats ? VX.cosmetics.packHats() : { hatP1: "none", hatP2: "none" };
+      VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2, hatP1: hats.hatP1, hatP2: hats.hatP2 });
     }
     if (session.mode === "join" && VX.netCoop) {
-      VX.netCoop.send({ t: "ready", floor: bridge.floor ? bridge.floor() : 1 });
+      var guestHat = VX.progress && VX.progress.hatP1 ? VX.progress.hatP1() : "none";
+      VX.netCoop.send({ t: "ready", floor: bridge.floor ? bridge.floor() : 1, hat: guestHat });
+    }
+    if (session.mode === "host" && VX.cosmetics && VX.cosmetics.setLiveHats && VX.progress) {
+      VX.cosmetics.setLiveHats(VX.progress.hatP1(), VX.progress.hatP2());
+    } else if (session.mode === "local" && VX.cosmetics && VX.cosmetics.clearLiveHats) {
+      VX.cosmetics.clearLiveHats();
     }
   }
 
@@ -1081,11 +1091,13 @@
     p2.left.setAlpha(p2.sprite.alpha);
     p2.right.setAlpha(p2.sprite.alpha);
     if (p2.tag) {
-      p2.tag.setPosition(p2.sprite.x, p2.sprite.y - size / 2 - 6);
+      var p2HatLift = (VX.cosmetics && VX.cosmetics.hatOf && VX.cosmetics.hatOf(2) !== "none") ? 16 : 0;
+      p2.tag.setPosition(p2.sprite.x, p2.sprite.y - size / 2 - 6 - p2HatLift);
     }
     var p1 = p1Sprite();
     if (live.p1Tag && p1) {
-      live.p1Tag.setPosition(p1.x, p1.y - size / 2 - 6);
+      var hatLift = (VX.cosmetics && VX.cosmetics.hatOf && VX.cosmetics.hatOf(1) !== "none") ? 16 : 0;
+      live.p1Tag.setPosition(p1.x, p1.y - size / 2 - 6 - hatLift);
     }
     if (p2.bubble && p2.downed) {
       p2.bubble.setPosition(p2.sprite.x, p2.sprite.y);
@@ -1653,7 +1665,9 @@
       rookies: world.rookies || [],
       score1: bridge.p1Score ? bridge.p1Score() : 0,
       sib1: session.p1,
-      sib2: session.p2
+      sib2: session.p2,
+      hatP1: VX.cosmetics && VX.cosmetics.hatOf ? VX.cosmetics.hatOf(1) : "none",
+      hatP2: VX.cosmetics && VX.cosmetics.hatOf ? VX.cosmetics.hatOf(2) : "none"
     };
   }
 
@@ -1664,6 +1678,9 @@
     guestSnap = snap;
     if (snap.sib1 || snap.sib2) {
       setSiblings(snap.sib1 || session.p1, snap.sib2 || session.p2);
+    }
+    if (VX.cosmetics && VX.cosmetics.setLiveHats && (snap.hatP1 || snap.hatP2)) {
+      VX.cosmetics.setLiveHats(snap.hatP1 || "none", snap.hatP2 || "none");
     }
     var p1 = p1Sprite();
     if (p1 && snap.p1) {
@@ -1776,8 +1793,15 @@
         };
       } else if (pack.t === "ready" && hostView()) {
         guestReady = true;
+        if (pack.hat && VX.cosmetics && VX.cosmetics.setLiveHats) {
+          var hostHats = VX.cosmetics.packHats ? VX.cosmetics.packHats() : { hatP1: "none", hatP2: "none" };
+          VX.cosmetics.setLiveHats(hostHats.hatP1, pack.hat);
+        }
       } else if (pack.t === "start" && guestView() && bridge.startFloor) {
         setSiblings(pack.p1 || session.p1, pack.p2 || session.p2);
+        if (VX.cosmetics && VX.cosmetics.setLiveHats) {
+          VX.cosmetics.setLiveHats(pack.hatP1 || "none", pack.hatP2 || "none");
+        }
         if (!bridge.floor || bridge.floor() !== (pack.floor || 1) || !live) {
           bridge.startFloor(pack.floor || 1);
         }
@@ -1802,7 +1826,8 @@
         startRetry += 50;
         if (startRetry >= 200) {
           startRetry = 0;
-          VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2 });
+          var retryHats = VX.cosmetics && VX.cosmetics.packHats ? VX.cosmetics.packHats() : { hatP1: "none", hatP2: "none" };
+          VX.netCoop.send({ t: "start", floor: bridge.floor ? bridge.floor() : 1, p1: session.p1, p2: session.p2, hatP1: retryHats.hatP1, hatP2: retryHats.hatP2 });
         }
       }
     }
@@ -2052,6 +2077,7 @@
     partner: p2Sprite,
     p1Downed: function () { return !!(live && live.p1Downed); },
     p2Downed: function () { return !!(live && live.p2.downed); },
+    p2Facing: function () { return live && live.p2 ? (live.p2.facing < 0 ? -1 : 1) : 1; },
     bothDown: bothDown,
     skipOpenedCabinet: skipOpenedCabinet,
     onP1Cabinet: onP1Cabinet,

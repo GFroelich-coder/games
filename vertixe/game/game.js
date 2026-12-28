@@ -24,7 +24,7 @@
 
   // Shared modules. config, audio, textures, floors 4 through 6, the test hook, and title load first.
   const VX = window.VertiXe;
-  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || !VX.siblings || !VX.coop || !VX.netCoop || typeof VX.installTestHook !== "function") {
+  if (!VX || !VX.config || !VX.audio || !VX.textures || !VX.fx || !VX.floor4 || !VX.floor5 || !VX.floor6 || !VX.title || !VX.siblings || !VX.coop || !VX.netCoop || !VX.cosmetics || typeof VX.installTestHook !== "function") {
     var missing = document.createElement("p");
     missing.className = "miss";
     missing.textContent = "The game files did not load. Reload the page.";
@@ -12403,7 +12403,8 @@
     solids: function () { return SOLIDS; },
     scene: function () { return player && player.scene; },
     player: function () { return player; },
-    fists: function () { return [leftFist, rightFist]; }
+    fists: function () { return [leftFist, rightFist]; },
+    facing: function () { return facing; }
   });
 
   installTestHook();

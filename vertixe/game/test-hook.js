@@ -5585,6 +5585,133 @@
         }
         return { ok: fail.length === 0, failures: fail };
       },
+      auditCosmetics: function () {
+        const fail = [];
+        const check = function (cond, msg) {
+          if (!cond) {
+            fail.push(msg);
+          }
+        };
+        const errors = [];
+        const pageErrors = [];
+        const origErr = console.error;
+        const onPage = function (event) {
+          pageErrors.push(String(event && event.message ? event.message : event));
+        };
+        console.error = function () {
+          errors.push(Array.prototype.join.call(arguments, " "));
+          return origErr.apply(console, arguments);
+        };
+        window.addEventListener("error", onPage);
+        const P = window.VertiXe.progress;
+        const Cos = window.VertiXe.cosmetics;
+        const Coop = window.VertiXe.coop;
+        try {
+          check(!!Cos, "cosmetics module missing");
+          const ids = Cos.GRID_IDS || [];
+          check(ids.length === 24, "expected 24 slots, got " + ids.length);
+          check(ids[0] === "none", "none should be first");
+          const want = [
+            "none", "tophat", "henfish-ears", "boing-boing", "aliens", "sunny-day",
+            "party-polkadots", "party-lightning", "party-half", "beep-boop", "santa",
+            "let-there-be-light", "bulbz", "disco-hair", "disco-ball", "dropped-it",
+            "hot", "cock-a-doodle-doo", "one-hair", "cool-hair", "gordan-bloxxy",
+            "stix-brows", "poorly-drawn", "ouch"
+          ];
+          for (let i = 0; i < want.length; i += 1) {
+            check(Cos.known(want[i]), "missing cosmetic " + want[i]);
+          }
+          P.forceMemory(false);
+          P.debugReset();
+          Coop.setMode("1p");
+          check(P.cosmeticsUnlocked().length === 0, "fresh save should start with 0 cosmetics");
+          check(Cos.unlockedCount() === 0, "unlocked count " + Cos.unlockedCount());
+          check(P.hatP1() === "none" && P.hatP2() === "none", "fresh hats");
+          this.goTitle();
+          this.step(16);
+          this.showTitleMode(null, "cosmetics");
+          this.step(4);
+          const title = this.game.scene.getScene("Title");
+          const mystery = title.children.getByName("cosmetics-mystery-tophat");
+          check(!!mystery && mystery.visible && mystery.text === "???", "locked tophat silhouette");
+          const lockedHint = Cos.hintFor("tophat");
+          check(lockedHint === "Title screen secret", "tophat hint " + lockedHint);
+          check(Cos.hintFor("boing-boing").indexOf("Unlock previous first") >= 0, "chain hint before sunny-day");
+          this.showTitleMode(null, "menu");
+          this.step(4);
+          Cos.resetTitleSecrets();
+          Cos.onHoleClick(title);
+          Cos.onHoleClick(title);
+          Cos.onHoleClick(title);
+          check(Cos.isUnlocked("henfish-ears"), "triple hole click unlocks henfish-ears");
+          Cos.onLogoClick(title);
+          Cos.onLogoClick(title);
+          Cos.onLogoClick(title);
+          Cos.onLogoClick(title);
+          Cos.onLogoClick(title);
+          check(Cos.isUnlocked("tophat"), "5 logo clicks unlock tophat");
+          this.showTitleMode(null, "cosmetics");
+          this.step(2);
+          Cos.onBannerClick(title);
+          Cos.onBannerClick(title);
+          Cos.onBannerClick(title);
+          check(Cos.isUnlocked("party-polkadots"), "3 cosmetics banner clicks unlock party-polkadots");
+          P.debugReset();
+          Cos.resetTitleSecrets();
+          check(this.bootFloor(1), "floor 1 run 1 boot");
+          check(!Cos.boxSpawned("boing-boing"), "boing-boing must not spawn on first Floor 1 run");
+          check(!Cos.isUnlocked("boing-boing"), "boing-boing stays locked on first run");
+          this.finish();
+          this.step(6);
+          check(Cos.isUnlocked("sunny-day"), "clearing Floor 1 unlocks sunny-day");
+          check(Cos.floorCosmeticEarned(), "floor clear sets the 1-per-run cap");
+          check(!Cos.boxSpawned("boing-boing"), "second cosmetic cannot spawn in the same run");
+          Cos.onFloorClear(this.game.scene.getScene("Play"), 1);
+          check(!Cos.isUnlocked("boing-boing"), "second cosmetic stays locked in the same run");
+          check(this.bootFloor(1), "floor 1 run 2 boot");
+          check(Cos.boxSpawned("boing-boing"), "boing-boing spawns on Floor 1 run 2");
+          const boxes = Cos.boxes();
+          check(boxes.length >= 1, "hat box list");
+          if (boxes[0] && api.player) {
+            api.player.setPosition(boxes[0].x, boxes[0].y);
+            if (api.player.body) {
+              api.player.body.reset(boxes[0].x, boxes[0].y);
+            }
+            this.step(6);
+          }
+          check(Cos.isUnlocked("boing-boing"), "touching the Floor 1 hat box unlocks boing-boing");
+          P.debugReset();
+          check(Cos.debugUnlock("tophat"), "debug unlock tophat");
+          check(Cos.debugUnlock("sunny-day"), "debug unlock sunny-day");
+          check(P.setHat(1, "tophat") === "tophat", "equip P1 tophat");
+          check(P.setHat(2, "sunny-day") === "sunny-day", "equip P2 sunny-day");
+          P.reload();
+          check(P.hatP1() === "tophat" && P.hatP2() === "sunny-day", "hats persist through reload");
+          check(P.setHat(1, "santa") === "none", "locked hat falls back to none");
+          P.setHat(1, "tophat");
+          P.setHat(2, "sunny-day");
+          Coop.setMode("local");
+          Coop.setSiblings("vertixe", "blockster");
+          check(this.bootFloor(1), "2P hat render boot");
+          this.step(4);
+          const play = this.game.scene.getScene("Play");
+          const hat1 = play.children.getByName("hat-p1");
+          const hat2 = play.children.getByName("hat-p2");
+          check(!!hat1 && hat1.visible, "P1 hat renders");
+          check(!!hat2 && hat2.visible, "P2 hat renders");
+          check(errors.length === 0, "console errors: " + errors.join(" | "));
+          check(pageErrors.length === 0, "page errors: " + pageErrors.join(" | "));
+        } catch (err) {
+          fail.push(String(err && err.message ? err.message : err));
+        } finally {
+          console.error = origErr;
+          window.removeEventListener("error", onPage);
+          Coop.setMode("1p");
+          P.forceMemory(false);
+          P.debugReset();
+        }
+        return { ok: fail.length === 0, failures: fail };
+      },
       auditAll: async function () {
         const names = Object.keys(this).filter(function (name) {
           return name.indexOf("audit") === 0 && name !== "auditAll";

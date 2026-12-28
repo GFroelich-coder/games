@@ -791,6 +791,10 @@
     } else if (name === "coin") {
       tone({ type: "square", from: 880, to: 1320, dur: 0.06, vol: v * 0.45 });
       tone({ type: "square", from: 1174, to: 1760, dur: 0.1, vol: v * 0.4, delay: 0.05 });
+    } else if (name === "cosmetic") {
+      tone({ type: "sine", from: 659, to: 784, dur: 0.08, vol: v * 0.5 });
+      tone({ type: "sine", from: 784, to: 988, dur: 0.1, vol: v * 0.48, delay: 0.07 });
+      tone({ type: "sine", from: 988, to: 1318, dur: 0.14, vol: v * 0.42, delay: 0.15 });
     } else if (name === "crackle") {
       tone({ type: "sawtooth", from: 180, to: 90, dur: 0.04, vol: v * 0.22 });
       tone({ type: "square", from: 640, to: 220, dur: 0.03, vol: v * 0.16, delay: 0.04 });
