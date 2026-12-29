@@ -1,0 +1,519 @@
+// Tank Cubes Step 1: offline timed match, player vs Easy bots, limited vision.
+(function () {
+  "use strict";
+
+  if (typeof Phaser === "undefined") {
+    var miss = document.createElement("p");
+    miss.className = "miss";
+    miss.textContent = "The game library did not load. Check the connection and reload.";
+    document.body.appendChild(miss);
+    return;
+  }
+
+  var TC = window.TankCubes;
+  if (
+    !TC ||
+    !TC.config ||
+    !TC.palette ||
+    !TC.textures ||
+    !TC.map ||
+    !TC.tank ||
+    !TC.bullets ||
+    !TC.pickups ||
+    !TC.bots ||
+    !TC.input ||
+    !TC.hud ||
+    !TC.modes ||
+    !TC.audio ||
+    !TC.vision ||
+    typeof TC.installTestHook !== "function"
+  ) {
+    var missing = document.createElement("p");
+    missing.className = "miss";
+    missing.textContent = "The game files did not load. Reload the page.";
+    document.body.appendChild(missing);
+    return;
+  }
+
+  var C = TC.config;
+  var sceneRef = null;
+  var world = null;
+  var playing = false;
+  var ended = false;
+  var lastSetup = { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"], mode: C.MODE_TIMED };
+
+  function tankById(id) {
+    var i;
+    for (i = 0; i < world.tanks.length; i += 1) {
+      if (world.tanks[i].id === id) {
+        return world.tanks[i];
+      }
+    }
+    return null;
+  }
+
+  function playerTank() {
+    return world && world.tanks[0];
+  }
+
+  function clearWorld() {
+    if (!world) {
+      return;
+    }
+    var i;
+    if (world.map && world.map.sprites) {
+      for (i = 0; i < world.map.sprites.length; i += 1) {
+        world.map.sprites[i].destroy();
+      }
+    }
+    for (i = 0; i < world.tanks.length; i += 1) {
+      world.tanks[i].sprite.destroy();
+      world.tanks[i].shieldSprite.destroy();
+    }
+    for (i = 0; i < world.bullets.length; i += 1) {
+      TC.bullets.destroy(world.bullets[i]);
+    }
+    for (i = 0; i < world.pickups.length; i += 1) {
+      world.pickups[i].sprite.destroy();
+    }
+    world = null;
+  }
+
+  function shuffle(list) {
+    var arr = list.slice();
+    var i;
+    for (i = arr.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function startGame(setup) {
+    lastSetup = setup || lastSetup;
+    var botCount = Math.max(C.MIN_BOTS, Math.min(C.MAX_BOTS, Number(lastSetup.bots) || 3));
+    var minutes = Number(lastSetup.minutes) || C.DEFAULT_MINUTES;
+    var levels = lastSetup.levels || [];
+    ended = false;
+    playing = true;
+    if (sceneRef && sceneRef.scene) {
+      sceneRef.scene.resume();
+    }
+    TC.hud.showSetup(false);
+    TC.hud.showEnd(false);
+    TC.hud.showHud(true);
+
+    clearWorld();
+    var scene = sceneRef;
+    var map = TC.map.build();
+    TC.map.draw(scene, map);
+    scene.cameras.main.setBounds(0, 0, map.widthPx, map.heightPx);
+    scene.cameras.main.setBackgroundColor(0x07090e);
+
+    var homes = shuffle(map.homeRooms);
+    var tanks = [];
+    var total = botCount + 1;
+    var i;
+    for (i = 0; i < total; i += 1) {
+      var home = homes[i];
+      var center = TC.map.roomCenter(home);
+      tanks.push(
+        TC.tank.create(scene, {
+          id: i,
+          name: i === 0 ? "You" : "Bot " + i,
+          isPlayer: i === 0,
+          isBot: i !== 0,
+          botLevel: i === 0 ? null : levels[i - 1] || "easy",
+          colorIndex: i,
+          homeRoomId: home.id,
+          x: center.x,
+          y: center.y
+        })
+      );
+    }
+
+    world = {
+      map: map,
+      tanks: tanks,
+      bullets: [],
+      pickups: TC.pickups.placeForMap(scene, map),
+      mode: TC.modes.createTimed(minutes),
+      playerAreaId: tanks[0].homeRoomId
+    };
+
+    TC.vision.fitCamera(scene, tanks[0]);
+    TC.vision.apply(scene, map, tanks[0], tanks, world.bullets, world.pickups);
+    TC.hud.updateHud(tanks[0], tanks, world.mode);
+    return snapshot();
+  }
+
+  function fireFrom(tank) {
+    if (!world || !playing || ended) {
+      return null;
+    }
+    var bullet = TC.bullets.spawn(sceneRef, tank);
+    if (bullet) {
+      world.bullets.push(bullet);
+      if (tank.isPlayer) {
+        TC.audio.fire();
+      }
+    }
+    return bullet;
+  }
+
+  function resolveHits() {
+    var b;
+    var t;
+    for (b = world.bullets.length - 1; b >= 0; b -= 1) {
+      var bullet = world.bullets[b];
+      if (!bullet.alive) {
+        TC.bullets.destroy(bullet);
+        world.bullets.splice(b, 1);
+        continue;
+      }
+      for (t = 0; t < world.tanks.length; t += 1) {
+        var tank = world.tanks[t];
+        if (!TC.bullets.hitsTank(bullet, tank)) {
+          continue;
+        }
+        var result = TC.tank.applyHit(tank);
+        TC.bullets.destroy(bullet);
+        world.bullets.splice(b, 1);
+        if (result === "hit") {
+          TC.audio.hit();
+        } else if (result === "knockout") {
+          var attacker = tankById(bullet.ownerId);
+          if (attacker) {
+            attacker.knockouts += 1;
+          }
+          TC.audio.knockout();
+        }
+        break;
+      }
+    }
+  }
+
+  function step(dt) {
+    if (!world || !playing || ended) {
+      return;
+    }
+    var dtMs = dt * 1000;
+    var i;
+    var player = playerTank();
+    var input = TC.input.read();
+    TC.tank.drive(player, world.map, input.moveX, input.moveY, dt);
+    if (input.fire) {
+      fireFrom(player);
+    }
+
+    for (i = 1; i < world.tanks.length; i += 1) {
+      var bot = world.tanks[i];
+      if (!bot.alive) {
+        continue;
+      }
+      var decision = TC.bots.think(bot, world, dtMs);
+      TC.tank.drive(bot, world.map, decision.moveX, decision.moveY, dt);
+      if (decision.fire) {
+        fireFrom(bot);
+      }
+    }
+
+    for (i = 0; i < world.bullets.length; i += 1) {
+      TC.bullets.step(world.bullets[i], world.map, dt);
+    }
+    resolveHits();
+
+    for (i = 0; i < world.tanks.length; i += 1) {
+      var tank = world.tanks[i];
+      var revived = TC.tank.tickTimers(tank, world.map, dtMs);
+      if (revived) {
+        TC.audio.respawn();
+      }
+      var p;
+      for (p = 0; p < world.pickups.length; p += 1) {
+        var gained = TC.pickups.tryGrab(world.pickups[p], tank);
+        if (gained && tank.isPlayer) {
+          TC.audio.pickup();
+        }
+      }
+    }
+    for (i = 0; i < world.pickups.length; i += 1) {
+      TC.pickups.tick(world.pickups[i], dtMs);
+    }
+
+    TC.modes.tick(world.mode, dtMs);
+    world.playerAreaId = TC.vision.apply(
+      sceneRef,
+      world.map,
+      player,
+      world.tanks,
+      world.bullets,
+      world.pickups
+    );
+    TC.hud.updateHud(player, world.tanks, world.mode);
+
+    if (world.mode.ended) {
+      finishMatch();
+    }
+  }
+
+  function finishMatch() {
+    if (ended) {
+      return;
+    }
+    ended = true;
+    playing = false;
+    TC.audio.timeUp();
+    TC.hud.renderEnd(world.tanks);
+  }
+
+  function snapshot() {
+    if (!world) {
+      return {
+        playing: false,
+        ended: ended,
+        tanks: [],
+        hits: {},
+        ammo: {},
+        knockouts: {},
+        timer: 0,
+        mode: lastSetup.mode
+      };
+    }
+    var tanks = world.tanks.map(function (tank) {
+      return {
+        id: tank.id,
+        name: tank.name,
+        isPlayer: tank.isPlayer,
+        isBot: tank.isBot,
+        botLevel: tank.botLevel,
+        colorName: tank.colorName,
+        homeRoomId: tank.homeRoomId,
+        x: tank.x,
+        y: tank.y,
+        ammo: tank.ammo,
+        hitsTaken: tank.hitsTaken,
+        hitsLeft: TC.tank.hitsLeft(tank),
+        knockouts: tank.knockouts,
+        timesKnockedOut: tank.timesKnockedOut,
+        alive: tank.alive,
+        shielded: TC.tank.shielded(tank),
+        shieldMs: tank.shieldMs,
+        knockoutMs: tank.knockoutMs,
+        areaId: tank.alive ? TC.map.areaAt(world.map, tank.x, tank.y) || tank.lastAreaId : tank.homeRoomId,
+        visibleToPlayer: tank.visibleToPlayer,
+        spriteVisible: !!(tank.sprite && tank.sprite.visible)
+      };
+    });
+    var hits = {};
+    var ammo = {};
+    var knockouts = {};
+    var i;
+    for (i = 0; i < tanks.length; i += 1) {
+      hits[tanks[i].id] = tanks[i].hitsLeft;
+      ammo[tanks[i].id] = tanks[i].ammo;
+      knockouts[tanks[i].id] = tanks[i].knockouts;
+    }
+    return {
+      playing: playing,
+      ended: ended,
+      tanks: tanks,
+      hits: hits,
+      ammo: ammo,
+      knockouts: knockouts,
+      timer: world.mode.remainingMs,
+      mode: world.mode.id,
+      minutes: world.mode.minutes,
+      playerAreaId: world.playerAreaId,
+      pickups: world.pickups.map(function (item) {
+        return {
+          id: item.id,
+          x: item.x,
+          y: item.y,
+          active: item.active,
+          visible: !!(item.sprite && item.sprite.visible)
+        };
+      }),
+      endVisible: !document.getElementById("end-screen").hidden,
+      winner: document.getElementById("winner-banner").textContent
+    };
+  }
+
+  function simulate(seconds) {
+    if (sceneRef && sceneRef.scene) {
+      sceneRef.scene.pause();
+    }
+    var steps = Math.max(0, Math.round(Number(seconds) * C.STEP_HZ));
+    var i;
+    for (i = 0; i < steps; i += 1) {
+      step(1 / C.STEP_HZ);
+    }
+    return snapshot();
+  }
+
+  function visibility() {
+    var snap = snapshot();
+    var player = snap.tanks[0];
+    return {
+      playerAreaId: snap.playerAreaId,
+      tanks: snap.tanks.map(function (tank) {
+        return {
+          id: tank.id,
+          areaId: tank.areaId,
+          sameArea: tank.areaId === snap.playerAreaId,
+          visibleToPlayer: tank.visibleToPlayer,
+          spriteVisible: tank.spriteVisible
+        };
+      }),
+      player: player
+    };
+  }
+
+  function buildTestApi() {
+    return {
+      startGame: startGame,
+      simulate: simulate,
+      snapshot: snapshot,
+      setTimer: function (ms) {
+        if (world) {
+          world.mode.remainingMs = Math.max(0, Number(ms) || 0);
+        }
+        return world ? world.mode.remainingMs : 0;
+      },
+      setAmmo: function (tankId, ammo) {
+        var tank = tankById(tankId);
+        if (tank) {
+          tank.ammo = Math.max(0, Math.min(C.MAX_AMMO, Number(ammo) || 0));
+        }
+        return tank ? tank.ammo : 0;
+      },
+      placeTank: function (tankId, x, y) {
+        var tank = tankById(tankId);
+        if (tank) {
+          tank.x = x;
+          tank.y = y;
+          tank.alive = true;
+        }
+        if (world) {
+          TC.vision.apply(sceneRef, world.map, playerTank(), world.tanks, world.bullets, world.pickups);
+        }
+        return snapshot();
+      },
+      fireTank: function (tankId) {
+        var tank = tankById(tankId);
+        return tank ? fireFrom(tank) : null;
+      },
+      grabPickup: function (tankId, pickupId) {
+        var tank = tankById(tankId);
+        var i;
+        if (!tank || !world) {
+          return 0;
+        }
+        var chosen = null;
+        for (i = 0; i < world.pickups.length; i += 1) {
+          if (pickupId && world.pickups[i].id !== pickupId) {
+            continue;
+          }
+          if (world.pickups[i].active) {
+            chosen = world.pickups[i];
+            break;
+          }
+          if (!chosen) {
+            chosen = world.pickups[i];
+          }
+        }
+        if (!chosen) {
+          for (i = 0; i < world.pickups.length; i += 1) {
+            if (world.pickups[i].active) {
+              chosen = world.pickups[i];
+              break;
+            }
+          }
+        }
+        if (chosen) {
+          chosen.active = true;
+          chosen.respawnMs = 0;
+          tank.x = chosen.x;
+          tank.y = chosen.y;
+          return TC.pickups.tryGrab(chosen, tank);
+        }
+        return 0;
+      },
+      forceHit: function (attackerId, victimId) {
+        var attacker = tankById(attackerId);
+        var victim = tankById(victimId);
+        if (!victim) {
+          return null;
+        }
+        victim.shieldMs = 0;
+        var result = TC.tank.applyHit(victim);
+        if (result === "knockout" && attacker) {
+          attacker.knockouts += 1;
+        }
+        return result;
+      },
+      visibility: visibility
+    };
+  }
+
+  function preload() {
+    TC.textures.makeAll(this);
+  }
+
+  function create() {
+    sceneRef = this;
+    this.cameras.main.setBackgroundColor(0x07090e);
+    TC.input.install(document);
+    var coarse = false;
+    try {
+      coarse = window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+    } catch (err) {
+      coarse = "ontouchstart" in window;
+    }
+    TC.input.showTouch(coarse || window.innerWidth < 900);
+    TC.hud.bindSetup(function (setup) {
+      startGame(setup);
+    });
+    TC.hud.showSetup(true);
+    TC.hud.showHud(false);
+    TC.hud.showEnd(false);
+    TC.installTestHook(buildTestApi());
+    this.scale.on("resize", function () {
+      if (world && playerTank()) {
+        TC.vision.fitCamera(sceneRef, playerTank());
+      }
+    });
+  }
+
+  function update(time, delta) {
+    if (!playing || ended) {
+      return;
+    }
+    var dt = Math.min(0.05, (delta || 16) / 1000);
+    step(dt);
+  }
+
+  var config = {
+    type: Phaser.AUTO,
+    parent: "game",
+    width: window.innerWidth,
+    height: window.innerHeight,
+    backgroundColor: "#07090e",
+    banner: false,
+    audio: { noAudio: true },
+    scale: {
+      mode: Phaser.Scale.RESIZE,
+      autoCenter: Phaser.Scale.CENTER_BOTH
+    },
+    scene: {
+      key: "Play",
+      preload: preload,
+      create: create,
+      update: update
+    }
+  };
+
+  window.TankCubes.game = new Phaser.Game(config);
+})();

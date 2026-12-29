@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Tank Cubes</title>
+  <meta name="description" content="Drive a colorful tank through rooms and hallways. Fire cube bullets, grab ammo, and score knockouts.">
+  <meta name="theme-color" content="#090b10">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game" aria-label="Tank Cubes. Drive with WASD or arrows, or the on-screen joystick. Fire with Space or the Fire button."></main>
+
+  <section id="setup" class="panel">
+    <p class="kicker">G-Fro Games</p>
+    <h1>Tank Cubes</h1>
+    <p class="lede">Arcade tanks, cube bullets, and knockout matches. You only see the room or hallway you are in.</p>
+    <label class="field">Bots
+      <input id="bot-count" type="range" min="1" max="9" value="3">
+      <span id="bot-count-label">3</span>
+    </label>
+    <div id="bot-levels" class="bot-levels"></div>
+    <fieldset class="field">
+      <legend>Timed mode</legend>
+      <label><input type="radio" name="time-choice" value="3" checked> 3 min</label>
+      <label><input type="radio" name="time-choice" value="5"> 5 min</label>
+      <label><input type="radio" name="time-choice" value="10"> 10 min</label>
+      <input id="time-choice" type="hidden" value="3">
+    </fieldset>
+    <button id="start-btn" class="primary" type="button">Start match</button>
+    <p class="hint">WASD or arrows drive. Space fires. On a phone, use the joystick and Fire.</p>
+  </section>
+
+  <div id="hud" hidden>
+    <div class="hud-bar">
+      <span id="hud-hits">Hits left: 3</span>
+      <span id="hud-ammo">Ammo: 10</span>
+      <span id="hud-timer">3:00</span>
+    </div>
+    <p id="hud-kos" class="hud-kos">Knockouts:</p>
+    <div class="toggles">
+      <button id="sfx-toggle" type="button">SFX on</button>
+      <button id="music-toggle" type="button">Music on</button>
+    </div>
+  </div>
+
+  <div id="touch-controls" hidden>
+    <div id="stick" aria-label="Drive joystick">
+      <div id="stick-knob"></div>
+    </div>
+    <button id="fire-btn" type="button">Fire</button>
+  </div>
+
+  <section id="end-screen" class="panel" hidden>
+    <p class="kicker">Time!</p>
+    <h2 id="winner-banner">Winner</h2>
+    <ol id="scoreboard" class="scoreboard"></ol>
+    <button id="rematch-btn" class="primary" type="button">Rematch</button>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js" integrity="sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/" crossorigin="anonymous"></script>
+  <script src="config.js"></script>
+  <script src="palette.js"></script>
+  <script src="textures.js"></script>
+  <script src="map.js"></script>
+  <script src="tank.js"></script>
+  <script src="bullets.js"></script>
+  <script src="pickups.js"></script>
+  <script src="bots.js"></script>
+  <script src="input.js"></script>
+  <script src="modes.js"></script>
+  <script src="audio.js"></script>
+  <script src="hud.js"></script>
+  <script src="vision.js"></script>
+  <script src="test-hook.js"></script>
+  <script src="game.js"></script>
+  <script>
+    (function () {
+      var count = document.getElementById("bot-count");
+      var label = document.getElementById("bot-count-label");
+      count.addEventListener("input", function () {
+        label.textContent = count.value;
+      });
+      var hidden = document.getElementById("time-choice");
+      document.querySelectorAll('input[name="time-choice"]').forEach(function (el) {
+        el.addEventListener("change", function () {
+          hidden.value = el.value;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

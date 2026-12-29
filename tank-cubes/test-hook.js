@@ -1,0 +1,51 @@
+// Headless checks open the game with ?test=1. Players do not need this hook.
+(function () {
+  "use strict";
+
+  var TC = (window.TankCubes = window.TankCubes || {});
+
+  TC.installTestHook = function (api) {
+    var enabled = false;
+    try {
+      enabled = new URLSearchParams(window.location.search).get("test") === "1";
+    } catch (err) {
+      enabled = false;
+    }
+    if (!enabled) {
+      return;
+    }
+
+    window.TankCubesTest = {
+      start: function (opts) {
+        return api.startGame(opts || { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"] });
+      },
+      simulate: function (seconds) {
+        return api.simulate(seconds);
+      },
+      state: function () {
+        return api.snapshot();
+      },
+      setTimer: function (ms) {
+        return api.setTimer(ms);
+      },
+      setAmmo: function (tankId, ammo) {
+        return api.setAmmo(tankId, ammo);
+      },
+      placeTank: function (tankId, x, y) {
+        return api.placeTank(tankId, x, y);
+      },
+      fireTank: function (tankId) {
+        return api.fireTank(tankId);
+      },
+      grabPickup: function (tankId, pickupId) {
+        return api.grabPickup(tankId, pickupId);
+      },
+      forceHit: function (attackerId, victimId) {
+        return api.forceHit(attackerId, victimId);
+      },
+      visibility: function () {
+        return api.visibility();
+      }
+    };
+  };
+})();
