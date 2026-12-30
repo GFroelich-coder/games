@@ -40,6 +40,90 @@
     }
   }
 
+  function hexColor(n) {
+    return "#" + (n >>> 0).toString(16).padStart(6, "0");
+  }
+
+  function drawMapThumb(canvas, mapId) {
+    if (!canvas || !TC.map || !TC.maps) {
+      return;
+    }
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.fillStyle = "#0b1018";
+    ctx.fillRect(0, 0, w, h);
+    if (mapId === "random") {
+      ctx.fillStyle = "#f0c93a";
+      ctx.font = "bold 28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("?", w / 2, h / 2);
+      return;
+    }
+    var map = TC.map.build(mapId);
+    var theme = map.theme || TC.maps.theme(mapId);
+    var sx = w / map.w;
+    var sy = h / map.h;
+    var y;
+    var x;
+    for (y = 0; y < map.h; y += 1) {
+      for (x = 0; x < map.w; x += 1) {
+        var cell = map.grid[y][x];
+        if (cell === TC.map.WALL) {
+          ctx.fillStyle = hexColor(theme.wallMid);
+        } else if (cell === TC.map.COVER) {
+          ctx.fillStyle = hexColor(theme.coverMid);
+        } else {
+          ctx.fillStyle = hexColor(theme.floor);
+        }
+        ctx.fillRect(x * sx, y * sy, Math.max(1, sx), Math.max(1, sy));
+      }
+    }
+  }
+
+  function fillMapPicker(choicesId, hiddenId, nameId, selected, onPick) {
+    var wrap = $(choicesId);
+    var hidden = $(hiddenId);
+    if (!wrap || !TC.maps) {
+      return;
+    }
+    var pick = TC.maps.validChoice(selected) ? selected : "classic";
+    if (hidden) {
+      hidden.value = pick;
+    }
+    if ($(nameId)) {
+      $(nameId).textContent = TC.maps.choiceName(pick);
+    }
+    wrap.innerHTML = "";
+    var choices = TC.maps.CHOICES;
+    var i;
+    for (i = 0; i < choices.length; i += 1) {
+      (function (id) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "map-choice";
+        btn.setAttribute("data-map", id);
+        btn.setAttribute("aria-pressed", id === pick ? "true" : "false");
+        var canvas = document.createElement("canvas");
+        canvas.width = 72;
+        canvas.height = 52;
+        drawMapThumb(canvas, id);
+        var label = document.createElement("span");
+        label.textContent = TC.maps.choiceName(id);
+        btn.appendChild(canvas);
+        btn.appendChild(label);
+        btn.addEventListener("click", function () {
+          fillMapPicker(choicesId, hiddenId, nameId, id, onPick);
+          if (onPick) {
+            onPick(id);
+          }
+        });
+        wrap.appendChild(btn);
+      })(choices[i]);
+    }
+  }
+
   function readSetup() {
     var bots = Number($("bot-count").value) || 1;
     var minutes = Number($("time-choice").value) || C.DEFAULT_MINUTES;
@@ -49,7 +133,11 @@
     for (i = 0; i < selects.length; i += 1) {
       levels.push(selects[i].value || "easy");
     }
-    return { bots: bots, minutes: minutes, levels: levels, mode: C.MODE_TIMED };
+    var mapId = $("setup-map") ? $("setup-map").value : "classic";
+    if (!TC.maps.validChoice(mapId)) {
+      mapId = "classic";
+    }
+    return { bots: bots, minutes: minutes, levels: levels, mode: C.MODE_TIMED, mapId: mapId };
   }
 
   function syncAudioButtons() {
@@ -380,6 +468,7 @@
     startMatch = onStart;
     var count = $("bot-count");
     fillBotRows(Number(count.value) || 3);
+    fillMapPicker("setup-map-choices", "setup-map", "setup-map-name", "classic");
     count.addEventListener("input", function () {
       fillBotRows(Number(count.value) || 1);
     });
@@ -503,6 +592,8 @@
   TC.hud = {
     bindSetup: bindSetup,
     readSetup: readSetup,
+    fillMapPicker: fillMapPicker,
+    drawMapThumb: drawMapThumb,
     showMenu: showMenu,
     showLobby: showLobby,
     showSetup: showSetup,

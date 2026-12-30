@@ -149,12 +149,13 @@
     for (y = 0; y < map.h; y += 2) {
       for (x = 0; x < map.w; x += 2) {
         var cell = map.grid[y][x];
+        var theme = map.theme || {};
         if (cell === TC.map.WALL) {
-          ctx.fillStyle = "#33445c";
+          ctx.fillStyle = "#" + ((theme.wallMid || 0x33445c) >>> 0).toString(16).padStart(6, "0");
         } else if (cell === TC.map.COVER) {
-          ctx.fillStyle = "#8a6a4e";
+          ctx.fillStyle = "#" + ((theme.coverMid || 0x8a6a4e) >>> 0).toString(16).padStart(6, "0");
         } else {
-          ctx.fillStyle = "#243044";
+          ctx.fillStyle = "#" + ((theme.floor || 0x243044) >>> 0).toString(16).padStart(6, "0");
         }
         ctx.fillRect(x * C.TILE * sx, y * C.TILE * sy, Math.max(1, 2 * C.TILE * sx), Math.max(1, 2 * C.TILE * sy));
       }

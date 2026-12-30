@@ -83,11 +83,17 @@
         <span id="lobby-bots-label">0</span>
       </label>
       <div id="lobby-bot-levels" class="bot-levels"></div>
+      <div class="map-picker" id="lobby-maps">
+        <p class="map-picker-label">Map <span id="lobby-map-name">Classic Rooms</span></p>
+        <div class="map-choices" id="lobby-map-choices"></div>
+        <input id="lobby-map" type="hidden" value="classic">
+      </div>
       <label class="dont-show"><input id="lobby-kid" type="checkbox" checked> Kid-safe names</label>
       <label class="dont-show"><input id="lobby-ff" type="checkbox"> Friendly fire</label>
       <label class="dont-show"><input id="lobby-lock" type="checkbox"> Lock room</label>
       <button id="lobby-start" class="primary" type="button">Start</button>
     </div>
+    <p id="lobby-map-view" class="hint">Map: Classic Rooms</p>
     <p id="lobby-wait" class="hint">Waiting for the host to start.</p>
     <div class="setup-actions">
       <button id="lobby-copy" class="primary" type="button">Copy invite link</button>
@@ -105,6 +111,11 @@
       <span id="bot-count-label">3</span>
     </label>
     <div id="bot-levels" class="bot-levels"></div>
+    <div class="map-picker" id="setup-maps">
+      <p class="map-picker-label">Map <span id="setup-map-name">Classic Rooms</span></p>
+      <div class="map-choices" id="setup-map-choices"></div>
+      <input id="setup-map" type="hidden" value="classic">
+    </div>
     <fieldset class="field">
       <legend>Timed mode</legend>
       <label><input type="radio" name="time-choice" value="3" checked> 3 min</label>
@@ -254,6 +265,7 @@
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js" integrity="sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/" crossorigin="anonymous"></script>
   <script src="config.js"></script>
   <script src="palette.js"></script>
+  <script src="maps.js"></script>
   <script src="textures.js"></script>
   <script src="map.js"></script>
   <script src="tank.js"></script>

@@ -9,11 +9,39 @@
 
   var C = TC.config;
 
+  function safeSpot(map, x, y) {
+    if (!TC.map.circleHitsSolid(map, x, y, C.PICKUP_RADIUS)) {
+      return { x: x, y: y };
+    }
+    var tx0 = Math.floor(x / C.TILE);
+    var ty0 = Math.floor(y / C.TILE);
+    var r;
+    var ty;
+    var tx;
+    for (r = 1; r <= 4; r += 1) {
+      for (ty = ty0 - r; ty <= ty0 + r; ty += 1) {
+        for (tx = tx0 - r; tx <= tx0 + r; tx += 1) {
+          var px = (tx + 0.5) * C.TILE;
+          var py = (ty + 0.5) * C.TILE;
+          if (map.grid[ty] && map.grid[ty][tx] === TC.map.FLOOR && !TC.map.circleHitsSolid(map, px, py, C.PICKUP_RADIUS)) {
+            return { x: px, y: py };
+          }
+        }
+      }
+    }
+    return { x: x, y: y };
+  }
+
   function placeForMap(scene, map) {
     var spots = [];
+    var rooms = map.pickupRooms && map.pickupRooms.length ? map.pickupRooms : map.middleRooms;
     var i;
-    for (i = 0; i < map.middleRooms.length; i += 1) {
-      spots.push(TC.map.roomCenter(map.middleRooms[i]));
+    for (i = 0; i < rooms.length; i += 1) {
+      var center = TC.map.roomCenter(rooms[i]);
+      spots.push(safeSpot(map, center.x, center.y));
+    }
+    if (!spots.length) {
+      spots.push(safeSpot(map, map.widthPx / 2, map.heightPx / 2));
     }
     var items = [];
     for (i = 0; i < C.PICKUP_COUNT; i += 1) {

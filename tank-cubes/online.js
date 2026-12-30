@@ -416,7 +416,18 @@
     var hostBox = $("lobby-host");
     hostBox.hidden = !host;
     $("lobby-wait").hidden = host;
+    var mapChoice = (lobby.settings && lobby.settings.mapId) || "classic";
+    var mapView = $("lobby-map-view");
+    if (mapView) {
+      mapView.textContent = "Map: " + (TC.maps ? TC.maps.choiceName(mapChoice) : "Classic Rooms");
+      mapView.hidden = host;
+    }
     if (host) {
+      if (TC.hud && TC.hud.fillMapPicker) {
+        TC.hud.fillMapPicker("lobby-map-choices", "lobby-map", "lobby-map-name", mapChoice, function () {
+          sendHostSettings();
+        });
+      }
       $("lobby-bots").value = String(lobby.settings.bots || 0);
       $("lobby-bots-label").textContent = String(lobby.settings.bots || 0);
       $("lobby-kid").checked = !!lobby.settings.kidSafe;
@@ -457,7 +468,8 @@
       kidSafe: $("lobby-kid").checked,
       friendlyFire: $("lobby-ff").checked,
       locked: $("lobby-lock") ? $("lobby-lock").checked : false,
-      mode: "timed"
+      mode: "timed",
+      mapId: $("lobby-map") && TC.maps.validChoice($("lobby-map").value) ? $("lobby-map").value : "classic"
     };
   }
 
@@ -645,7 +657,11 @@
     api.setPlaying(true);
     api.setEnded(false);
 
-    var map = TC.map.build();
+    var mapId = (snap && snap.mapId) || (lobby && lobby.settings && (lobby.settings.playMapId || lobby.settings.mapId)) || "classic";
+    if (TC.maps) {
+      mapId = TC.maps.resolve(mapId);
+    }
+    var map = TC.map.build(mapId);
     TC.map.draw(scene, map);
     scene.cameras.main.setBounds(0, 0, map.widthPx, map.heightPx);
     scene.cameras.main.setBackgroundColor(0x07090e);

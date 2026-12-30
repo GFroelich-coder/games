@@ -1,11 +1,11 @@
-// Map 1: 10 home rooms + 4 shared middle rooms, joined by hallways.
+// Builds a tile grid from a data-driven map definition.
 // Solid walls and cover blocks only. Area ids help bots and the camera.
 (function (root) {
   "use strict";
 
   var TC = root.TankCubes;
-  if (!TC || !TC.config) {
-    throw new Error("Load config.js before map.js.");
+  if (!TC || !TC.config || !TC.maps) {
+    throw new Error("Load config.js and maps.js before map.js.");
   }
 
   var C = TC.config;
@@ -14,59 +14,18 @@
   var FLOOR = 1;
   var COVER = 2;
 
-  function roomDef(id, kind, tx, ty, tw, th) {
+  function roomDef(def) {
     return {
-      id: id,
-      kind: kind,
-      tx: tx,
-      ty: ty,
-      tw: tw,
-      th: th,
-      cx: tx + tw / 2,
-      cy: ty + th / 2
+      id: def.id,
+      kind: def.kind,
+      tx: def.tx,
+      ty: def.ty,
+      tw: def.tw,
+      th: def.th,
+      cx: def.tx + def.tw / 2,
+      cy: def.ty + def.th / 2
     };
   }
-
-  // Grid is 57 x 55 tiles. Homes sit on the rim; four middles sit in the core.
-  var ROOM_DEFS = [
-    roomDef("h0", "home", 1, 1, 10, 10),
-    roomDef("h1", "home", 16, 1, 10, 10),
-    roomDef("h2", "home", 31, 1, 10, 10),
-    roomDef("h3", "home", 46, 1, 10, 10),
-    roomDef("h8", "home", 1, 15, 10, 10),
-    roomDef("h9", "home", 46, 15, 10, 10),
-    roomDef("m0", "middle", 15, 14, 12, 12),
-    roomDef("m1", "middle", 30, 14, 12, 12),
-    roomDef("m2", "middle", 15, 29, 12, 12),
-    roomDef("m3", "middle", 30, 29, 12, 12),
-    roomDef("h4", "home", 1, 44, 10, 10),
-    roomDef("h5", "home", 16, 44, 10, 10),
-    roomDef("h6", "home", 31, 44, 10, 10),
-    roomDef("h7", "home", 46, 44, 10, 10)
-  ];
-
-  var LINKS = [
-    ["h0", "h1"],
-    ["h1", "h2"],
-    ["h2", "h3"],
-    ["h0", "h8"],
-    ["h8", "h4"],
-    ["h3", "h9"],
-    ["h9", "h7"],
-    ["h4", "h5"],
-    ["h5", "h6"],
-    ["h6", "h7"],
-    ["h1", "m0"],
-    ["h2", "m1"],
-    ["h8", "m0"],
-    ["h9", "m1"],
-    ["m0", "m1"],
-    ["m0", "m2"],
-    ["m1", "m3"],
-    ["m2", "m3"],
-    ["h5", "m2"],
-    ["h6", "m3"]
-  ];
 
   function inBounds(map, tx, ty) {
     return tx >= 0 && ty >= 0 && tx < map.w && ty < map.h;
@@ -112,11 +71,13 @@
     }
   }
 
-  function carveHall(grid, a, b) {
+  function carveHall(grid, a, b, hallWidth) {
     var x0 = Math.round(a.cx);
     var y0 = Math.round(a.cy);
     var x1 = Math.round(b.cx);
     var y1 = Math.round(b.cy);
+    var width = Math.max(1, hallWidth || 3);
+    var half = Math.floor((width - 1) / 2);
     var x;
     var y;
     var d;
@@ -124,7 +85,7 @@
       var xa = Math.min(x0, x1);
       var xb = Math.max(x0, x1);
       for (x = xa; x <= xb; x += 1) {
-        for (d = -1; d <= 1; d += 1) {
+        for (d = -half; d < width - half; d += 1) {
           y = y0 + d;
           if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) {
             grid[y][x] = FLOOR;
@@ -135,10 +96,41 @@
       var ya = Math.min(y0, y1);
       var yb = Math.max(y0, y1);
       for (y = ya; y <= yb; y += 1) {
-        for (d = -1; d <= 1; d += 1) {
+        for (d = -half; d < width - half; d += 1) {
           x = x0 + d;
           if (y >= 0 && y < grid.length && x >= 0 && x < grid[0].length) {
             grid[y][x] = FLOOR;
+          }
+        }
+      }
+    }
+  }
+
+  function carveOpen(grid) {
+    var y;
+    var x;
+    for (y = 1; y < grid.length - 1; y += 1) {
+      for (x = 1; x < grid[0].length - 1; x += 1) {
+        grid[y][x] = FLOOR;
+      }
+    }
+  }
+
+  function placeCovers(grid, covers) {
+    var i;
+    var x;
+    var y;
+    if (!covers) {
+      return;
+    }
+    for (i = 0; i < covers.length; i += 1) {
+      var block = covers[i];
+      var bw = block.w || 1;
+      var bh = block.h || 1;
+      for (y = block.y; y < block.y + bh; y += 1) {
+        for (x = block.x; x < block.x + bw; x += 1) {
+          if (y > 0 && x > 0 && y < grid.length - 1 && x < grid[0].length - 1 && grid[y][x] === FLOOR) {
+            grid[y][x] = COVER;
           }
         }
       }
@@ -425,9 +417,10 @@
     return { x: sx / n, y: sy / n };
   }
 
-  function build() {
-    var w = C.MAP_TILES_W;
-    var h = C.MAP_TILES_H;
+  function build(mapId) {
+    var def = TC.maps.get(mapId);
+    var w = def.w;
+    var h = def.h;
     var grid = [];
     var y;
     var x;
@@ -439,43 +432,55 @@
       }
     }
 
-    var rooms = ROOM_DEFS.map(function (def) {
-      return {
-        id: def.id,
-        kind: def.kind,
-        tx: def.tx,
-        ty: def.ty,
-        tw: def.tw,
-        th: def.th,
-        cx: def.cx,
-        cy: def.cy
-      };
+    var rooms = def.rooms.map(roomDef);
+
+    if (def.open) {
+      carveOpen(grid);
+    } else {
+      for (i = 0; i < rooms.length; i += 1) {
+        if (rooms[i].kind === "pickup") {
+          continue;
+        }
+        carveRoom(grid, rooms[i]);
+      }
+      for (i = 0; i < def.links.length; i += 1) {
+        var a = null;
+        var b = null;
+        var r;
+        for (r = 0; r < rooms.length; r += 1) {
+          if (rooms[r].id === def.links[i][0]) {
+            a = rooms[r];
+          }
+          if (rooms[r].id === def.links[i][1]) {
+            b = rooms[r];
+          }
+        }
+        if (a && b) {
+          carveHall(grid, a, b, def.hallWidth);
+        }
+      }
+    }
+    if (def.covers) {
+      placeCovers(grid, def.covers);
+    } else {
+      for (i = 0; i < rooms.length; i += 1) {
+        if (rooms[i].kind === "home" || rooms[i].kind === "middle") {
+          addCover(grid, rooms[i]);
+        }
+      }
+    }
+
+    var pickupRooms = rooms.filter(function (room) {
+      return room.kind === "pickup";
     });
-
-    for (i = 0; i < rooms.length; i += 1) {
-      carveRoom(grid, rooms[i]);
-    }
-    for (i = 0; i < LINKS.length; i += 1) {
-      var a = null;
-      var b = null;
-      var r;
-      for (r = 0; r < rooms.length; r += 1) {
-        if (rooms[r].id === LINKS[i][0]) {
-          a = rooms[r];
-        }
-        if (rooms[r].id === LINKS[i][1]) {
-          b = rooms[r];
-        }
-      }
-      if (a && b) {
-        carveHall(grid, a, b);
-      }
-    }
-    for (i = 0; i < rooms.length; i += 1) {
-      addCover(grid, rooms[i]);
-    }
-
+    var middleRooms = rooms.filter(function (room) {
+      return room.kind === "middle";
+    });
     var map = {
+      id: def.id,
+      name: def.name,
+      size: def.size,
+      theme: TC.maps.theme(def.id),
       w: w,
       h: h,
       grid: grid,
@@ -485,26 +490,75 @@
       homeRooms: rooms.filter(function (room) {
         return room.kind === "home";
       }),
-      middleRooms: rooms.filter(function (room) {
-        return room.kind === "middle";
-      })
+      middleRooms: middleRooms,
+      pickupRooms: pickupRooms.length ? pickupRooms : middleRooms
     };
     assignAreas(map);
     return map;
+  }
+
+  function reachableFrom(map, tx, ty) {
+    var seen = {};
+    var queue = [[tx, ty]];
+    var count = 0;
+    var dirs = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ];
+    if (!inBounds(map, tx, ty) || map.grid[ty][tx] !== FLOOR) {
+      return { count: 0, seen: seen };
+    }
+    seen[tx + "," + ty] = true;
+    while (queue.length) {
+      var cur = queue.pop();
+      count += 1;
+      var d;
+      for (d = 0; d < dirs.length; d += 1) {
+        var nx = cur[0] + dirs[d][0];
+        var ny = cur[1] + dirs[d][1];
+        var key = nx + "," + ny;
+        if (!inBounds(map, nx, ny) || seen[key] || map.grid[ny][nx] !== FLOOR) {
+          continue;
+        }
+        seen[key] = true;
+        queue.push([nx, ny]);
+      }
+    }
+    return { count: count, seen: seen };
+  }
+
+  function floorCount(map) {
+    var n = 0;
+    var y;
+    var x;
+    for (y = 0; y < map.h; y += 1) {
+      for (x = 0; x < map.w; x += 1) {
+        if (map.grid[y][x] === FLOOR) {
+          n += 1;
+        }
+      }
+    }
+    return n;
   }
 
   function draw(scene, map) {
     var sprites = [];
     var y;
     var x;
+    var id = map.id || "classic";
+    if (TC.textures && TC.textures.makeMapTiles) {
+      TC.textures.makeMapTiles(scene, id);
+    }
     for (y = 0; y < map.h; y += 1) {
       for (x = 0; x < map.w; x += 1) {
         var cell = map.grid[y][x];
-        var key = "tile-wall";
+        var key = "tile-wall-" + id;
         if (cell === FLOOR) {
-          key = "tile-floor";
+          key = "tile-floor-" + id;
         } else if (cell === COVER) {
-          key = "tile-cover";
+          key = "tile-cover-" + id;
         }
         var spr = scene.add.image((x + 0.5) * TILE, (y + 0.5) * TILE, key);
         spr.setDepth(1);
@@ -533,6 +587,8 @@
     neighborsOf: neighborsOf,
     areaFocus: areaFocus,
     isSolidTile: isSolidTile,
-    tileAt: tileAt
+    tileAt: tileAt,
+    reachableFrom: reachableFrom,
+    floorCount: floorCount
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

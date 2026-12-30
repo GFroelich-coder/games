@@ -12,7 +12,7 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080/tank-cubes/`.
 
-Play Solo is the offline match: pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
+Play Solo is the offline match: pick 1–9 bots, a map or Random, and a 3, 5, or 10 minute timer. Maps are Classic Rooms, Combat Arena, Snowy Fort, Jungle Ruins, Space Station, and Candy Factory. Online, the host picks the map and the server builds that layout. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
 
 Cube bullets bounce off walls and blocks up to 4 times, then vanish on the next wall hit. After a bounce, a cube can hit the tank that fired it.
 

@@ -16,6 +16,7 @@
     !TC.config ||
     !TC.palette ||
     !TC.textures ||
+    !TC.maps ||
     !TC.map ||
     !TC.tank ||
     !TC.bullets ||
@@ -45,7 +46,7 @@
   var world = null;
   var playing = false;
   var ended = false;
-  var lastSetup = { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"], mode: C.MODE_TIMED };
+  var lastSetup = { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"], mode: C.MODE_TIMED, mapId: "classic" };
   var botsFrozen = false;
 
   function pulseSpawn(tankId) {
@@ -265,7 +266,8 @@
       scene: scene,
       minutes: minutes,
       seats: seats,
-      practice: practice
+      practice: practice,
+      mapId: practice ? "classic" : lastSetup.mapId || "classic"
     });
     if (practice) {
       placePracticeLayout(world);
@@ -477,6 +479,7 @@
     return {
       playing: playing,
       ended: ended,
+      mapId: world.mapId || (world.map && world.map.id) || "classic",
       tanks: tanks,
       hits: hits,
       ammo: ammo,
@@ -1131,7 +1134,7 @@
         startGame(lastSetup);
       },
       startPractice: function () {
-        startGame({ bots: 0, minutes: 3, levels: [], practice: true, mode: C.MODE_TIMED });
+        startGame({ bots: 0, minutes: 3, levels: [], practice: true, mode: C.MODE_TIMED, mapId: "classic" });
       },
       stopMatch: stopMatch
     };
