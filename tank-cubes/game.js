@@ -921,6 +921,24 @@
           y: (room.ty + 2 + 0.5) * C.TILE
         };
       },
+      faceTank: function (angle) {
+        var tank = playerTank();
+        if (!tank) {
+          return null;
+        }
+        tank.angle = angle;
+        tank.fireMs = 0;
+        tank.moving = true;
+        tank.treadMs = 80;
+        TC.tank.syncSprites(tank);
+        return {
+          x: tank.x,
+          y: tank.y,
+          angle: tank.angle,
+          rotation: tank.sprite.rotation,
+          textureKey: tank.sprite.texture.key
+        };
+      },
       texturesReady: function () {
         var keys = [];
         var i;

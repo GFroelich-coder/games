@@ -20,63 +20,68 @@
     g.destroy();
   }
 
-  function drawTreads(g, x, y, h, shift) {
+  // Texture faces +X, which is Phaser rotation 0. Treads run along that same
+  // axis on the top and bottom, so they stay on the tank's left and right
+  // after the sprite is rotated to the movement heading.
+  var TANK_TEX_W = 52;
+  var TANK_TEX_H = 40;
+  var BARREL_REACH = 24;
+
+  function drawTreads(g, x, y, w, shift) {
     g.fillStyle(P.ink, 1);
-    g.fillRoundedRect(x, y, 9, h, 2);
+    g.fillRoundedRect(x, y, w, 8, 2);
     g.fillStyle(0x2a3140, 1);
-    g.fillRect(x + 2, y + 2, 5, h - 4);
+    g.fillRect(x + 2, y + 2, w - 4, 4);
     var link;
-    for (link = 0; link < 6; link += 1) {
-      var ly = y + 3 + ((link * 5 + shift) % (h - 6));
+    for (link = 0; link < 7; link += 1) {
+      var lx = x + 3 + ((link * 5 + shift) % (w - 6));
       g.fillStyle(0x8a93a6, 1);
-      g.fillRect(x + 2, ly, 5, 2);
+      g.fillRect(lx, y + 2, 2, 4);
     }
   }
 
   function drawTankBody(g, color, shift) {
-    var w = 48;
-    var h = 40;
-    drawTreads(g, 2, 3, 34, shift);
-    drawTreads(g, w - 11, 3, 34, shift);
+    drawTreads(g, 3, 1, 34, shift);
+    drawTreads(g, 3, 31, 34, shift);
 
     g.fillStyle(P.ink, 1);
-    g.fillRect(10, 6, 26, 28);
+    g.fillRect(6, 8, 30, 24);
     g.fillStyle(color.dark, 1);
-    g.fillRect(12, 8, 22, 24);
+    g.fillRect(8, 10, 26, 20);
     g.fillStyle(color.fill, 1);
-    g.fillRect(13, 9, 20, 22);
+    g.fillRect(9, 11, 24, 18);
     g.fillStyle(color.dark, 1);
-    g.fillRect(16, 13, 14, 14);
+    g.fillRect(13, 14, 16, 12);
     g.fillStyle(color.light, 1);
-    g.fillRect(13, 9, 20, 3);
-    g.fillRect(13, 9, 3, 22);
+    g.fillRect(9, 11, 24, 3);
+    g.fillRect(9, 11, 3, 18);
 
     g.fillStyle(P.ink, 1);
-    g.fillCircle(23, 20, 9);
+    g.fillCircle(22, 20, 9);
     g.fillStyle(color.dark, 1);
-    g.fillCircle(23, 20, 7);
+    g.fillCircle(22, 20, 7);
     g.fillStyle(color.fill, 1);
-    g.fillCircle(23, 20, 6);
+    g.fillCircle(22, 20, 6);
     g.fillStyle(color.light, 1);
-    g.fillCircle(21, 18, 2);
+    g.fillCircle(20, 18, 2);
 
     g.fillStyle(P.ink, 1);
-    g.fillRect(28, 17, 18, 6);
+    g.fillRect(28, 17, 20, 6);
     g.fillStyle(color.dark, 1);
-    g.fillRect(29, 18, 16, 4);
+    g.fillRect(29, 18, 18, 4);
     g.fillStyle(color.light, 1);
-    g.fillRect(29, 18, 16, 1);
+    g.fillRect(29, 18, 18, 1);
     g.fillStyle(P.ink, 1);
-    g.fillRect(43, 16, 3, 8);
+    g.fillRect(47, 16, 4, 8);
   }
 
   function makeTankTexture(scene, colorIndex) {
     var color = P.tanks[colorIndex];
     var key = "tank-" + color.id;
-    ensureTexture(scene, key, 48, 40, function (g) {
+    ensureTexture(scene, key, TANK_TEX_W, TANK_TEX_H, function (g) {
       drawTankBody(g, color, 0);
     });
-    ensureTexture(scene, key + "-roll", 48, 40, function (g) {
+    ensureTexture(scene, key + "-roll", TANK_TEX_W, TANK_TEX_H, function (g) {
       drawTankBody(g, color, 2);
     });
     return key;
@@ -261,6 +266,12 @@
     },
     spawnKey: function (colorIndex) {
       return "spawn-" + P.tanks[colorIndex].id;
+    },
+    tankArt: {
+      width: TANK_TEX_W,
+      height: TANK_TEX_H,
+      barrelReach: BARREL_REACH,
+      treadAxis: { x: 1, y: 0 }
     },
     bulletKey: function (colorIndex) {
       return "bullet-" + P.tanks[colorIndex].id;
