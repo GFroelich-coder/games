@@ -3,87 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Games · G-Fro Analytics</title>
-  <meta name="description" content="Browser games from G-Fro Analytics. VertiXe: Escape from the Cube Conspiracy, and Froelich Education learning games for kids.">
-  <meta name="theme-color" content="#090b10">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/site.css">
-  <link rel="stylesheet" href="assets/hub.css">
+  <title>Moved to gfrogames.com</title>
+  <meta http-equiv="refresh" content="0; url=https://gfrogames.com/">
+  <link rel="canonical" href="https://gfrogames.com/">
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var dest = 'https://gfrogames.com/' + location.search + location.hash;
+      var refresh = document.querySelector('meta[http-equiv="refresh"]');
+      if (refresh) refresh.setAttribute("content", "0; url=" + dest);
+      var link = document.getElementById("moved");
+      if (link) link.href = dest;
+      location.replace(dest);
+    })();
+  </script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <a class="brand" href="index.html">
-      <img class="brand-mark" src="assets/favicon.svg" alt="" width="28" height="28">
-      G-Fro Games
-    </a>
-  </header>
-  <main id="main">
-    <section class="hub-hero" aria-labelledby="hub-title">
-      <svg class="hub-x" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-        <path d="M16 16 L184 184"></path>
-        <path d="M184 16 L16 184"></path>
-        <path d="M100 8 L100 192"></path>
-      </svg>
-      <p class="kicker">G-Fro Analytics</p>
-      <h1 id="hub-title">Games</h1>
-      <p class="lede">A small shelf of browser games made for families. All 6 VertiXe floors are playable, with Sibling Mode, 2-Player Co-op, 23 unlockable Cosmetics, and replay rewards. Tank Cubes is a rooms-and-hallways tank match, and Froelich Education holds learning games for kids.</p>
-    </section>
-    <div class="shelf-wrap">
-      <ul class="shelf">
-        <li>
-          <article class="game-card">
-            <span class="badge">All 6 floors playable</span>
-            <span class="brother-row" aria-hidden="true">
-              <span class="swatch swatch-white"></span>
-              <span class="swatch swatch-red"></span>
-              <span class="swatch swatch-yellow"></span>
-              <span class="swatch swatch-green"></span>
-              <span class="swatch swatch-purple"></span>
-            </span>
-            <h2>VertiXe</h2>
-            <p class="card-sub">Escape from the Cube Conspiracy</p>
-            <p class="card-copy">A white square climbs a skyscraper lab to rescue his three brothers and his sister. Play alone, or team up in 2-Player Co-op on one couch or with a 6-letter room code. Unlock 23 Cosmetics hats along the climb.</p>
-            <a class="hub-play" href="vertixe/game/">Play Now</a>
-            <a class="card-cta" href="vertixe/index.html">About the game</a>
-          </article>
-        </li>
-        <li>
-          <article class="game-card">
-            <span class="badge">Solo and online rooms</span>
-            <span class="brother-row" aria-hidden="true">
-              <span class="swatch" style="background:#e23b3b"></span>
-              <span class="swatch" style="background:#3b6ee2"></span>
-              <span class="swatch" style="background:#2fbf6a"></span>
-              <span class="swatch" style="background:#f0c93a"></span>
-              <span class="swatch" style="background:#9b62ff"></span>
-            </span>
-            <h2>Tank Cubes</h2>
-            <p class="card-sub">Rooms, hallways, cube bullets</p>
-            <p class="card-copy">Drive a chunky tank, grab ammo and ? cubes, and score knockouts. Play solo against bots, or host an online room with a 6-character code.</p>
-            <a class="hub-play" href="tank-cubes/">Play Now</a>
-          </article>
-        </li>
-        <li>
-          <article class="game-card">
-            <span class="badge">Kids' learning games</span>
-            <img class="card-art" src="gfro-ed/assets/hen-fish-card.png" width="512" height="512" alt="Hen-Fish, a black-and-white kitten">
-            <h2>Froelich Education</h2>
-            <p class="card-sub">Learning games for kids</p>
-            <p class="card-copy">Practice that feels like play. Hen-Fish Harbor is long division with the black-and-white kitten from VertiXe.</p>
-            <a class="hub-play" href="gfro-ed/">Choose a game</a>
-          </article>
-        </li>
-      </ul>
-      <p class="shelf-note">More games can be added to this shelf later. Each new title gets a card that links to its own folder.</p>
-    </div>
-  </main>
-  <footer class="site-footer">
-    <p>Games from G-Fro Analytics, including one Gregg is building with his son Henry.</p>
-    <p><a href="https://gfroanalytics.com">G-Fro Analytics</a></p>
-  </footer>
+  <p><a id="moved" href="https://gfrogames.com/">This game has moved to gfrogames.com</a></p>
 </body>
 </html>

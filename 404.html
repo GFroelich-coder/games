@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Moved to gfrogames.com</title>
+  <meta http-equiv="refresh" content="0; url=https://gfrogames.com/">
+  <link rel="canonical" href="https://gfrogames.com/">
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var dest = 'https://gfrogames.com' + location.pathname + location.search + location.hash;
+      var refresh = document.querySelector('meta[http-equiv="refresh"]');
+      if (refresh) refresh.setAttribute("content", "0; url=" + dest);
+      var canonical = document.querySelector('link[rel="canonical"]');
+      if (canonical) canonical.setAttribute("href", 'https://gfrogames.com' + location.pathname);
+      var link = document.getElementById("moved");
+      if (link) link.href = dest;
+      location.replace(dest);
+    })();
+  </script>
+</head>
+<body>
+  <p><a id="moved" href="https://gfrogames.com/">This game has moved to gfrogames.com</a></p>
+</body>
+</html>

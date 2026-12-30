@@ -3,71 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VertiXe — Floors 1–6</title>
-  <meta name="description" content="Run, jump, and punch as VertiXe. Cross the lobby, the factory, the Power Core, the Mutation Facility, the Cube Citadel, and the Transformation Core. Play 1-Player or 2-Player Co-op.">
-  <meta name="theme-color" content="#090b10">
-  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
-  <style>
-    html,
-    body {
-      margin: 0;
-      height: 100%;
-      background: #090b10;
-      overflow: hidden;
-      touch-action: none;
-      overscroll-behavior: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    #game {
-      width: 100vw;
-      height: 100vh;
-    }
-
-    #game canvas {
-      display: block;
-      touch-action: none;
-    }
-
-    .miss {
-      margin: 0;
-      padding: 24px;
-      color: #f4f6fb;
-      font-family: Inter, "Liberation Sans", "DejaVu Sans", sans-serif;
-    }
-  </style>
+  <title>Moved to gfrogames.com</title>
+  <meta http-equiv="refresh" content="0; url=https://gfrogames.com/vertixe/game/">
+  <link rel="canonical" href="https://gfrogames.com/vertixe/game/">
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var dest = 'https://gfrogames.com/vertixe/game/' + location.search + location.hash;
+      var refresh = document.querySelector('meta[http-equiv="refresh"]');
+      if (refresh) refresh.setAttribute("content", "0; url=" + dest);
+      var link = document.getElementById("moved");
+      if (link) link.href = dest;
+      location.replace(dest);
+    })();
+  </script>
 </head>
 <body>
-  <main id="game" aria-label="VertiXe. A title screen opens first: a night skyscraper, a bouncing VERTIXE logo, and three buttons for How to Play, Play, and a list of Leaderboard, Settings, and Credits. Floor 1 is always open. Floor 2 unlocks after you reach it. Floor 3, the Power Core, unlocks after Floor 2. Floor 4, the Mutation Facility, unlocks after Floor 3. Floor 5, the Cube Citadel, unlocks after Floor 4. Floor 6, the Rooftop Proving Grounds, opens from the Floor 5 results screen. Five drills remix the earlier floors, with mini-boss gates, a searchlight to hide from, and gear platforms to ride, then a weapon rack: punch one melee and one gun before the arena. Crushers drop when you walk under them. The Electric Flail and the Black Rhombus Gun are found in cabinets. Move with the arrow keys or WASD. Jump with Up, W, or Space. Punch with Shift or F. Punch also opens file cabinets. On Floor 2, hold F to charge the Gear Ratchet, then release to swing. On Floor 4, Ooze Gloves replace the punch and the Wave Gun replaces the shooter. Hold E to fire. Bounce pads launch you. Press P or Esc to pause. Press M to mute sound effects. Press N to turn music on or off. Press T to show or hide touch controls. On a touch screen, use Left, Right, Punch, Jump, and Fire. A controller uses the left stick or D-pad to move, B to jump, A to punch, X to fire, and + to pause. LB mutes, and RB toggles music."></main>
-  <!-- Phaser 3.90.0, pinned so the game does not change under us. -->
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js" integrity="sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/" crossorigin="anonymous"></script>
-  <!-- Order matters. These files share window.VertiXe and do not use a bundler. -->
-  <script src="config.js"></script>
-  <script src="audio.js"></script>
-  <script src="textures.js"></script>
-  <script src="progress-save.js"></script>
-  <script src="cosmetics.js"></script>
-  <script src="siblings.js"></script>
-  <script src="coop.js"></script>
-  <script src="net-coop.js"></script>
-  <script src="medals.js"></script>
-  <script src="side-rooms.js"></script>
-  <script src="coins.js"></script>
-  <script src="juice.js"></script>
-  <script src="combo-callouts.js"></script>
-  <script src="intercom.js"></script>
-  <script src="trophy-room.js"></script>
-  <script src="features.js"></script>
-  <script src="floor4.js"></script>
-  <script src="floor5.js"></script>
-  <script src="moving-platforms.js"></script>
-  <script src="searchlight.js"></script>
-  <script src="floor6-proving.js"></script>
-  <script src="floor6.js"></script>
-  <script src="test-hook.js"></script>
-  <script src="title.js"></script>
-  <script src="gamepad.js"></script>
-  <script src="game.js"></script>
+  <p><a id="moved" href="https://gfrogames.com/vertixe/game/">This game has moved to gfrogames.com</a></p>
 </body>
 </html>
