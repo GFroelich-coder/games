@@ -3,7 +3,7 @@
   "use strict";
 
   var TC = (root.TankCubes = root.TankCubes || {});
-  var DEFAULT_SERVER = "https://tank-cubes-server.YOUR_SUBDOMAIN.workers.dev";
+  var DEFAULT_SERVER = "https://tank-cubes-server.gfro-games.workers.dev";
 
   function queryParam(name) {
     try {
