@@ -1,0 +1,21 @@
+# Tank Cubes
+
+Step 1 is an offline match: you versus Easy bot tanks on Map 1. Drive with WASD or arrows (8 directions). Space fires. Phones use the on-screen joystick and Fire button.
+
+## Play locally
+
+From the repo root:
+
+```
+python3 -m http.server 8080
+```
+
+Open `http://localhost:8080/tank-cubes/`.
+
+Pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
+
+The camera follows your tank. Only the room or hallway you are in is visible.
+
+On browsers that support it, Full Screen hides the browser bars and tries to lock landscape. The control stays hidden where fullscreen is unavailable.
+
+Headless checks load `?test=1` and use `window.TankCubesTest`.
