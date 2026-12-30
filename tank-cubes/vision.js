@@ -1,5 +1,4 @@
-// Among Us-style limited vision: camera follows the player, one room fills the
-// view, and only the current room or hallway is drawn.
+// Camera follow and zoom. The whole map stays drawn; nothing is hidden by room.
 (function () {
   "use strict";
 
@@ -10,13 +9,13 @@
 
   var C = TC.config;
 
-  function roomSpanPx() {
-    return 10 * C.TILE;
+  function neighborhoodPx() {
+    return C.VIEW_NEIGHBORHOOD_TILES * C.TILE;
   }
 
   function zoomForView(viewW, viewH) {
     var span = Math.min(viewW, viewH);
-    return Math.max(0.7, span / (roomSpanPx() * 1.08));
+    return Math.max(0.35, span / neighborhoodPx());
   }
 
   function currentArea(map, tank) {
@@ -34,8 +33,7 @@
     var i;
     if (map.sprites) {
       for (i = 0; i < map.sprites.length; i += 1) {
-        var spr = map.sprites[i];
-        spr.setVisible(spr.getData("areaId") === areaId);
+        map.sprites[i].setVisible(true);
       }
     }
     for (i = 0; i < tanks.length; i += 1) {
@@ -46,22 +44,17 @@
       if (tank.alive && tankArea) {
         tank.lastAreaId = tankArea;
       }
-      var visible = tank.isPlayer || (tank.alive && tankArea === areaId);
-      tank.visibleToPlayer = visible;
+      tank.visibleToPlayer = !!tank.alive;
       TC.tank.syncSprites(tank);
     }
     for (i = 0; i < bullets.length; i += 1) {
       var bullet = bullets[i];
-      if (!bullet.sprite) {
-        continue;
+      if (bullet.sprite) {
+        bullet.sprite.setVisible(!!bullet.alive);
       }
-      var bArea = TC.map.areaAt(map, bullet.x, bullet.y);
-      bullet.sprite.setVisible(bullet.alive && bArea === areaId);
     }
     for (i = 0; i < pickups.length; i += 1) {
-      var item = pickups[i];
-      var pArea = TC.map.areaAt(map, item.x, item.y);
-      item.sprite.setVisible(item.active && pArea === areaId);
+      pickups[i].sprite.setVisible(!!pickups[i].active);
     }
     return areaId;
   }
@@ -79,6 +72,7 @@
     apply: apply,
     fitCamera: fitCamera,
     zoomForView: zoomForView,
-    currentArea: currentArea
+    currentArea: currentArea,
+    neighborhoodPx: neighborhoodPx
   };
 })();

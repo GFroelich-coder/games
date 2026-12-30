@@ -1,5 +1,5 @@
 // Bot brains. Easy is live. Medium, Hard, and Expert keep seats for later.
-// Each bot only sees tanks and pickups in its own room or hallway.
+// Easy bots still aim with line-of-sight in their own room or hallway.
 (function () {
   "use strict";
 

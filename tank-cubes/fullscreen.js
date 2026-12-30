@@ -186,13 +186,15 @@
     var setup = document.getElementById("setup");
     var hud = document.getElementById("hud");
     var end = document.getElementById("end-screen");
+    var howTo = document.getElementById("how-to");
     if (setupBtn) {
       setupBtn.hidden = !ok;
       setButtonState(setupBtn, active);
     }
     if (playBtn) {
       var inMatch = (hud && !hud.hidden) || (end && !end.hidden);
-      playBtn.hidden = !ok || !inMatch || (setup && !setup.hidden);
+      var blocking = (setup && !setup.hidden) || (howTo && !howTo.hidden);
+      playBtn.hidden = !ok || !inMatch || blocking;
       setButtonState(playBtn, active);
     }
   }
