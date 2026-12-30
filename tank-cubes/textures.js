@@ -228,12 +228,27 @@
     });
   }
 
+  function makeSpawnTexture(scene, colorIndex) {
+    var color = P.tanks[colorIndex];
+    var key = "spawn-" + color.id;
+    ensureTexture(scene, key, 56, 56, function (g) {
+      g.fillStyle(P.ink, 0.9);
+      g.fillCircle(28, 28, 26);
+      g.fillStyle(color.fill, 0.38);
+      g.fillCircle(28, 28, 23);
+      g.lineStyle(3, color.light, 0.95);
+      g.strokeCircle(28, 28, 20);
+    });
+    return key;
+  }
+
   function makeAll(scene) {
     makeWorldTextures(scene);
     var i;
     for (i = 0; i < P.tanks.length; i += 1) {
       makeTankTexture(scene, i);
       makeBulletTexture(scene, i);
+      makeSpawnTexture(scene, i);
     }
   }
 
@@ -243,6 +258,9 @@
     tankKey: function (colorIndex, rolling) {
       var key = "tank-" + P.tanks[colorIndex].id;
       return rolling ? key + "-roll" : key;
+    },
+    spawnKey: function (colorIndex) {
+      return "spawn-" + P.tanks[colorIndex].id;
     },
     bulletKey: function (colorIndex) {
       return "bullet-" + P.tanks[colorIndex].id;

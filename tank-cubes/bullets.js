@@ -96,13 +96,13 @@
 
   function advance(bullet, map, dt) {
     var radius = bullet.radius || C.BULLET_RADIUS;
-    var prevX = bullet.x;
-    var prevY = bullet.y;
     var nextX = bullet.x + bullet.vx * dt;
     var nextY = bullet.y + bullet.vy * dt;
+    // Separate-axis checks give the wall normal. A vertical wall blocks X only,
+    // a horizontal wall blocks Y only, and a corner can block both.
     var hitX = TC.map.circleHitsSolid(map, nextX, bullet.y, radius);
     var hitY = TC.map.circleHitsSolid(map, bullet.x, nextY, radius);
-    var hitBoth = TC.map.circleHitsSolid(map, nextX, nextY, radius);
+    var hitBoth = !hitX && !hitY && TC.map.circleHitsSolid(map, nextX, nextY, radius);
 
     if (!hitX && !hitY && !hitBoth) {
       bullet.x = nextX;
@@ -114,23 +114,18 @@
       return;
     }
 
-    if (hitX && hitY) {
+    if (hitX || hitBoth) {
       bullet.vx = -bullet.vx;
-      bullet.vy = -bullet.vy;
-    } else if (hitX || (hitBoth && Math.abs(bullet.vx) >= Math.abs(bullet.vy))) {
-      bullet.vx = -bullet.vx;
-      if (!hitX && hitBoth) {
-        bullet.vy = -bullet.vy;
-      }
-    } else {
-      bullet.vy = -bullet.vy;
-      if (!hitY && hitBoth) {
-        bullet.vx = -bullet.vx;
-      }
     }
-
-    bullet.x = prevX;
-    bullet.y = prevY;
+    if (hitY || hitBoth) {
+      bullet.vy = -bullet.vy;
+    }
+    if (!hitX) {
+      bullet.x = nextX;
+    }
+    if (!hitY) {
+      bullet.y = nextY;
+    }
     nudgeOut(bullet, map);
     if (bullet.sprite) {
       bullet.sprite.setRotation(Math.atan2(bullet.vy, bullet.vx));

@@ -47,6 +47,34 @@
   var lastSetup = { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"], mode: C.MODE_TIMED };
   var botsFrozen = false;
 
+  function pulseSpawn(tankId) {
+    var i;
+    if (!world || !world.spawns) {
+      return;
+    }
+    for (i = 0; i < world.spawns.length; i += 1) {
+      if (world.spawns[i].tankId === tankId) {
+        world.spawns[i].pulseMs = 420;
+      }
+    }
+  }
+
+  function tickSpawns(dtMs) {
+    var i;
+    if (!world || !world.spawns) {
+      return;
+    }
+    for (i = 0; i < world.spawns.length; i += 1) {
+      var marker = world.spawns[i];
+      if (marker.pulseMs > 0) {
+        marker.pulseMs = Math.max(0, marker.pulseMs - dtMs);
+        marker.sprite.setScale(1 + 0.18 * (marker.pulseMs / 420));
+      } else {
+        marker.sprite.setScale(1);
+      }
+    }
+  }
+
   function tankById(id) {
     var i;
     for (i = 0; i < world.tanks.length; i += 1) {
@@ -89,6 +117,11 @@
     if (world.traps) {
       for (i = 0; i < world.traps.length; i += 1) {
         TC.powerups.destroyTrap(world.traps[i]);
+      }
+    }
+    if (world.spawns) {
+      for (i = 0; i < world.spawns.length; i += 1) {
+        world.spawns[i].sprite.destroy();
       }
     }
     world = null;
@@ -150,6 +183,23 @@
       );
     }
 
+    var spawns = [];
+    for (i = 0; i < tanks.length; i += 1) {
+      var spawnRoom = TC.map.roomById(map, tanks[i].homeRoomId);
+      var spawnAt = TC.map.roomCenter(spawnRoom);
+      var marker = scene.add.image(spawnAt.x, spawnAt.y, TC.textures.spawnKey(tanks[i].colorIndex));
+      marker.setDepth(2);
+      spawns.push({
+        tankId: tanks[i].id,
+        colorIndex: tanks[i].colorIndex,
+        color: TC.palette.tanks[tanks[i].colorIndex].fill,
+        x: spawnAt.x,
+        y: spawnAt.y,
+        pulseMs: 0,
+        sprite: marker
+      });
+    }
+
     world = {
       map: map,
       tanks: tanks,
@@ -157,6 +207,7 @@
       pickups: TC.pickups.placeForMap(scene, map),
       mysteries: TC.mystery.placeForMatch(scene, map, tanks),
       traps: [],
+      spawns: spawns,
       mode: TC.modes.createTimed(minutes),
       playerAreaId: tanks[0].homeRoomId
     };
@@ -271,6 +322,7 @@
       TC.powerups.tickTank(tank, dtMs);
       if (revived) {
         TC.audio.respawn();
+        pulseSpawn(tank.id);
       }
       var p;
       for (p = 0; p < world.pickups.length; p += 1) {
@@ -321,6 +373,7 @@
       }
     }
     TC.powerups.syncTraps(world.traps, player);
+    tickSpawns(dtMs);
 
     TC.modes.tick(world.mode, dtMs);
     world.playerAreaId = TC.vision.apply(
@@ -369,6 +422,8 @@
         isBot: tank.isBot,
         botLevel: tank.botLevel,
         colorName: tank.colorName,
+        colorIndex: tank.colorIndex,
+        color: TC.palette.tanks[tank.colorIndex].fill,
         homeRoomId: tank.homeRoomId,
         x: tank.x,
         y: tank.y,
@@ -446,6 +501,16 @@
           y: item.y,
           active: item.active,
           respawnMs: item.respawnMs
+        };
+      }),
+      spawns: (world.spawns || []).map(function (marker) {
+        return {
+          tankId: marker.tankId,
+          colorIndex: marker.colorIndex,
+          color: marker.color,
+          x: marker.x,
+          y: marker.y,
+          visible: !!(marker.sprite && marker.sprite.visible)
         };
       }),
       traps: world.traps.map(function (trap) {
@@ -687,6 +752,174 @@
       botView: function (tankId) {
         var tank = tankById(tankId);
         return tank ? TC.bots.fairView(tank, world) : null;
+      },
+      clearBullets: function () {
+        var i;
+        if (!world) {
+          return 0;
+        }
+        for (i = 0; i < world.bullets.length; i += 1) {
+          TC.bullets.destroy(world.bullets[i]);
+        }
+        world.bullets = [];
+        return 0;
+      },
+      fireProbe: function (x, y, vx, vy, kind) {
+        var player = playerTank();
+        var spec;
+        var sprite;
+        if (!world || !player) {
+          return null;
+        }
+        spec = TC.specials.stats(kind || "regular");
+        sprite = sceneRef.add.image(x, y, TC.textures.bulletKey(player.colorIndex));
+        sprite.setDepth(9);
+        sprite.setScale(spec.size);
+        world.bullets.push({
+          ownerId: player.id,
+          colorIndex: player.colorIndex,
+          x: x,
+          y: y,
+          vx: vx * spec.speed,
+          vy: vy * spec.speed,
+          alive: true,
+          bounces: 0,
+          bounced: false,
+          sprite: sprite,
+          kind: kind || "regular",
+          radius: C.BULLET_RADIUS * spec.size,
+          canBounce: spec.bounce !== false,
+          seekMs: 0
+        });
+        return snapshot();
+      },
+      wallFace: function (kind) {
+        var player = playerTank();
+        var room = player && world ? TC.map.roomById(world.map, player.homeRoomId) : null;
+        var y;
+        var x;
+        if (!room) {
+          return null;
+        }
+        if (kind === "vertical") {
+          for (y = room.ty + 3; y < room.ty + room.th - 3; y += 1) {
+            for (x = room.tx + 1; x < room.tx + room.tw - 1; x += 1) {
+              if (world.map.grid[y][x] !== TC.map.FLOOR) {
+                continue;
+              }
+              if (
+                world.map.grid[y][x + 1] === TC.map.WALL &&
+                world.map.grid[y - 1][x + 1] === TC.map.WALL &&
+                world.map.grid[y + 1][x + 1] === TC.map.WALL
+              ) {
+                return { x: (x + 1) * C.TILE, y: (y + 0.5) * C.TILE, dir: 1 };
+              }
+              if (
+                world.map.grid[y][x - 1] === TC.map.WALL &&
+                world.map.grid[y - 1][x - 1] === TC.map.WALL &&
+                world.map.grid[y + 1][x - 1] === TC.map.WALL
+              ) {
+                return { x: x * C.TILE, y: (y + 0.5) * C.TILE, dir: -1 };
+              }
+            }
+          }
+        } else {
+          for (x = room.tx + 3; x < room.tx + room.tw - 3; x += 1) {
+            for (y = room.ty + 1; y < room.ty + room.th - 1; y += 1) {
+              if (world.map.grid[y][x] !== TC.map.FLOOR) {
+                continue;
+              }
+              if (
+                world.map.grid[y + 1][x] === TC.map.WALL &&
+                world.map.grid[y + 1][x - 1] === TC.map.WALL &&
+                world.map.grid[y + 1][x + 1] === TC.map.WALL
+              ) {
+                return { x: (x + 0.5) * C.TILE, y: (y + 1) * C.TILE, dir: 1 };
+              }
+              if (
+                world.map.grid[y - 1][x] === TC.map.WALL &&
+                world.map.grid[y - 1][x - 1] === TC.map.WALL &&
+                world.map.grid[y - 1][x + 1] === TC.map.WALL
+              ) {
+                return { x: (x + 0.5) * C.TILE, y: y * C.TILE, dir: -1 };
+              }
+            }
+          }
+        }
+        return null;
+      },
+      wallShot: function (kind) {
+        var player = playerTank();
+        var room = player && world ? TC.map.roomById(world.map, player.homeRoomId) : null;
+        var y;
+        var x;
+        if (!room) {
+          return null;
+        }
+        if (kind === "vertical") {
+          for (y = room.ty + 2; y < room.ty + room.th - 2; y += 1) {
+            for (x = room.tx + room.tw - 2; x > room.tx + 1; x -= 1) {
+              if (
+                world.map.grid[y][x] === TC.map.FLOOR &&
+                world.map.grid[y][x + 1] !== TC.map.FLOOR &&
+                world.map.grid[y - 1][x + 1] !== TC.map.FLOOR &&
+                world.map.grid[y + 1][x + 1] !== TC.map.FLOOR &&
+                world.map.grid[y - 1][x] === TC.map.FLOOR &&
+                world.map.grid[y + 1][x] === TC.map.FLOOR
+              ) {
+                return { x: (x - 0.4) * C.TILE, y: (y + 0.15) * C.TILE, angle: Math.PI / 4 };
+              }
+            }
+          }
+        } else {
+          for (x = room.tx + 2; x < room.tx + room.tw - 2; x += 1) {
+            for (y = room.ty + room.th - 2; y > room.ty + 1; y -= 1) {
+              if (
+                world.map.grid[y][x] === TC.map.FLOOR &&
+                world.map.grid[y + 1][x] !== TC.map.FLOOR &&
+                world.map.grid[y + 1][x - 1] !== TC.map.FLOOR &&
+                world.map.grid[y + 1][x + 1] !== TC.map.FLOOR &&
+                world.map.grid[y][x - 1] === TC.map.FLOOR &&
+                world.map.grid[y][x + 1] === TC.map.FLOOR
+              ) {
+                return { x: (x + 0.15) * C.TILE, y: (y - 0.4) * C.TILE, angle: Math.PI / 4 };
+              }
+            }
+          }
+        }
+        return null;
+      },
+      blockShot: function (kind) {
+        var cover = null;
+        var player = playerTank();
+        var room = player && world ? TC.map.roomById(world.map, player.homeRoomId) : null;
+        if (!room) {
+          return null;
+        }
+        cover = { tx: room.tx + 2, ty: room.ty + 2 };
+        if (kind === "vertical") {
+          return {
+            x: (cover.tx - 0.7) * C.TILE,
+            y: (cover.ty + 0.5) * C.TILE - 18,
+            angle: Math.PI / 4
+          };
+        }
+        return {
+          x: (cover.tx + 0.5) * C.TILE - 18,
+          y: (cover.ty - 0.7) * C.TILE,
+          angle: Math.PI / 4
+        };
+      },
+      coverPoint: function () {
+        var player = playerTank();
+        var room = player && world ? TC.map.roomById(world.map, player.homeRoomId) : null;
+        if (!room) {
+          return null;
+        }
+        return {
+          x: (room.tx + 2 + 0.5) * C.TILE,
+          y: (room.ty + 2 + 0.5) * C.TILE
+        };
       },
       texturesReady: function () {
         var keys = [];

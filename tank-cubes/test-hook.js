@@ -99,6 +99,24 @@
       },
       texturesReady: function () {
         return api.texturesReady();
+      },
+      clearBullets: function () {
+        return api.clearBullets();
+      },
+      coverPoint: function () {
+        return api.coverPoint();
+      },
+      wallShot: function (kind) {
+        return api.wallShot(kind);
+      },
+      wallFace: function (kind) {
+        return api.wallFace(kind);
+      },
+      fireProbe: function (x, y, vx, vy, kind) {
+        return api.fireProbe(x, y, vx, vy, kind);
+      },
+      blockShot: function (kind) {
+        return api.blockShot(kind);
       }
     };
   };
