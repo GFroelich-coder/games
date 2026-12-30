@@ -6,6 +6,7 @@
   <title>Tank Cubes</title>
   <meta name="description" content="Drive a colorful tank through rooms and hallways. Fire cube bullets, grab ammo, and score knockouts.">
   <meta name="theme-color" content="#090b10">
+  <meta name="referrer" content="no-referrer">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -77,8 +78,9 @@
         <span id="lobby-bots-label">0</span>
       </label>
       <div id="lobby-bot-levels" class="bot-levels"></div>
-      <label class="dont-show"><input id="lobby-kid" type="checkbox"> Kid-safe names</label>
+      <label class="dont-show"><input id="lobby-kid" type="checkbox" checked> Kid-safe names</label>
       <label class="dont-show"><input id="lobby-ff" type="checkbox"> Friendly fire</label>
+      <label class="dont-show"><input id="lobby-lock" type="checkbox"> Lock room</label>
       <button id="lobby-start" class="primary" type="button">Start</button>
     </div>
     <p id="lobby-wait" class="hint">Waiting for the host to start.</p>
@@ -124,6 +126,7 @@
         <button id="music-toggle" type="button">Music on</button>
       </div>
     </div>
+    <div id="match-host" hidden></div>
     <div id="emoji-bar" hidden>
       <button type="button" data-emoji="👍">👍</button>
       <button type="button" data-emoji="😂">😂</button>
@@ -180,7 +183,10 @@
     <p class="kicker">Time!</p>
     <h2 id="winner-banner">Winner</h2>
     <ol id="scoreboard" class="scoreboard"></ol>
-    <button id="rematch-btn" class="primary" type="button">Rematch</button>
+    <div class="setup-actions">
+      <button id="rematch-btn" class="primary" type="button">Rematch</button>
+      <button id="menu-end-btn" class="primary" type="button">Main Menu</button>
+    </div>
   </section>
   </div>
 

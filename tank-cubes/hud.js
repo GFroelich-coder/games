@@ -81,6 +81,10 @@
 
   function showHud(on) {
     $("hud").hidden = !on;
+    var shell = $("shell");
+    if (shell) {
+      shell.classList.toggle("playing", !!on);
+    }
     syncFullscreen();
   }
 
@@ -113,8 +117,18 @@
     }
   }
 
-  function renderEnd(tanks) {
-    $("winner-banner").textContent = TC.modes.winnerBanner(tanks);
+  function renderEnd(tanks, localTank) {
+    var local = localTank || null;
+    var i;
+    if (!local && tanks) {
+      for (i = 0; i < tanks.length; i += 1) {
+        if (tanks[i].isPlayer) {
+          local = tanks[i];
+          break;
+        }
+      }
+    }
+    $("winner-banner").textContent = TC.modes.winnerBanner(tanks, local);
     var rows = TC.modes.standings(tanks);
     var html = "";
     var i;
@@ -136,6 +150,7 @@
   var pendingStart = null;
   var startMatch = null;
   var popTimer = null;
+  var howToReturn = "menu";
 
   function howToHidden() {
     try {
@@ -180,6 +195,8 @@
       var setup = pendingStart;
       pendingStart = null;
       startMatch(setup);
+    } else if (howToReturn === "setup") {
+      showSetup(true);
     } else {
       showMenu(true);
     }
@@ -258,12 +275,30 @@
     count.addEventListener("input", function () {
       fillBotRows(Number(count.value) || 1);
     });
+    count.addEventListener("keydown", function (ev) {
+      var next = Number(count.value) || 1;
+      if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+        next += 1;
+      } else if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+        next -= 1;
+      } else if (ev.key === "Home") {
+        next = Number(count.min) || 1;
+      } else if (ev.key === "End") {
+        next = Number(count.max) || 9;
+      } else {
+        return;
+      }
+      ev.preventDefault();
+      count.value = String(Math.max(Number(count.min) || 1, Math.min(Number(count.max) || 9, next)));
+      count.dispatchEvent(new Event("input"));
+    });
     $("start-btn").addEventListener("click", function () {
       TC.audio.unlock();
       TC.audio.ui();
       var setup = readSetup();
       if (!howToHidden()) {
         pendingStart = setup;
+        howToReturn = "setup";
         showSetup(false);
         showHowTo(true);
         return;
@@ -273,6 +308,7 @@
     $("howto-btn").addEventListener("click", function () {
       TC.audio.ui();
       pendingStart = null;
+      howToReturn = "setup";
       showSetup(false);
       showHowTo(true);
     });
@@ -281,6 +317,7 @@
       howtoMenu.addEventListener("click", function () {
         TC.audio.ui();
         pendingStart = null;
+        howToReturn = "menu";
         showMenu(false);
         showHowTo(true);
       });
@@ -295,10 +332,30 @@
     });
     $("rematch-btn").addEventListener("click", function () {
       TC.audio.ui();
+      if (TC.online && TC.online.wasOnlineMatch && TC.online.wasOnlineMatch()) {
+        TC.online.rematch();
+        return;
+      }
       showEnd(false);
-      showSetup(false);
-      showMenu(true);
+      if (TC.gameApi && TC.gameApi.rematchSolo) {
+        TC.gameApi.rematchSolo();
+        return;
+      }
+      showSetup(true);
     });
+    var menuEnd = $("menu-end-btn");
+    if (menuEnd) {
+      menuEnd.addEventListener("click", function () {
+        TC.audio.ui();
+        showEnd(false);
+        if (TC.online && TC.online.leaveToMenu) {
+          TC.online.leaveToMenu();
+        }
+        showSetup(false);
+        showLobby(false);
+        showMenu(true);
+      });
+    }
 
     var soloBack = $("setup-back");
     if (soloBack) {

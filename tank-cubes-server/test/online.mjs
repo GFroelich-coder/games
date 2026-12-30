@@ -145,8 +145,11 @@ if (!hitLanded) {
 if (endHost.endHidden || endGuest.endHidden) {
   fail.push("end screen missing");
 }
-if (endHost.winner !== endGuest.winner) {
-  fail.push("end screens differ: " + endHost.winner + " vs " + endGuest.winner);
+if (/You wins!/.test(endHost.winner) || /You wins!/.test(endGuest.winner)) {
+  fail.push("winner text used You wins!");
+}
+if (!endHost.winner || !endGuest.winner) {
+  fail.push("end screens missing winner text");
 }
 if (host.errors.length || guest.errors.length) {
   fail.push("console errors host=" + host.errors.join("|") + " guest=" + guest.errors.join("|"));

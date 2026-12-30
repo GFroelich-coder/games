@@ -42,7 +42,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
+  justify-content: safe center;
   gap: 12px;
   padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   background: rgba(9, 11, 16, 0.88);
@@ -67,6 +67,18 @@ body {
 #emoji-bar[hidden],
 #emoji-layer[hidden],
 #online-offline-note[hidden] {
+  display: none !important;
+}
+
+#match-host {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+
+#match-host[hidden] {
   display: none !important;
 }
 
@@ -246,7 +258,25 @@ h2 {
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
-  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  background: rgba(9, 11, 16, 0.96);
+}
+
+@media (max-width: 900px) {
+  #shell.playing #game {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 124px;
+    bottom: 0;
+    height: auto;
+  }
+
+  #shell.playing #hud {
+    height: 124px;
+    bottom: auto;
+    background: #090b10;
+  }
 }
 
 .hud-stats {
@@ -379,6 +409,11 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   min-height: 36px;
+}
+
+.howto {
+  justify-content: flex-start;
+  padding-top: max(28px, env(safe-area-inset-top));
 }
 
 .howto h2 {

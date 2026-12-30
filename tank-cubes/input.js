@@ -41,14 +41,24 @@
       return;
     }
     var code = ev.code;
+    var tag = ev.target && ev.target.tagName;
+    var typing =
+      tag === "INPUT" ||
+      tag === "SELECT" ||
+      tag === "TEXTAREA" ||
+      (ev.target && ev.target.isContentEditable);
     if (
-      code === "Space" ||
-      code === "ArrowUp" ||
-      code === "ArrowDown" ||
-      code === "ArrowLeft" ||
-      code === "ArrowRight"
+      !typing &&
+      (code === "Space" ||
+        code === "ArrowUp" ||
+        code === "ArrowDown" ||
+        code === "ArrowLeft" ||
+        code === "ArrowRight")
     ) {
       ev.preventDefault();
+    }
+    if (typing) {
+      return;
     }
     setKey(code, down);
   }

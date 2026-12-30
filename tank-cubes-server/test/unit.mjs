@@ -23,8 +23,8 @@ const bad = await req("/rooms/!!!!!!/join", {
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ name: "Pat" })
 });
-if (bad.res.status !== 400 || !/6 letters/i.test(bad.data.error || "")) {
-  fail("invalid room code should return a friendly error: " + JSON.stringify(bad));
+if (bad.res.status !== 404 || bad.data.error !== "Can't join that room") {
+  fail("invalid room code should return the generic join error: " + JSON.stringify(bad));
 } else {
   console.log("ok invalid room code");
 }
@@ -34,8 +34,8 @@ const missing = await req("/rooms/ZZZZZZ/join", {
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ name: "Pat" })
 });
-if (missing.res.status !== 404 || !/no room/i.test(missing.data.error || "")) {
-  fail("unknown room should return a friendly error: " + JSON.stringify(missing));
+if (missing.res.status !== 404 || missing.data.error !== "Can't join that room") {
+  fail("unknown room should return the generic join error: " + JSON.stringify(missing));
 } else {
   console.log("ok unknown room");
 }
