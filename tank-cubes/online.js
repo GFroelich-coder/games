@@ -663,8 +663,6 @@
     }
     var map = TC.map.build(mapId);
     TC.map.draw(scene, map);
-    scene.cameras.main.setBounds(0, 0, map.widthPx, map.heightPx);
-    scene.cameras.main.setBackgroundColor(0x07090e);
 
     var world = {
       map: map,

@@ -235,8 +235,6 @@
 
     clearWorld();
     var scene = sceneRef;
-    scene.cameras.main.setBackgroundColor(0x07090e);
-
     var seats = [
       { id: 0, name: "You", isPlayer: true, isBot: false, colorIndex: 0 }
     ];
@@ -276,8 +274,6 @@
       TC.polish.clearFeed();
     }
     world.botsFrozen = false;
-    scene.cameras.main.setBounds(0, 0, world.map.widthPx, world.map.heightPx);
-
     TC.vision.fitCamera(scene, world.tanks[0], world.map);
     TC.vision.apply(scene, world.map, world.tanks[0], world.tanks, world.bullets, world.pickups);
     TC.hud.updateHud(world.tanks[0], world.tanks, world.mode);
@@ -1009,10 +1005,11 @@
     }
     var cam = sceneRef.cameras.main;
     var base = TC.vision.baseZoomForView(sceneRef.scale.width, sceneRef.scale.height);
+    var map = world && world.map;
     return {
       zoom: cam.zoom,
       baseZoom: base,
-      expectedZoom: base * C.CAMERA_ZOOM_SCALE,
+      expectedZoom: TC.vision.zoomForView(sceneRef.scale.width, sceneRef.scale.height, map),
       bounds: cam.getBounds ? cam.getBounds() : null,
       width: sceneRef.scale.width,
       height: sceneRef.scale.height

@@ -551,6 +551,16 @@
     if (TC.textures && TC.textures.makeMapTiles) {
       TC.textures.makeMapTiles(scene, id);
     }
+    var theme = map.theme || {};
+    var pad = scene.add.rectangle(
+      map.widthPx / 2,
+      map.heightPx / 2,
+      map.widthPx + TILE * 8,
+      map.heightPx + TILE * 8,
+      theme.wall || theme.floor || 0x243044
+    );
+    pad.setDepth(0);
+    sprites.push(pad);
     for (y = 0; y < map.h; y += 1) {
       for (x = 0; x < map.w; x += 1) {
         var cell = map.grid[y][x];

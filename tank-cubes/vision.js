@@ -18,8 +18,26 @@
     return Math.max(0.35, span / neighborhoodPx());
   }
 
-  function zoomForView(viewW, viewH) {
-    return baseZoomForView(viewW, viewH) * C.CAMERA_ZOOM_SCALE;
+  function zoomForView(viewW, viewH, map) {
+    var follow = baseZoomForView(viewW, viewH) * C.CAMERA_ZOOM_SCALE;
+    if (!map || !map.widthPx || !map.heightPx) {
+      return follow;
+    }
+    // Keep the follow zoom on large maps. Small maps zoom in just enough
+    // that the world covers the view, so no empty strip is left around it.
+    var fill = Math.max(viewW / map.widthPx, viewH / map.heightPx);
+    return Math.max(follow, fill);
+  }
+
+  function themeColor(map) {
+    var theme = map && map.theme;
+    if (theme && theme.wall) {
+      return theme.wall;
+    }
+    if (theme && theme.floor) {
+      return theme.floor;
+    }
+    return 0x243044;
   }
 
   function currentArea(map, tank) {
@@ -65,10 +83,11 @@
 
   function fitCamera(scene, player, map) {
     var cam = scene.cameras.main;
-    var zoom = zoomForView(scene.scale.width, scene.scale.height);
+    var zoom = zoomForView(scene.scale.width, scene.scale.height, map);
     cam.setZoom(zoom);
     if (map) {
       cam.setBounds(0, 0, map.widthPx, map.heightPx);
+      cam.setBackgroundColor(themeColor(map));
     }
     cam.useBounds = true;
     if (player && player.sprite) {
@@ -90,6 +109,7 @@
     fitCamera: fitCamera,
     zoomForView: zoomForView,
     baseZoomForView: baseZoomForView,
+    themeColor: themeColor,
     currentArea: currentArea,
     neighborhoodPx: neighborhoodPx
   };
