@@ -2,6 +2,7 @@ name = "tank-cubes-server"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
+account_id = "c35acfa6b8c239b57304417c49136c09"
 
 [durable_objects]
 bindings = [

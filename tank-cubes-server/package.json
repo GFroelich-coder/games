@@ -5,6 +5,7 @@
   "scripts": {
     "bundle": "node bundle-sim.mjs",
     "dev": "node bundle-sim.mjs && wrangler dev --ip 127.0.0.1 --port 8787",
+    "deploy": "node bundle-sim.mjs && wrangler deploy",
     "test": "node bundle-sim.mjs && node test/unit.mjs"
   },
   "devDependencies": {

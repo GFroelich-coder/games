@@ -98,7 +98,11 @@
     for (i = 0; i < tanks.length; i += 1) {
       bits.push(tanks[i].colorName + " " + tanks[i].knockouts);
     }
-    $("hud-kos").textContent = "Knockouts: " + bits.join(" · ");
+    var names = [];
+    for (i = 0; i < tanks.length; i += 1) {
+      names.push(tanks[i].name + (tanks[i].reconnecting ? " (reconnecting)" : ""));
+    }
+    $("hud-kos").textContent = "Knockouts: " + bits.join(" · ") + (names.length ? " · " + names.join(" · ") : "");
     var power = $("power-btn");
     if (power) {
       var stored = player.stored;

@@ -322,7 +322,8 @@
         specialKind: tank.specialKind,
         stored: tank.stored,
         freezeMs: tank.freezeMs,
-        invisible: TC.tank.invisible(tank)
+        invisible: TC.tank.invisible(tank),
+        reconnecting: !!(tank.reconnecting || tank.takeover)
       };
     });
     var hits = {};

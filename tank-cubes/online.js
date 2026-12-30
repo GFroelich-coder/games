@@ -25,6 +25,12 @@
   var predicted = null;
   var localName = "";
   var statusText = "";
+  var pingTimer = null;
+  var reconnectTimer = null;
+  var reconnectTries = 0;
+  var intentionalClose = false;
+  var lastEmojiAt = 0;
+  var seenEmoji = {};
 
   function $(id) {
     return document.getElementById(id);
@@ -37,8 +43,17 @@
   function saveToken(room, value) {
     try {
       window.localStorage.setItem(storageKey(room), value);
+      window.localStorage.setItem("tankCubesLastRoom", room);
     } catch (err) {
       // Private mode can block storage.
+    }
+  }
+
+  function lastRoom() {
+    try {
+      return window.localStorage.getItem("tankCubesLastRoom") || "";
+    } catch (err) {
+      return "";
     }
   }
 
@@ -113,7 +128,52 @@
     return data;
   }
 
+  function stopPing() {
+    if (pingTimer) {
+      window.clearInterval(pingTimer);
+      pingTimer = null;
+    }
+  }
+
+  function startPing() {
+    stopPing();
+    pingTimer = window.setInterval(function () {
+      send({ t: "ping", n: Date.now() });
+    }, C.PING_MS || 15000);
+  }
+
+  function scheduleReconnect() {
+    if (intentionalClose || !code || !token) {
+      return;
+    }
+    if (reconnectTimer) {
+      return;
+    }
+    reconnectTries += 1;
+    setStatus("Reconnecting…");
+    reconnectTimer = window.setTimeout(function () {
+      reconnectTimer = null;
+      reclaimSeat();
+    }, Math.min(4000, 400 * reconnectTries));
+  }
+
+  async function reclaimSeat() {
+    if (!code || !token) {
+      return;
+    }
+    try {
+      var data = await post("/rooms/" + code + "/join", { name: localName || "Tank", token: token });
+      seat = data.seat;
+      host = !!data.host;
+      lobby = data.lobby;
+      connectSocket();
+    } catch (err) {
+      scheduleReconnect();
+    }
+  }
+
   function connectSocket() {
+    intentionalClose = false;
     if (ws) {
       try {
         ws.close();
@@ -123,10 +183,19 @@
     }
     var url = TC.netConfig.wsUrl("/rooms/" + code + "/ws?token=" + encodeURIComponent(token));
     ws = new WebSocket(url);
-    ws.addEventListener("open", function () {
+    ws.addEventListener("open", function (ev) {
+      if (ev.target !== ws) {
+        return;
+      }
+      reconnectTries = 0;
       setStatus("Connected.");
+      startPing();
+      send({ t: "ping", n: Date.now() });
     });
     ws.addEventListener("message", function (ev) {
+      if (ev.target !== ws) {
+        return;
+      }
       stats.in += 1;
       var msg;
       try {
@@ -136,10 +205,18 @@
       }
       onMessage(msg);
     });
-    ws.addEventListener("close", function () {
+    ws.addEventListener("close", function (ev) {
+      if (ev.target !== ws) {
+        return;
+      }
+      stopPing();
       setStatus("Disconnected from the room.");
+      scheduleReconnect();
     });
-    ws.addEventListener("error", function () {
+    ws.addEventListener("error", function (ev) {
+      if (ev.target !== ws) {
+        return;
+      }
       setStatus("Could not keep the online connection.");
     });
   }
@@ -153,14 +230,29 @@
   }
 
   function onMessage(msg) {
-    if (msg.t === "lobby") {
-      lobby = msg.lobby;
-      renderLobby();
+    if (msg.t === "lobby" || msg.t === "hello" || msg.t === "host") {
+      lobby = msg.lobby || lobby;
+      if (lobby) {
+        host = lobby.hostSeat === seat;
+      }
+      if (!active) {
+        renderLobby();
+      }
       return;
     }
     if (msg.t === "start") {
       lobby = msg.lobby || lobby;
+      if (lobby) {
+        host = lobby.hostSeat === seat;
+      }
       beginMatch(msg.snap);
+      return;
+    }
+    if (msg.t === "e") {
+      showEmoji(msg.seat, msg.e);
+      return;
+    }
+    if (msg.t === "pong") {
       return;
     }
     if (msg.t === "snap") {
@@ -375,6 +467,8 @@
     tank.name = data.name;
     tank.colorIndex = data.colorIndex;
     tank.colorName = TC.palette.tanks[data.colorIndex].name;
+    tank.reconnecting = !!(data.flags & 128);
+    tank.takeover = tank.reconnecting;
   }
 
   function ensureSprite(scene, tank) {
@@ -397,6 +491,14 @@
     TC.hud.showLobby(false);
     TC.hud.showHud(true);
     TC.hud.showEnd(false);
+    var emojiBar = $("emoji-bar");
+    if (emojiBar) {
+      emojiBar.hidden = false;
+    }
+    var emojiLayer = $("emoji-layer");
+    if (emojiLayer) {
+      emojiLayer.hidden = false;
+    }
     active = true;
     api.setPlaying(true);
     api.setEnded(false);
@@ -643,6 +745,48 @@
     TC.hud.updateHud(player, world.tanks, world.mode);
   }
 
+  function sendEmoji(emoji) {
+    var now = Date.now();
+    if (now - lastEmojiAt < (C.EMOJI_GAP_MS || 2000)) {
+      return false;
+    }
+    lastEmojiAt = now;
+    send({ t: "e", e: emoji });
+    return true;
+  }
+
+  function showEmoji(fromSeat, emoji) {
+    var world = api && api.getWorld ? api.getWorld() : null;
+    var layer = $("emoji-layer");
+    if (!world || !layer || !world.scene) {
+      seenEmoji[fromSeat] = emoji;
+      return;
+    }
+    var tank = null;
+    var i;
+    for (i = 0; i < world.tanks.length; i += 1) {
+      if (world.tanks[i].id === fromSeat) {
+        tank = world.tanks[i];
+      }
+    }
+    if (!tank) {
+      return;
+    }
+    var cam = world.scene.cameras.main;
+    var el = document.createElement("div");
+    el.className = "emoji-pop";
+    el.textContent = emoji;
+    el.style.left = Math.round((tank.x - cam.worldView.x) * cam.zoom) + "px";
+    el.style.top = Math.round((tank.y - cam.worldView.y) * cam.zoom) + "px";
+    layer.appendChild(el);
+    seenEmoji[fromSeat] = emoji;
+    window.setTimeout(function () {
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    }, 1400);
+  }
+
   function finishFromSnap(snap, lobbyMsg) {
     var world = api.getWorld();
     if (world && snap) {
@@ -651,6 +795,10 @@
     active = false;
     api.setPlaying(false);
     api.setEnded(true);
+    var emojiBar = $("emoji-bar");
+    if (emojiBar) {
+      emojiBar.hidden = true;
+    }
     TC.audio.timeUp();
     if (world) {
       TC.hud.renderEnd(world.tanks);
@@ -703,10 +851,34 @@
       sendHostSettings();
       send({ t: "start" });
     });
-    var joinCode = TC.netConfig.queryParam("join");
-    if (joinCode) {
-      $("join-code").value = joinCode.toUpperCase();
+    var emojiBar = $("emoji-bar");
+    if (emojiBar) {
+      emojiBar.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("button[data-emoji]");
+        if (!btn) {
+          return;
+        }
+        sendEmoji(btn.getAttribute("data-emoji"));
+      });
+    }
+    if (!TC.netConfig.onlineReady()) {
+      $("menu-host").hidden = true;
+      $("menu-join").hidden = true;
+      var note = $("online-offline-note");
+      if (note) {
+        note.hidden = false;
+      }
+    }
+    var joinCode = TC.netConfig.queryParam("join") || lastRoom();
+    var saved = joinCode ? loadToken(String(joinCode).toUpperCase()) : "";
+    if (TC.netConfig.queryParam("join")) {
+      $("join-code").value = String(TC.netConfig.queryParam("join")).toUpperCase();
       showPanel("join-panel", true);
+    }
+    if (saved && joinCode && TC.netConfig.onlineReady()) {
+      code = String(joinCode).toUpperCase();
+      token = saved;
+      reclaimSeat();
     }
     if (TC.netConfig.queryParam("test") === "1") {
       var extra = $("lobby-time-1");
@@ -753,6 +925,25 @@
     },
     debug: function (msg) {
       send(msg);
+    },
+    sendEmoji: sendEmoji,
+    disconnect: function () {
+      intentionalClose = true;
+      stopPing();
+      if (ws) {
+        try {
+          ws.close();
+        } catch (err) {
+          // Ignore close races in tests.
+        }
+      }
+    },
+    reconnectNow: function () {
+      intentionalClose = false;
+      return reclaimSeat();
+    },
+    emojiState: function () {
+      return seenEmoji;
     },
     hostRoom: hostRoom,
     joinRoom: joinRoom,

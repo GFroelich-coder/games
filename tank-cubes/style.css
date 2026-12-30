@@ -63,8 +63,42 @@ body {
 #fullscreen-play[hidden],
 #lobby-host[hidden],
 #lobby-wait[hidden],
-#lobby-time-1[hidden] {
+#lobby-time-1[hidden],
+#emoji-bar[hidden],
+#emoji-layer[hidden],
+#online-offline-note[hidden] {
   display: none !important;
+}
+
+#emoji-bar {
+  pointer-events: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+
+#emoji-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 2px solid #465066;
+  background: #171d2b;
+  font-size: 1.2rem;
+}
+
+#emoji-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.emoji-pop {
+  position: absolute;
+  transform: translate(-50%, -120%);
+  font-size: 1.8rem;
+  animation: pop-float 1.4s ease-out forwards;
 }
 
 .kicker {

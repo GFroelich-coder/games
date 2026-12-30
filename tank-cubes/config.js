@@ -68,6 +68,10 @@
     ROOM_CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789",
     NAME_MAX: 12,
     IDLE_DELETE_MS: 2 * 60 * 60 * 1000,
-    END_DELETE_MS: 15 * 60 * 1000
+    END_DELETE_MS: 15 * 60 * 1000,
+    PING_MS: 15000,
+    STALE_MS: 30000,
+    EMOJI_GAP_MS: 2000,
+    EMOJIS: ["👍", "😂", "😮", "🎉", "👋", "😎", "🙌", "😅"]
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

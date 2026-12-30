@@ -8,6 +8,9 @@ const ALLOWED_HOSTS = {
 const CREATE_WINDOW_MS = 10 * 60 * 1000;
 const CREATE_MAX = 12;
 const createHits = new Map();
+const PING_MS = 15000;
+const STALE_MS = 30000;
+const EMOJI_GAP_MS = 2000;
 
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
@@ -232,6 +235,8 @@ export class TankRoom {
     this.tickTimer = null;
     this.lastSnap = 0;
     this.inputWindow = new Map();
+    this.emojiAt = new Map();
+    this.lastStaleCheck = 0;
     this.sqlReady = false;
   }
 
@@ -254,6 +259,16 @@ export class TankRoom {
         connected INTEGER
       );
     `);
+    try {
+      this.ctx.storage.sql.exec("ALTER TABLE seats ADD COLUMN connected_at INTEGER");
+    } catch (err) {
+      // Column already exists on rooms created after run 2.
+    }
+    try {
+      this.ctx.storage.sql.exec("ALTER TABLE seats ADD COLUMN last_beat INTEGER");
+    } catch (err) {
+      // Column already exists on rooms created after run 2.
+    }
     this.sqlReady = true;
   }
 
@@ -298,6 +313,10 @@ export class TankRoom {
     if (room.phase === "ended" && room.endedAt) {
       when = Math.min(when, room.endedAt + TankCubes.config.END_DELETE_MS);
     }
+    const humansOnline = this.listSeats().some((row) => !row.is_bot && row.connected);
+    if (humansOnline && room.phase !== "ended") {
+      when = Math.min(when, now + PING_MS);
+    }
     await this.ctx.storage.setAlarm(when);
   }
 
@@ -312,6 +331,7 @@ export class TankRoom {
       isBot: !!row.is_bot,
       botLevel: row.bot_level,
       connected: !!row.connected,
+      takeover: !row.is_bot && !row.connected && room.phase === "playing",
       host: row.seat === room.hostSeat
     }));
     return {
@@ -475,12 +495,6 @@ export class TankRoom {
 
     if (url.pathname === "/join" && request.method === "POST") {
       const body = await request.json();
-      if (room.phase !== "lobby") {
-        return new Response(JSON.stringify({ error: "That match already started." }), {
-          status: 409,
-          headers: { "content-type": "application/json" }
-        });
-      }
       if (body.token) {
         const hash = await sha256Hex(String(body.token));
         const seats = this.listSeats();
@@ -492,12 +506,19 @@ export class TankRoom {
                 token: body.token,
                 seat: seats[i].seat,
                 host: seats[i].seat === room.hostSeat,
-                lobby: this.lobbyPayload(room)
+                lobby: this.lobbyPayload(room),
+                phase: room.phase
               }),
               { status: 200, headers: { "content-type": "application/json" } }
             );
           }
         }
+      }
+      if (room.phase !== "lobby") {
+        return new Response(JSON.stringify({ error: "That match already started." }), {
+          status: 409,
+          headers: { "content-type": "application/json" }
+        });
       }
       const checked = TankCubes.names.validate(body.name);
       if (!checked.ok) {
@@ -549,15 +570,38 @@ export class TankRoom {
       const client = pair[0];
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
-      server.serializeAttachment({ seat: seatRow.seat, hash: hash });
-      this.ctx.storage.sql.exec("UPDATE seats SET connected = 1 WHERE seat = ?", seatRow.seat);
+      const now = Date.now();
+      server.serializeAttachment({
+        seat: seatRow.seat,
+        hash: hash,
+        lastBeat: now,
+        connectedAt: seatRow.connected_at || now
+      });
+      this.replaceSeatSockets(seatRow.seat, server);
+      this.ctx.storage.sql.exec(
+        "UPDATE seats SET connected = 1, connected_at = COALESCE(connected_at, ?), last_beat = ? WHERE seat = ?",
+        now,
+        now,
+        seatRow.seat
+      );
+      this.reclaimTank(seatRow.seat);
       this.touch(room);
       this.sendLobby(room);
       if (room.phase === "playing" && this.world) {
-        server.send(JSON.stringify({ t: "start", lobby: this.lobbyPayload(room), snap: TankCubes.sim.compactSnapshot(this.world) }));
+        server.send(
+          JSON.stringify({
+            t: "start",
+            lobby: this.lobbyPayload(this.loadRoom()),
+            snap: TankCubes.sim.compactSnapshot(this.world),
+            reclaim: true
+          })
+        );
       } else if (room.phase === "ended" && room.endSnapshot) {
         server.send(JSON.stringify({ t: "end", snap: room.endSnapshot, lobby: this.lobbyPayload(room) }));
+      } else {
+        server.send(JSON.stringify({ t: "hello", lobby: this.lobbyPayload(this.loadRoom()), seat: seatRow.seat }));
       }
+      await this.scheduleCleanup(this.loadRoom());
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -591,6 +635,105 @@ export class TankRoom {
     return true;
   }
 
+  socketsForSeat(seat) {
+    return this.ctx.getWebSockets().filter((ws) => this.seatFor(ws) === seat);
+  }
+
+  replaceSeatSockets(seat, keep) {
+    const sockets = this.socketsForSeat(seat);
+    for (let i = 0; i < sockets.length; i += 1) {
+      if (sockets[i] !== keep) {
+        try {
+          sockets[i].close(4000, "replaced");
+        } catch (err) {
+          // The old socket may already be gone.
+        }
+      }
+    }
+  }
+
+  tankForSeat(seat) {
+    if (!this.world) {
+      return null;
+    }
+    return TankCubes.sim.tankById(this.world, seat);
+  }
+
+  reclaimTank(seat) {
+    const tank = this.tankForSeat(seat);
+    if (!tank) {
+      return;
+    }
+    tank.takeover = false;
+    tank.reconnecting = false;
+    if (!tank.isBot) {
+      tank.botLevel = null;
+    }
+  }
+
+  takeoverTank(seat) {
+    const tank = this.tankForSeat(seat);
+    if (!tank || tank.isBot) {
+      return;
+    }
+    tank.takeover = true;
+    tank.reconnecting = true;
+    tank.botLevel = tank.botLevel || "easy";
+  }
+
+  markSeatDown(seat) {
+    this.ensureSql();
+    this.ctx.storage.sql.exec("UPDATE seats SET connected = 0 WHERE seat = ?", seat);
+    const room = this.loadRoom();
+    if (room && room.phase === "playing") {
+      this.takeoverTank(seat);
+    }
+    if (room) {
+      this.maybeHandoffHost(room, seat);
+    }
+  }
+
+  longestConnectedHuman(exceptSeat) {
+    const seats = this.listSeats().filter((row) => !row.is_bot && row.connected && row.seat !== exceptSeat);
+    seats.sort((a, b) => (a.connected_at || 0) - (b.connected_at || 0));
+    return seats[0] || null;
+  }
+
+  maybeHandoffHost(room, staleSeat) {
+    if (room.hostSeat !== staleSeat) {
+      this.saveRoom(room);
+      this.sendLobby(room);
+      return;
+    }
+    const next = this.longestConnectedHuman(staleSeat);
+    if (next) {
+      room.hostSeat = next.seat;
+    }
+    this.saveRoom(room);
+    this.sendLobby(room);
+    this.broadcast({ t: "host", hostSeat: room.hostSeat, lobby: this.lobbyPayload(room) });
+  }
+
+  checkStaleSockets() {
+    const now = Date.now();
+    const sockets = this.ctx.getWebSockets();
+    for (let i = 0; i < sockets.length; i += 1) {
+      const ws = sockets[i];
+      const att = ws.deserializeAttachment() || {};
+      const last = att.lastBeat || 0;
+      if (last && now - last > STALE_MS) {
+        try {
+          ws.close(4001, "stale");
+        } catch (err) {
+          // Close races are handled by webSocketClose.
+        }
+        if (typeof att.seat === "number" && this.socketsForSeat(att.seat).length <= 1) {
+          this.markSeatDown(att.seat);
+        }
+      }
+    }
+  }
+
   startMatch(room) {
     const seats = this.listSeats().map((row) => ({
       id: row.seat,
@@ -610,6 +753,12 @@ export class TankRoom {
       friendlyFire: !!room.settings.friendlyFire,
       kidSafe: !!room.settings.kidSafe
     });
+    const liveSeats = this.listSeats();
+    for (let i = 0; i < liveSeats.length; i += 1) {
+      if (!liveSeats[i].is_bot && !liveSeats[i].connected) {
+        this.takeoverTank(liveSeats[i].seat);
+      }
+    }
     room.phase = "playing";
     room.endSnapshot = null;
     this.saveRoom(room);
@@ -647,6 +796,10 @@ export class TankRoom {
     }
     TankCubes.sim.step(this.world, null, dt);
     const now = Date.now();
+    if (!this.lastStaleCheck || now - this.lastStaleCheck >= 1000) {
+      this.lastStaleCheck = now;
+      this.checkStaleSockets();
+    }
     if (now - this.lastSnap >= snapEvery) {
       this.lastSnap = now;
       this.broadcast({ t: "snap", snap: TankCubes.sim.compactSnapshot(this.world) });
@@ -747,7 +900,31 @@ export class TankRoom {
     }
 
     if (msg.t === "ping") {
+      const att = ws.deserializeAttachment() || {};
+      att.lastBeat = Date.now();
+      ws.serializeAttachment(att);
+      this.ctx.storage.sql.exec("UPDATE seats SET last_beat = ? WHERE seat = ?", att.lastBeat, seat);
       ws.send(JSON.stringify({ t: "pong", n: msg.n || 0 }));
+      return;
+    }
+
+    if (msg.t === "e") {
+      const emoji = String(msg.e || "");
+      const allowed = TankCubes.config.EMOJIS || [];
+      if (allowed.indexOf(emoji) < 0) {
+        return;
+      }
+      const now = Date.now();
+      const last = this.emojiAt ? this.emojiAt.get(seat) || 0 : 0;
+      if (now - last < EMOJI_GAP_MS) {
+        ws.send(JSON.stringify({ t: "err", error: "Wait a moment before another reaction." }));
+        return;
+      }
+      if (!this.emojiAt) {
+        this.emojiAt = new Map();
+      }
+      this.emojiAt.set(seat, now);
+      this.broadcast({ t: "e", seat: seat, e: emoji });
       return;
     }
 
@@ -775,16 +952,14 @@ export class TankRoom {
   }
 
   async webSocketClose(ws, code, reason) {
-    const room = this.loadRoom();
     const seat = this.seatFor(ws);
-    if (typeof seat === "number") {
-      this.ensureSql();
-      this.ctx.storage.sql.exec("UPDATE seats SET connected = 0 WHERE seat = ?", seat);
+    const remaining = typeof seat === "number" ? this.socketsForSeat(seat).filter((other) => other !== ws) : [];
+    if (typeof seat === "number" && remaining.length === 0) {
+      this.markSeatDown(seat);
+    } else if (this.loadRoom()) {
+      this.sendLobby(this.loadRoom());
     }
-    if (room) {
-      this.sendLobby(room);
-    }
-    if (code >= 1000 && code < 5000 && [1004, 1005, 1006, 1015].indexOf(code) < 0) {
+    if (code >= 1000 && code < 5000 && [1004, 1005, 1006, 1015, 4000, 4001].indexOf(code) < 0) {
       try {
         ws.close(code, reason);
       } catch (err) {
@@ -820,6 +995,7 @@ export class TankRoom {
     if (room.phase === "playing" && this.world && !this.world.mode.ended) {
       this.startTicker();
     }
+    this.checkStaleSockets();
     await this.scheduleCleanup(room);
   }
 }

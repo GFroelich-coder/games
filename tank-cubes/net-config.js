@@ -28,6 +28,14 @@
     return DEFAULT_SERVER.replace(/\/$/, "");
   }
 
+  function isPlaceholder(url) {
+    return !url || /YOUR_SUBDOMAIN|placeholder|example\.workers\.dev/i.test(url);
+  }
+
+  function onlineReady() {
+    return !isPlaceholder(serverUrl());
+  }
+
   function wsUrl(path) {
     var base = serverUrl();
     var ws = base.replace(/^http/, "ws");
@@ -38,6 +46,8 @@
     defaultServer: DEFAULT_SERVER,
     serverUrl: serverUrl,
     wsUrl: wsUrl,
-    queryParam: queryParam
+    queryParam: queryParam,
+    onlineReady: onlineReady,
+    isPlaceholder: isPlaceholder
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

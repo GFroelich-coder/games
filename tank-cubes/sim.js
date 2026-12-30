@@ -197,9 +197,12 @@
   }
 
   function readInput(world, tank, humanInputs, dtMs) {
-    if (tank.isBot) {
+    if (tank.isBot || tank.takeover) {
       if (!tank.alive || world.botsFrozen) {
         return { moveX: 0, moveY: 0, fire: false, usePower: false };
+      }
+      if (!tank.botLevel) {
+        tank.botLevel = "easy";
       }
       return TC.bots.think(tank, world, dtMs);
     }
@@ -374,6 +377,9 @@
         if (tank.isBot) {
           flags |= 64;
         }
+        if (tank.takeover || tank.reconnecting) {
+          flags |= 128;
+        }
         return [
           tank.id,
           Math.round(tank.x * 10) / 10,
@@ -456,7 +462,9 @@
       specialKind: tank.specialKind,
       stored: tank.stored,
       freezeMs: tank.freezeMs,
-      invisible: TC.tank.invisible(tank)
+      invisible: TC.tank.invisible(tank),
+      reconnecting: !!(tank.reconnecting || tank.takeover),
+      takeover: !!tank.takeover
     };
   }
 

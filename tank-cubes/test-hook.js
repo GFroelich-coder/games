@@ -190,6 +190,20 @@
         if (TC.online) {
           TC.online.debug({ t: "dbg", op: "timer", ms: ms });
         }
+      },
+      sendEmoji: function (emoji) {
+        return TC.online ? TC.online.sendEmoji(emoji) : false;
+      },
+      disconnectOnline: function () {
+        if (TC.online) {
+          TC.online.disconnect();
+        }
+      },
+      reconnectOnline: function () {
+        return TC.online ? TC.online.reconnectNow() : null;
+      },
+      emojiState: function () {
+        return TC.online ? TC.online.emojiState() : {};
       }
     };
   };

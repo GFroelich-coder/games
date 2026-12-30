@@ -33,6 +33,8 @@ Then open:
 
 Host Online makes a room. The lobby shows the code, join link, and QR code. Friends use Join with Code. `?join=CODE` opens the join screen.
 
-The Cloudflare Worker is not deployed in this step. `tank-cubes/net-config.js` holds the future `workers.dev` URL, and `?server=` overrides it.
+Reload or a dropped connection reconnects with the seat token. If a player drops mid-match, a bot drives that tank until they reclaim it. If the host drops, the longest-connected human becomes host. Players can send the 8 preset emoji reactions.
+
+`tank-cubes/net-config.js` holds the Worker URL, and `?server=` overrides it. If that URL is still a placeholder, Host Online and Join with Code stay hidden and Play Solo still works.
 
 Headless checks load `?test=1` and use `window.TankCubesTest`.
