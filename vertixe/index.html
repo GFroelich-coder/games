@@ -3,284 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VertiXe: Escape from the Cube Conspiracy</title>
-  <meta name="description" content="VertiXe, a brave white square, climbs Professor Cube's skyscraper lab to rescue his siblings. A browser game by Gregg and his son Henry. Floors 1 through 6, with medals, Cube Coins, and a Trophy Room.">
-  <meta name="theme-color" content="#090b10">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Unbounded:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../assets/site.css">
-  <link rel="stylesheet" href="../assets/vertixe.css">
+  <title>Moved to gfrogames.com</title>
+  <script>
+    (function () {
+      var dest = "https://gfrogames.com/vertixe/" + location.search + location.hash;
+      try {
+        var save = {};
+        var found = false;
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf("vertixe-") === 0) {
+            save[key] = localStorage.getItem(key);
+            found = true;
+          }
+        }
+        if (found) {
+          var json = JSON.stringify(save);
+          var bytes = new TextEncoder().encode(json);
+          var bin = "";
+          for (var j = 0; j < bytes.length; j++) bin += String.fromCharCode(bytes[j]);
+          var data = btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+          dest = "https://gfrogames.com/vertixe/" + location.search + "#vxsave=" + data;
+        }
+      } catch (err) {
+        dest = "https://gfrogames.com/vertixe/" + location.search + location.hash;
+      }
+      var refresh = document.querySelector('meta[http-equiv="refresh"]');
+      if (refresh) refresh.setAttribute("content", "1; url=" + dest);
+      var link = document.getElementById("moved");
+      if (link) link.href = dest;
+      location.replace(dest);
+    })();
+  </script>
+  <meta http-equiv="refresh" content="1; url=https://gfrogames.com/vertixe/">
+  <link rel="canonical" href="https://gfrogames.com/vertixe/">
+  <meta name="robots" content="noindex">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <a class="brand" href="../index.html">
-      <img class="brand-mark" src="../assets/favicon.svg" alt="" width="28" height="28">
-      G-Fro Games
-    </a>
-  </header>
-  <nav class="section-nav" aria-label="On this page">
-    <a href="#about">About</a>
-    <a href="#characters">Characters</a>
-    <a href="#skyscraper">The Skyscraper</a>
-    <a href="#weapons">Weapons</a>
-    <a href="#hen-fish">Hen-Fish</a>
-    <a href="#trophy">Trophy Room</a>
-    <a href="#how-to-play">How to play</a>
-  </nav>
-  <main id="main">
-    <section class="hero" aria-labelledby="title">
-      <div class="hero-copy">
-        <p class="kicker">A game by Gregg and his son Henry</p>
-        <h1 id="title">
-          <span class="wordmark">Verti<span class="x-mark">X</span>e</span>
-          <span class="visually-hidden">: </span>
-          <span class="full-title">Escape from the Cube Conspiracy</span>
-        </h1>
-        <p class="hook">Professor Cube has kidnapped VertiXe's siblings, three brothers and a sister, and plans to turn them into evil super-squares. Mostly, though, he plans to forget to label his buttons. VertiXe is a brave white square with no arms, no legs, and absolutely no chill. He climbs the Professor's skyscraper lab one floor at a time, punching robots, dodging spikes, riding lifts that may or may not be safety-tested, and cracking gear puzzles. Along the way he keeps an eye out for a kitten named Hen-Fish, who refuses to help.</p>
-        <div class="play-row">
-          <a id="play-vertixe" class="play" href="game/">
-            <span class="play-label">Play Now</span>
-            <span class="play-state">Floors 1–6</span>
-          </a>
-          <p class="play-hint">Floors 1 through 6 are playable in the browser.</p>
-        </div>
-        <ul class="facts" aria-label="Game facts">
-          <li>2D action platformer</li>
-          <li>Kids and families</li>
-          <li>1-Player story, plus 2-Player Co-op</li>
-          <li>23 unlockable Cosmetics</li>
-          <li>Played in the browser</li>
-        </ul>
-      </div>
-      <div class="hero-stage">
-        <svg class="hero-x" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
-          <path d="M70 70 L730 730"></path>
-          <path d="M730 70 L70 730"></path>
-          <path class="shaft-line" d="M400 30 L400 770"></path>
-        </svg>
-        <div class="shaft" aria-hidden="true">
-          <span class="windows"></span>
-          <span class="beam"></span>
-          <span class="ledge ledge-6"></span>
-          <span class="ledge ledge-5"></span>
-          <span class="ledge ledge-4"></span>
-          <span class="ledge ledge-3"></span>
-          <span class="ledge ledge-2"></span>
-          <span class="ledge ledge-1"></span>
-          <span class="climber"></span>
-          <span class="door"></span>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="about" aria-labelledby="about-title">
-      <h2 id="about-title">About the game</h2>
-      <p class="intro">VertiXe: Escape from the Cube Conspiracy is a 2D action platformer for kids and families. Gregg is building it with his son Henry, and Floors 1 through 6 are playable right in the browser, with Sibling Mode, 2-Player Co-op, 23 unlockable Cosmetics, and replay rewards.</p>
-      <p>The world is full of intelligent squares living peaceful lives. Five siblings are known for their courage, their teamwork, and the different things each of them does well. Professor Cube thinks power like that should rule, not protect anyone. He kidnaps three brothers and a sister and hauls them up his lab. Only VertiXe slips away — and he is not leaving his family behind.</p>
-    </section>
-
-    <section class="band" id="characters" aria-labelledby="characters-title">
-      <h2 id="characters-title">Characters</h2>
-      <p class="intro">Rescue a sibling and they share the win: VertiXe and every sibling already rescued get more max health for the next chapter. That chapter opens. Sibling Mode lets you play as VertiXe, or as Blockster, Edge, Quadra, or Titan Square after that sibling’s floor is beaten. Quadra is VertiXe’s sister. Each sibling keeps jump, punch, and guns, plus one perk.</p>
-      <div class="cast-leads">
-        <article class="card character">
-          <div class="square-face square-face--white" aria-hidden="true"></div>
-          <h3>VertiXe</h3>
-          <p class="role">White square · the hero</p>
-          <p>Brave, determined, and resourceful. He is a balanced fighter, good with every weapon, and the default square in Sibling Mode. He starts the climb with his fists. On the Factory Floor he learns the Gear Ratchet. The gold skin stays a VertiXe option after all 16 Cube Coins.</p>
-        </article>
-        <article class="card character">
-          <div class="portrait-professor" aria-hidden="true">
-            <span class="coat"></span>
-            <span class="head">
-              <span class="strap"></span>
-              <span class="lens lens-left"></span>
-              <span class="lens lens-right"></span>
-            </span>
-          </div>
-          <h3>Professor Cube</h3>
-          <p class="role">Gray square · lab coat and goggles</p>
-          <p>Brilliant, arrogant, and a little goofy. He wants to turn the siblings into the most powerful evil squares ever made. He is also terrible at safety testing: machines stay unfinished, buttons are mislabeled, robots malfunction, and his escape gadgets break at the worst moment.</p>
-        </article>
-      </div>
-      <ul class="cast-brothers">
-        <li class="card">
-          <div class="square-face square-face--red" aria-hidden="true"></div>
-          <h3>Blockster</h3>
-          <p class="role">Red · tank</p>
-          <p>High health and a heavy melee hit. The first sibling waiting in the tower. Beat Floor 1 to play as him, with +1 max heart.</p>
-        </li>
-        <li class="card">
-          <div class="square-face square-face--yellow" aria-hidden="true"></div>
-          <h3>Edge</h3>
-          <p class="role">Yellow · speed</p>
-          <p>Very fast. Beat Floor 2 to play as him, with a faster run and a slightly higher jump.</p>
-        </li>
-        <li class="card">
-          <div class="square-face square-face--green" aria-hidden="true"></div>
-          <h3>Quadra</h3>
-          <p class="role">Green · weapons · sister</p>
-          <p>VertiXe’s sister, and the weapon expert. Beat Floor 3 to play as her, with a faster fire rate and bonus ammo from ammo pickups.</p>
-        </li>
-        <li class="card">
-          <div class="square-face square-face--purple" aria-hidden="true"></div>
-          <h3>Titan Square</h3>
-          <p class="role">Purple · heavy hitter · brother</p>
-          <p>Stronger punch damage. He is locked in the Mutation Facility until three DNA keys open his cell. Beat Floor 4 to play as him.</p>
-        </li>
-      </ul>
-    </section>
-
-    <section class="band" id="skyscraper" aria-labelledby="tower-title">
-      <h2 id="tower-title">The Skyscraper</h2>
-      <p class="intro">Professor Cube’s lab is a tower. Five floors, then the Transformation Core on the roof. Climb from the lobby upward. The higher you go, the stranger the machines get.</p>
-      <ol class="floors">
-        <li class="floor">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-red"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Start here · Rescue Blockster</p>
-            <h3>Lobby Laboratory</h3>
-            <p>A public research lobby that teaches the basics: move, jump, and fight. It looks almost friendly. Blockster is held on this floor.</p>
-          </div>
-        </li>
-        <li class="floor">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-yellow"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Rescue Edge</p>
-            <h3>Factory Floor</h3>
-            <p>Mass production of cubes, most of them unfinished. Belts jam and robots trip over their own plans. Edge is somewhere in the rush.</p>
-          </div>
-        </li>
-        <li class="floor">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-green"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Rescue Quadra</p>
-            <h3>Power Core</h3>
-            <p>The tower’s energy plant. Everything hums, sparks, and recharges. Quadra, VertiXe’s sister, is locked in near the generators.</p>
-          </div>
-        </li>
-        <li class="floor">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-purple"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Rescue Titan Square</p>
-            <h3>Mutation Facility</h3>
-            <p>Glowing goo vats, bubbling test tubes, and cracked lab walls. Bounce pads throw VertiXe up to three DNA keys. Power Juniors patrol. Mutant Prime, with Professor Cube inside, hides behind clones until the shield drops. Titan Square is waiting in the cell.</p>
-          </div>
-        </li>
-        <li class="floor">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-gray"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Professor Cube’s fortress</p>
-            <h3>Cube Citadel</h3>
-            <p>A dark steel stronghold with red warning lights, security lasers, and armored walls. Crushers drop when VertiXe walks underneath. The Electric Flail and the Black Rhombus Gun are locked in the cabinets. Titan Crusher, with Professor Cube inside, waits behind a fortified wall with 750 HP. He hops, then slams a stepped steel ground wave. Every third slam sticks him in the floor for 3 seconds, and hits in that window deal double damage. When the machine falls, Cube’s escape device breaks and he runs for the Transformation Core.</p>
-          </div>
-        </li>
-        <li class="floor floor--core">
-          <div class="floor-rail" aria-hidden="true"><span class="floor-node node-white"></span></div>
-          <div class="floor-body">
-            <p class="floor-kicker">Top of the tower</p>
-            <h3>Transformation Core</h3>
-            <p>The Rooftop Proving Grounds, then the boss. The night roof still has the helipad, the antenna, and the neon CUBE CORP sign. Zone 1 starts with a mystery file cabinet that rolls one random weapon from the full roster. Before the arena, five drills remix the earlier floors: rookies, gears, the power plant, mutation pads, and citadel crushers. Each drill is about three and a half screens and ends in a mini-boss. Zones 1 and 2 keep a laser gate. Zones 3, 4, and 5 are Advanced, Advanced Gear, and Advanced Power, each sealed by Professor Cube block walls on both sides. Ammo cabinets sit in Zone 2 and Zone 4. A helicopter searchlight sweeps zones 2 and 4. Hide under an AC unit, a vent, a crate, or a solar panel. Gear-driven platforms slide sideways and rise up and down. After the fifth gate, the white VertiXe Upgrade and the weapon rack are waiting. Punch one melee and one gun, then the arena door. The arena is still a field of floating platforms. Ultimate Professor Cube waits there with 1,500 HP. He glows blue, then purple, then red as cracks spread. Cube rain and summoned enemies come first, then a goggle laser, then lightning from the antenna, plus claw swipes across a row of platforms. Hits on his coat, chest, and goggles deal 1x, 1.5x, and 2x. When he falls he shrinks, runs for the helicopter, and the Square Siblings stop him as the sun comes up.</p>
-            <button type="button" class="hen-fish" id="hen-fish-egg" aria-expanded="false" aria-label="Something small is hiding here">
-              <img class="hen-portrait hen-portrait--sit" src="assets/henfish-sitting.webp" width="600" height="905" alt="">
-            </button>
-            <p id="hen-fish-note" class="hen-fish-note" role="status"></p>
-          </div>
-        </li>
-      </ol>
-    </section>
-
-    <section class="band" id="weapons" aria-labelledby="weapons-title">
-      <h2 id="weapons-title">Weapons</h2>
-      <p class="intro">VertiXe starts with his fists. The Black Cube Gun is in the Lobby Laboratory, the Gear Ratchet is on the Factory Floor, the Plasma Gun is in the Power Core, the Mutation Facility hides the Ooze Gloves and the Wave Gun, and the Cube Citadel hides the Electric Flail and the Black Rhombus Gun.</p>
-      <ul class="weapons">
-        <li class="card">
-          <h3>Fists</h3>
-          <p>The starting weapon. Unlimited, and always there when a gadget fails.</p>
-        </li>
-        <li class="card">
-          <h3>Black Cube Gun</h3>
-          <p>Found in the Lobby Laboratory. Fast shots, with a 16-cube ammo limit.</p>
-        </li>
-        <li class="card">
-          <h3>Gear Ratchet</h3>
-          <p>Learned in Chapter 2, the Factory Floor. Hold F to charge, then release to swing.</p>
-        </li>
-        <li class="card">
-          <h3>Plasma Gun</h3>
-          <p>Found in the Power Core. Unlimited yellow laser bolts that hit hard, with a 2-second cooldown.</p>
-        </li>
-        <li class="card">
-          <h3>Ooze Gloves</h3>
-          <p>Found in the Mutation Facility. They replace the punch: 25 damage, and the enemy is slowed for 3 seconds under a coat of green ooze.</p>
-        </li>
-        <li class="card">
-          <h3>Wave Gun</h3>
-          <p>Found in the Mutation Facility. A piercing energy wave, 35 damage, with a 12-shot magazine and a 1-second reload. Total ammo can pass 16. Mutant Prime’s clones drop a little more.</p>
-        </li>
-        <li class="card">
-          <h3>Electric Flail</h3>
-          <p>Found in the Cube Citadel. It replaces the punch: a chain, a spiked ball, and lightning. 35 damage, a longer reach, and a brief zap stun. It smashes the fortified wall in front of Titan Crusher.</p>
-        </li>
-        <li class="card">
-          <h3>Black Rhombus Gun</h3>
-          <p>Found in the Cube Citadel. A dark blaster that fires sharp black diamond bolts. 28 damage, fast shots, a 16-shot magazine, and a 1-second reload. Total ammo can pass 16.</p>
-        </li>
-      </ul>
-      <p class="callout">Each floor hides one VertiXe Upgrade cabinet. It paints a thick colored border on the square for the rest of that floor: red armor, yellow speed, green reload, purple damage, a gold all-around boost in the Citadel, and a glowing white all-around boost on the roof. The border and the boost reset on the next floor. On Floor 6 a mystery cabinet near the start rolls one random weapon, ammo cabinets restock the rooftop drills, and a weapon rack before the arena lets him take any one melee and any one gun, and swap them until the fight starts.</p>
-    </section>
-
-    <section class="band" id="hen-fish" aria-labelledby="hen-title">
-      <h2 id="hen-title">Find Hen-Fish</h2>
-      <div class="hen-layout">
-        <img class="hen-portrait" src="assets/henfish-pounce.webp" width="600" height="419" alt="Hen-Fish, a black-and-white kitten, pouncing with a closed smile">
-        <div>
-          <p class="intro">Hen-Fish is a black-and-white kitten hidden on every floor. He might be in a box, on a poster, asleep on a machine, or in a quiet side room. Paw prints count too.</p>
-          <p>You never have to find him. It is just a good surprise when you do. Look closely — he may already be hiding on this page. Each kitten you find on a finished floor joins the album in the Trophy Room. Floors you have not found yet stay a silhouette.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="trophy" aria-labelledby="trophy-title">
-      <h2 id="trophy-title">Trophy Room</h2>
-      <p class="intro">The title screen has a Trophy Room. It keeps every floor's medals, best time, Cube Coins, and Hen-Fish. Level Select shows the same line beside each floor, and that line is not a button. Click the floor name.</p>
-      <p>Four medals sit on each floor: a target time, a clear with no falls, Hen-Fish, and every Cube Coin on that floor. Sixteen coins are hidden on the tower, three on each of Floors 1 through 5 and one on the roof, mostly in side nooks and behind fake walls you can walk through. A coin sparkles, cha-chings, and pops a counter. They are saved when you finish the floor. All sixteen unlocks a gold VertiXe skin you can turn on or off in the Trophy Room, plus a banner that reads ALL 16 CUBE COINS! The Trophy Room and the floor-clear summary show Level Score and Total Score. The Leaderboard can switch between Overall and Floors 1 through 6.</p>
-      <p>Professor Cube hops on the intercom at the start of a floor, at some checkpoints, and with a roast when VertiXe falls. Beat several enemies a few seconds apart and a combo callout flashes. Settings includes Screen Shake: ON/OFF. Off stops the camera shake only.</p>
-      <p>The title screen has a Cosmetics button. All 23 hats start locked. Hunt title-screen secrets, clear floors, find hidden hat boxes, and beat enough evil squares to fill the wardrobe. Hats are looks only: Player 1 and Player 2 can each wear their own.</p>
-    </section>
-
-    <section class="band" id="how-to-play" aria-labelledby="howto-title">
-      <h2 id="howto-title">How to play</h2>
-      <p class="intro">Floors 1 through 6 are playable now. A run up the tower goes like this.</p>
-      <p>Keyboard: arrow keys or WASD to move, Up, W, or Space to jump, Shift or F to punch, hold E to fire, and P or Esc to pause. A controller does the same jobs: left stick or D-pad to move, B to jump, A to punch, X to fire, and + to pause. LB mutes, and RB toggles music. In menus, the D-pad moves the highlight, A confirms, and B or Select goes back.</p>
-      <p>2-Player Co-op is on Level Select. Local couch co-op uses the keyboard for Player 1 and one Bluetooth controller for Player 2, or two controllers. Online co-op uses a 6-letter room code: one player hosts, the other joins. Each player picks a different sibling. On a fresh save, Blockster can join VertiXe on Floor 1. If one player falls, the other can touch the revive bubble. Bosses have more health when two players climb together.</p>
-      <ol class="steps">
-        <li>
-          <span class="step-num" aria-hidden="true">1</span>
-          <span>Start in the Lobby Laboratory and climb toward the Transformation Core. Each floor mixes platforms, enemies, treasure chests, and a simple science puzzle.</span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">2</span>
-          <span>Fight with your fists first. On the Factory Floor, hold F to charge the Gear Ratchet, then release to swing. The Cube Citadel replaces that punch with the Electric Flail. The Black Cube Gun, the Wave Gun, and the Black Rhombus Gun use magazines. The Plasma Gun does not.</span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">3</span>
-          <span>Find the sibling hidden on that floor. Rescuing them gives VertiXe and every sibling already saved more max health for the next chapter. After that floor is beaten, Level Select can switch Sibling Mode to Blockster, Edge, Quadra, or Titan Square.</span>
-        </li>
-        <li>
-          <span class="step-num" aria-hidden="true">4</span>
-          <span>Professor Cube is inside that floor’s big machine, driving it. Beat the machine and he jumps out, then escapes upstairs on a shaky invention. In the Cube Citadel the escape device breaks, and the lift opens onto the roof. The Rooftop Proving Grounds remix the earlier floors, with a mystery cabinet, ammo cabinets, mini-boss gates, Professor Cube block walls on the Advanced fights, a sweeping searchlight, and gear platforms, before Ultimate Professor Cube. The rescued siblings stop his helicopter as the sun rises.</span>
-        </li>
-      </ol>
-    </section>
-  </main>
-  <footer class="site-footer">
-    <p>VertiXe is a game by Gregg and his son Henry, from G-Fro Analytics.</p>
-    <p><a href="https://gfroanalytics.com">G-Fro Analytics</a></p>
-  </footer>
-  <script src="hen-fish.js"></script>
+  <p><a id="moved" href="https://gfrogames.com/vertixe/">This game has moved to gfrogames.com</a></p>
 </body>
 </html>

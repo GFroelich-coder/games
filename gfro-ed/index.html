@@ -3,65 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Froelich Education · G-Fro Games</title>
-  <meta name="description" content="Froelich Education is a shelf of learning games for kids. Hen-Fish Harbor is long-division and multiplication practice, and BlockLab is an unofficial coding lab for Gimkit Creative.">
-  <meta name="theme-color" content="#0d2836">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="assets/fonts/fonts.css">
-  <link rel="stylesheet" href="../assets/site.css">
-  <link rel="stylesheet" href="../assets/hub.css">
-  <link rel="stylesheet" href="../assets/gfro-ed.css">
+  <title>Moved to gfrogames.com</title>
+  <meta http-equiv="refresh" content="0; url=https://gfrogames.com/gfro-ed/">
+  <link rel="canonical" href="https://gfrogames.com/gfro-ed/">
+  <meta name="robots" content="noindex">
+  <script>
+    (function () {
+      var dest = 'https://gfrogames.com/gfro-ed/' + location.search + location.hash;
+      var refresh = document.querySelector('meta[http-equiv="refresh"]');
+      if (refresh) refresh.setAttribute("content", "0; url=" + dest);
+      var link = document.getElementById("moved");
+      if (link) link.href = dest;
+      location.replace(dest);
+    })();
+  </script>
 </head>
-<body class="page-ed">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <a class="brand" href="../index.html">
-      <img class="brand-mark" src="../assets/favicon.svg" alt="" width="28" height="28">
-      G-Fro Games
-    </a>
-    <a class="header-link" href="../index.html">All games</a>
-  </header>
-  <main id="main">
-    <section class="hub-hero" aria-labelledby="ed-title">
-      <svg class="ed-bubbles" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-        <circle cx="46" cy="148" r="22"></circle>
-        <circle cx="108" cy="86" r="34"></circle>
-        <circle cx="162" cy="42" r="16"></circle>
-        <circle cx="168" cy="128" r="10"></circle>
-      </svg>
-      <p class="kicker">G-Fro Analytics</p>
-      <h1 id="ed-title">Froelich Education</h1>
-      <p class="lede">Learning games for kids. Pick one, play in the browser, and come back whenever you like.</p>
-    </section>
-    <div class="shelf-wrap">
-      <ul class="shelf">
-        <li>
-          <article class="game-card">
-            <img class="ed-card-art" src="assets/hen-fish-card.png" width="512" height="512" alt="Hen-Fish, a black-and-white kitten">
-            <span class="badge">Division and multiplication</span>
-            <h2>Hen-Fish Harbor</h2>
-            <p class="card-copy">Practice long division and multiplication with Hen-Fish! Pick Player 1 or add your own swimmer, set a grade, try story problems, earn bubbles and badges, and spend bubbles on seasonal outfits in Hen-Fish's closet. Progress stays on this device.</p>
-            <a class="hub-play" href="hen-fish-harbor/">Play now</a>
-          </article>
-        </li>
-        <li>
-          <article class="game-card">
-            <img class="ed-card-art" src="block-lab/favicon.svg" width="32" height="32" alt="BlockLab blocks">
-            <span class="badge">Block coding practice</span>
-            <h2>BlockLab</h2>
-            <p class="card-copy">Unofficial practice lab for Gimkit Creative block coding concepts. Snap blocks, run the animated mini-tester, learn variables, properties, logic, and randomizers, follow recipe cards, and try Sandbox free-build mode. No accounts, no ads, no tracking. Progress stays on this device.</p>
-            <a class="hub-play" href="block-lab/">Play now</a>
-          </article>
-        </li>
-      </ul>
-      <p class="shelf-note">More learning games can be added to this shelf later. Each new game gets a card that links to its own folder.</p>
-    </div>
-  </main>
-  <footer class="site-footer">
-    <p>Froelich Education is a shelf of learning games from G-Fro Analytics.</p>
-    <p><a href="../index.html" style="display: inline-flex; align-items: center; min-height: 44px;">Back to all games</a></p>
-    <p>No accounts, no ads, no tracking. Progress stays on this device.</p>
-    <p>BlockLab is an unofficial practice lab for learning block coding concepts. Not made by, endorsed by, sponsored by, or affiliated with Gimkit, Inc. 'Gimkit' and 'Gimkit Creative' are trademarks of Gimkit, Inc. © 2026 G-Fro Analytics, LLC.</p>
-  </footer>
+<body>
+  <p><a id="moved" href="https://gfrogames.com/gfro-ed/">This game has moved to gfrogames.com</a></p>
 </body>
 </html>
