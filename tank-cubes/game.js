@@ -130,7 +130,8 @@
 
   function startGame(setup) {
     lastSetup = setup || lastSetup;
-    var botCount = Math.max(C.MIN_BOTS, Math.min(C.MAX_BOTS, Number(lastSetup.bots) || 3));
+    var practice = !!lastSetup.practice;
+    var botCount = practice ? 0 : Math.max(C.MIN_BOTS, Math.min(C.MAX_BOTS, Number(lastSetup.bots) || 3));
     var minutes = Number(lastSetup.minutes) || C.DEFAULT_MINUTES;
     var levels = lastSetup.levels || [];
     ended = false;
@@ -212,6 +213,9 @@
         TC.audio.hit();
       } else if (hit.result === "knockout") {
         TC.audio.knockout();
+        if (TC.polish && TC.polish.noteKnockout) {
+          TC.polish.noteKnockout(world, hit.attackerId, hit.tankId);
+        }
       }
     }
     for (i = 0; i < events.respawns.length; i += 1) {
@@ -260,6 +264,9 @@
       world.pickups
     );
     TC.hud.updateHud(player, world.tanks, world.mode);
+    if (TC.polish && TC.polish.frame) {
+      TC.polish.frame(world, player);
+    }
 
     if (world.mode.ended) {
       finishMatch();
@@ -958,8 +965,14 @@
     TC.gameApi = {
       rematchSolo: function () {
         startGame(lastSetup);
+      },
+      startPractice: function () {
+        startGame({ bots: 0, minutes: 3, levels: [], practice: true, mode: C.MODE_TIMED });
       }
     };
+    if (TC.polish && TC.polish.bind) {
+      TC.polish.bind();
+    }
     TC.installTestHook(buildTestApi());
     this.scale.on("resize", function () {
       if (world && playerTank()) {
@@ -969,6 +982,12 @@
   }
 
   function update(time, delta) {
+    if (TC.polish && TC.polish.menuFrame) {
+      TC.polish.menuFrame();
+    }
+    if (TC.polish && TC.polish.paused && TC.polish.paused()) {
+      return;
+    }
     if (TC.online && TC.online.isActive && TC.online.isActive() && playing && !ended) {
       TC.online.frame(sceneRef, Math.min(0.05, (delta || 16) / 1000));
       return;

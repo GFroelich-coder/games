@@ -204,6 +204,23 @@
       },
       emojiState: function () {
         return TC.online ? TC.online.emojiState() : {};
+      },
+      polish: function () {
+        return TC.polish
+          ? {
+              paused: TC.polish.paused(),
+              feed: TC.polish.feed(),
+              practice: TC.polish.practiceState()
+            }
+          : null;
+      },
+      pause: function (on) {
+        return TC.polish ? TC.polish.setPaused(on) : false;
+      },
+      startPractice: function () {
+        if (TC.polish) {
+          TC.polish.startPractice();
+        }
       }
     };
   };

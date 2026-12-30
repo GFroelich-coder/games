@@ -12,6 +12,7 @@
 </head>
 <body>
   <div id="shell">
+  <canvas id="menu-bg" aria-hidden="true"></canvas>
   <main id="game" aria-label="Tank Cubes. Drive with WASD or arrows, or the on-screen joystick. Fire with Space or the Fire button."></main>
 
   <section id="menu" class="panel">
@@ -24,7 +25,10 @@
       <button id="menu-join" class="primary" type="button">Join with Code</button>
       <p id="online-offline-note" class="hint" hidden>Online rooms open after the game server is deployed.</p>
       <button id="howto-menu" class="primary" type="button">How to Play</button>
-      <button id="fullscreen-setup" class="primary" type="button" hidden>Full Screen</button>
+      <button id="practice-menu" class="primary" type="button">Practice</button>
+      <button id="menu-sfx" class="primary" type="button">SFX on</button>
+      <button id="menu-music" class="primary" type="button">Music on</button>
+      <button id="fullscreen-setup" class="primary" type="button" hidden> Full Screen</button>
     </div>
     <p class="hint">WASD or arrows drive. Space fires. E uses a power-up. On a phone, use the joystick, Fire, and Power.</p>
   </section>
@@ -124,7 +128,15 @@
         <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">⛶</button>
         <button id="sfx-toggle" type="button">SFX on</button>
         <button id="music-toggle" type="button">Music on</button>
+        <button id="pause-btn" type="button">Pause</button>
       </div>
+    </div>
+    <div id="hud-status" class="hud-status"></div>
+    <p id="ammo-hint" hidden>Out of ammo, find a pickup!</p>
+    <div id="ko-feed" aria-live="polite"></div>
+    <div id="minimap-wrap">
+      <button id="minimap-toggle" type="button">Map</button>
+      <canvas id="minimap" width="88" height="84" aria-label="Minimap"></canvas>
     </div>
     <div id="match-host" hidden></div>
     <div id="emoji-bar" hidden>
@@ -147,6 +159,19 @@
     <button id="power-btn" type="button">Power</button>
     <button id="fire-btn" type="button">Fire</button>
   </div>
+
+  <section id="practice" class="panel" hidden>
+    <p class="kicker">Practice</p>
+    <h2 id="practice-prompt">Drive with WASD or the joystick.</h2>
+    <p class="hint">A short round with no bots. You can skip anytime.</p>
+    <button id="practice-skip" class="primary" type="button">Skip practice</button>
+  </section>
+
+  <section id="pause-screen" class="panel" hidden>
+    <p class="kicker">Paused</p>
+    <h2>Take a break</h2>
+    <button id="resume-btn" class="primary" type="button">Resume</button>
+  </section>
 
   <section id="how-to" class="panel howto" hidden>
     <p class="kicker">How to Play</p>
@@ -213,6 +238,7 @@
   <script src="fullscreen.js"></script>
   <script src="vision.js"></script>
   <script src="online.js"></script>
+  <script src="polish.js"></script>
   <script src="test-hook.js"></script>
   <script src="game.js"></script>
   <script>

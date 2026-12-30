@@ -29,6 +29,8 @@
     PICKUP_RESPAWN_MS: 15000,
     PICKUP_RADIUS: 16,
     HOWTO_STORAGE_KEY: "tankCubesHowToHidden",
+    AUDIO_STORAGE_KEY: "tankCubesAudio.v1",
+    PRACTICE_STORAGE_KEY: "tankCubesPractice.v1",
     MYSTERY_RESPAWN_MS: 10000,
     MYSTERY_RADIUS: 16,
     SPEED_BOOST_MS: 8000,

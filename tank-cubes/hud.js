@@ -52,6 +52,23 @@
     return { bots: bots, minutes: minutes, levels: levels, mode: C.MODE_TIMED };
   }
 
+  function syncAudioButtons() {
+    var sfx = TC.audio.sfxMuted();
+    var music = TC.audio.musicMuted();
+    if ($("sfx-toggle")) {
+      $("sfx-toggle").textContent = sfx ? "SFX off" : "SFX on";
+    }
+    if ($("music-toggle")) {
+      $("music-toggle").textContent = music ? "Music off" : "Music on";
+    }
+    if ($("menu-sfx")) {
+      $("menu-sfx").textContent = sfx ? "SFX off" : "SFX on";
+    }
+    if ($("menu-music")) {
+      $("menu-music").textContent = music ? "Music off" : "Music on";
+    }
+  }
+
   function syncFullscreen() {
     if (TC.fullscreen && TC.fullscreen.syncButtons) {
       TC.fullscreen.syncButtons();
@@ -368,13 +385,28 @@
     $("sfx-toggle").addEventListener("click", function () {
       var next = !TC.audio.sfxMuted();
       TC.audio.setSfxMuted(next);
-      $("sfx-toggle").textContent = next ? "SFX off" : "SFX on";
+      syncAudioButtons();
     });
     $("music-toggle").addEventListener("click", function () {
       var next = !TC.audio.musicMuted();
       TC.audio.setMusicMuted(next);
-      $("music-toggle").textContent = next ? "Music off" : "Music on";
+      syncAudioButtons();
     });
+    var menuSfx = $("menu-sfx");
+    var menuMusic = $("menu-music");
+    if (menuSfx) {
+      menuSfx.addEventListener("click", function () {
+        TC.audio.setSfxMuted(!TC.audio.sfxMuted());
+        syncAudioButtons();
+      });
+    }
+    if (menuMusic) {
+      menuMusic.addEventListener("click", function () {
+        TC.audio.setMusicMuted(!TC.audio.musicMuted());
+        syncAudioButtons();
+      });
+    }
+    syncAudioButtons();
   }
 
   TC.hud = {

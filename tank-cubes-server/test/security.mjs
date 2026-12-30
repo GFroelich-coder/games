@@ -180,6 +180,47 @@ if (!closed) {
   console.log("ok message budget");
 }
 
+const leakRoom = await req("/rooms", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ name: "Hosty", test: true })
+});
+const leakHost = await openWs(BASE.replace("http", "ws") + "/rooms/" + leakRoom.data.code + "/ws");
+leakHost.send(JSON.stringify({ t: "auth", token: leakRoom.data.token }));
+await new Promise((r) => setTimeout(r, 200));
+const leakGuestJoin = await req("/rooms/" + leakRoom.data.code + "/join", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ name: "Guest" })
+});
+const leakGuest = await openWs(BASE.replace("http", "ws") + "/rooms/" + leakRoom.data.code + "/ws");
+leakGuest.send(JSON.stringify({ t: "auth", token: leakGuestJoin.data.token }));
+await new Promise((r) => setTimeout(r, 200));
+const tokenless = await openWs(BASE.replace("http", "ws") + "/rooms/" + leakRoom.data.code + "/ws");
+const tokenlessMsgs = [];
+const removedMsgs = [];
+tokenless.addEventListener("message", (ev) => tokenlessMsgs.push(JSON.parse(ev.data).t));
+leakGuest.addEventListener("message", (ev) => removedMsgs.push(JSON.parse(ev.data).t));
+leakHost.send(JSON.stringify({ t: "cfg", minutes: 1, bots: 0, kidSafe: true, friendlyFire: false, mode: "timed" }));
+await new Promise((r) => setTimeout(r, 200));
+leakHost.send(JSON.stringify({ t: "kick", seat: leakGuestJoin.data.seat }));
+await new Promise((r) => setTimeout(r, 200));
+removedMsgs.length = 0;
+leakHost.send(JSON.stringify({ t: "cfg", locked: false, minutes: 1, bots: 0, kidSafe: true, friendlyFire: false, mode: "timed" }));
+await new Promise((r) => setTimeout(r, 150));
+leakHost.send(JSON.stringify({ t: "start" }));
+await new Promise((r) => setTimeout(r, 400));
+const interesting = (t) => t === "lobby" || t === "start" || t === "snap" || t === "hello";
+const leaked = tokenlessMsgs.filter(interesting).concat(removedMsgs.filter(interesting));
+if (leaked.length) {
+  fail("tokenless or removed socket received room messages: " + leaked.join(","));
+} else {
+  console.log("ok tokenless and removed sockets receive no lobby/start/snap");
+}
+tokenless.close();
+leakGuest.close();
+leakHost.close();
+
 const browser = await puppeteer.launch({
   executablePath: "/usr/bin/google-chrome",
   headless: true,

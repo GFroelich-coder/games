@@ -19,4 +19,4 @@ ALLOW_DEBUG = "0"
 [[ratelimits]]
 name = "IP_LIMIT"
 namespace_id = "6401"
-simple = { limit = 40, period = 60 }
+simple = { limit = 80, period = 60 }
