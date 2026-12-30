@@ -87,7 +87,19 @@
   }
 
   function playerTank() {
-    return world && world.tanks[0];
+    if (!world) {
+      return null;
+    }
+    if (TC.online && TC.online.localTank && TC.online.isOnlineSession && TC.online.isOnlineSession()) {
+      return TC.online.localTank(world) || null;
+    }
+    var i;
+    for (i = 0; i < world.tanks.length; i += 1) {
+      if (world.tanks[i].isPlayer) {
+        return world.tanks[i];
+      }
+    }
+    return world.tanks[0];
   }
 
   function clearWorld() {

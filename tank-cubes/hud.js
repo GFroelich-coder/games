@@ -149,10 +149,26 @@
       }
       return 0;
     });
+    var shown = ordered;
+    var extra = 0;
+    if (window.innerWidth <= 520 && ordered.length > 2) {
+      var leader = ordered[0];
+      var li;
+      for (li = 1; li < ordered.length; li += 1) {
+        if ((ordered[li].knockouts || 0) > (leader.knockouts || 0)) {
+          leader = ordered[li];
+        }
+      }
+      shown = [ordered[0]];
+      if (leader !== ordered[0]) {
+        shown.push(leader);
+      }
+      extra = ordered.length - shown.length;
+    }
     var html = "";
     var i;
-    for (i = 0; i < ordered.length; i += 1) {
-      var tank = ordered[i];
+    for (i = 0; i < shown.length; i += 1) {
+      var tank = shown[i];
       var color = "#" + TC.palette.tanks[tank.colorIndex].fill.toString(16).padStart(6, "0");
       var name = tank.name || tank.colorName || "Tank";
       html +=
@@ -165,6 +181,9 @@
         '"></span><span class="ko-n">' +
         tank.knockouts +
         "</span></span>";
+    }
+    if (extra > 0) {
+      html += '<span class="ko-chip ko-more" title="' + extra + ' more">+' + extra + "</span>";
     }
     $("hud-kos").innerHTML = html;
     var power = $("power-btn");

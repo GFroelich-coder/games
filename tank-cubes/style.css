@@ -417,12 +417,23 @@ h2 {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 28px;
-  padding: 2px 6px;
+  min-height: 24px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: #171d2b;
   border: 2px solid transparent;
   flex: 0 0 auto;
+}
+
+@media (max-width: 520px) {
+  .ko-chip {
+    min-height: 22px;
+    padding: 0 4px;
+  }
+
+  .ko-n {
+    font-size: 14px;
+  }
 }
 
 .ko-chip.mine {
