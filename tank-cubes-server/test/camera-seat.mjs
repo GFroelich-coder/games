@@ -45,8 +45,7 @@ function cameraCheck() {
     distOther,
     closerToSelf: distMe + 8 < distOther,
     mineChip: !!(chip && chip.classList.contains("mine")),
-    hudAmmo: document.getElementById("hud-ammo").getAttribute("aria-label"),
-    ammo: me && me.ammo
+    pips: document.querySelectorAll("#cube-pips .cube-pip").length
   };
 }
 

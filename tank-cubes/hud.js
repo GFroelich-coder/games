@@ -212,11 +212,6 @@
     }
     $("hud-hits").textContent = hearts;
     $("hud-hits").setAttribute("aria-label", "Hits left " + left);
-    var ammoN = $("hud-ammo-n");
-    if (ammoN) {
-      ammoN.textContent = String(player.ammo);
-    }
-    $("hud-ammo").setAttribute("aria-label", "Ammo " + player.ammo);
     var pips = $("cube-pips");
     if (pips) {
       var used = typeof player.volleys === "number"
@@ -379,32 +374,6 @@
       x: (x - cam.worldView.x) * cam.zoom,
       y: (y - cam.worldView.y) * cam.zoom
     };
-  }
-
-  var lastAmmoFullAt = 0;
-
-  function showAmmoFull(scene, x, y) {
-    var now = Date.now();
-    if (now - lastAmmoFullAt < 1500) {
-      return false;
-    }
-    lastAmmoFullAt = now;
-    var el = $("pickup-pop");
-    if (!el || !scene) {
-      return false;
-    }
-    var pos = worldToScreen(scene, x, y);
-    el.hidden = false;
-    el.textContent = "Ammo full!";
-    el.style.left = Math.round(pos.x) + "px";
-    el.style.top = Math.round(pos.y - 18) + "px";
-    if (popTimer) {
-      window.clearTimeout(popTimer);
-    }
-    popTimer = window.setTimeout(function () {
-      el.hidden = true;
-    }, 1100);
-    return true;
   }
 
   function showPickupPop(scene, x, y, gained) {
@@ -603,7 +572,6 @@
     howToState: howToState,
     dismissHowTo: dismissHowTo,
     showPickupPop: showPickupPop,
-    showAmmoFull: showAmmoFull,
     pickupPopState: pickupPopState,
     showPrizePop: showPrizePop,
     prizePopState: prizePopState,

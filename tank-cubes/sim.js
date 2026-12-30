@@ -58,7 +58,6 @@
       respawns: [],
       explosions: [],
       blocked: [],
-      ammoFull: [],
       ended: false
     };
   }
@@ -331,31 +330,6 @@
       if (revived) {
         events.respawns.push(live.id);
       }
-      var p;
-      for (p = 0; p < world.pickups.length; p += 1) {
-        var gained = TC.pickups.tryGrab(world.pickups[p], live);
-        if (gained) {
-          events.pickups.push({
-            tankId: live.id,
-            gained: gained,
-            x: world.pickups[p].x,
-            y: world.pickups[p].y
-          });
-        } else if (
-          live.isPlayer &&
-          live.ammo >= C.MAX_AMMO &&
-          TC.pickups.overlaps(world.pickups[p], live)
-        ) {
-          events.ammoFull.push({
-            tankId: live.id,
-            x: live.x,
-            y: live.y
-          });
-        }
-      }
-    }
-    for (i = 0; i < world.pickups.length; i += 1) {
-      TC.pickups.tick(world.pickups[i], dtMs);
     }
     for (i = 0; i < world.mysteries.length; i += 1) {
       var prize = null;

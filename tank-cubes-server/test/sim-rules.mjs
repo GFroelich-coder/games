@@ -113,11 +113,10 @@ function fireOnce(world, tankId) {
   step(world, {}, 0.3);
   check("hit starts stun", b.stunMs > 0, "stun " + b.stunMs);
   const x = b.x;
-  const ammo = b.ammo;
   const bullets = world.bullets.length;
   step(world, { 1: { moveX: 1, moveY: 0, fire: true } }, 0.5);
   check("stun blocks move", Math.abs(b.x - x) < 0.2, "dx " + (b.x - x));
-  check("stun blocks fire", b.ammo === ammo && world.bullets.filter((bit) => bit.ownerId === 1).length === 0, "ammo " + b.ammo + " bullets " + world.bullets.length + " was " + bullets);
+  check("stun blocks fire", world.bullets.filter((bit) => bit.ownerId === 1).length === 0, "bullets " + world.bullets.length + " was " + bullets);
   step(world, {}, 0.6);
   check("stun ends after 1s", b.stunMs <= 0, "stun " + b.stunMs);
 }
@@ -173,39 +172,56 @@ function fireOnce(world, tankId) {
 }
 
 {
-  const world = world2();
+  const world = TankCubes.sim.createMatch({
+    minutes: 3,
+    mapId: "space",
+    seats: [
+      { id: 0, name: "A", isPlayer: true, colorIndex: 0 },
+      { id: 1, name: "B", colorIndex: 1 }
+    ]
+  });
+  world.tanks[0].shieldMs = 0;
+  world.tanks[1].shieldMs = 0;
   const a = world.tanks[0];
   world.tanks[1].x = a.x + 500;
   a.angle = 0;
   fireOnce(world, 0);
-  a.x += 70;
-  a.y += 70;
+  a.x += 40;
+  a.y += 40;
   let maxBounces = 0;
-  let sawFour = false;
-  for (let i = 0; i < 900; i += 1) {
+  for (let i = 0; i < 85; i += 1) {
     TankCubes.sim.step(world, {}, 1 / 30);
     const bullet = world.bullets.find((b) => b.ownerId === 0);
     if (bullet) {
       maxBounces = Math.max(maxBounces, bullet.bounces);
-      if (bullet.bounces === 4) sawFour = true;
-    } else {
-      break;
     }
   }
-  check("bullet survives 4 bounces", sawFour && maxBounces === 4, "max " + maxBounces);
-  check("bullet expires on the 5th wall hit", world.bullets.length === 0 && maxBounces === 4, "bullets " + world.bullets.length);
+  check("bullet still alive before 3s", world.bullets.some((b) => b.ownerId === 0), "bullets " + world.bullets.length);
+  check("bullet can bounce past 4 times", maxBounces > 4, "max " + maxBounces);
+  step(world, {}, 0.3);
+  check("bullet expires after 3s", world.bullets.filter((b) => b.ownerId === 0).length === 0, "bullets " + world.bullets.length);
+}
+
+{
+  const world = world2();
+  check("no ammo pickups", world.pickups.length === 0);
+  fireOnce(world, 0);
+  fireOnce(world, 0);
+  check("unlimited ammo still caps 2 in flight", TankCubes.sim.volleysInFlight(world, 0) === 2);
+  const third = fireOnce(world, 0);
+  check("third shot still blocked", third.blocked.indexOf(0) >= 0);
 }
 
 {
   const world = world2();
   const a = world.tanks[0];
-  a.ammo = TankCubes.config.MAX_AMMO;
-  const pickup = world.pickups[0];
-  a.x = pickup.x;
-  a.y = pickup.y;
-  const ev = TankCubes.sim.step(world, {}, 1 / 30);
-  check("full ammo leaves pickup", pickup.active && a.ammo === TankCubes.config.MAX_AMMO);
-  check("full ammo emits ammoFull", (ev.ammoFull || []).length > 0);
+  const b = world.tanks[1];
+  b.x = a.x + 48;
+  b.y = a.y;
+  a.angle = 0;
+  fireOnce(world, 0);
+  step(world, {}, 0.3);
+  check("hit ends cube early", world.bullets.length === 0, "bullets " + world.bullets.length);
 }
 
 if (fail.length) {

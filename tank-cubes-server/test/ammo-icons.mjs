@@ -28,26 +28,26 @@ await page.evaluate(() => {
   window.TankCubesTest.start({ bots: 1, minutes: 3, levels: ["easy"] });
   window.TankCubesTest.freezeBots(true);
   window.TankCubesTest.showTouch(true);
-  window.TankCubesTest.setAmmo(0, 20);
-  window.TankCubesTest.placePickupsNearPlayer();
 });
 await sleep(200);
-await page.evaluate(() => {
-  window.TankCubesTest.grabPickup(0);
-  window.TankCubesTest.simulate(0.1);
+const state = await page.evaluate(() => {
+  const snap = window.TankCubesTest.state();
+  return {
+    pickups: snap.pickups.length,
+    mysteries: (snap.mysteries || []).length,
+    pips: document.querySelectorAll("#cube-pips .cube-pip").length,
+    ammoHud: !!document.getElementById("hud-ammo"),
+    hint: !!document.getElementById("ammo-hint"),
+    pop: window.TankCubesTest.pickupPop()
+  };
 });
-await sleep(80);
-const pop = await page.evaluate(() => window.TankCubesTest.pickupPop());
-if (!pop.visible || pop.text !== "Ammo full!") {
-  fail.push("ammo full popup missing: " + JSON.stringify(pop));
-}
-const left = await page.evaluate(() => window.TankCubesTest.state().pickups[0].active);
-if (!left) fail.push("full-ammo pickup disappeared");
+if (state.pickups !== 0) fail.push("ammo pickups still spawn: " + state.pickups);
+if (state.mysteries < 1) fail.push("? cubes missing");
+if (state.pips !== 2) fail.push("cube pips missing");
+if (state.ammoHud) fail.push("ammo count still in HUD");
+if (state.hint) fail.push("out-of-ammo hint still present");
+if (state.pop && state.pop.visible) fail.push("ammo popup still visible: " + JSON.stringify(state.pop));
 
-await page.evaluate(() => {
-  window.TankCubesTest.placePickupsNearPlayer();
-});
-await sleep(150);
 await page.screenshot({ path: SHOTS + "/tank-cubes-pickups-phone.png" });
 if (errors.length) fail.push("console: " + errors.join(" | "));
 await browser.close();

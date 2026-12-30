@@ -346,16 +346,6 @@
       TC.audio.respawn();
       pulseSpawn(events.respawns[i]);
     }
-    for (i = 0; i < events.pickups.length; i += 1) {
-      var grab = events.pickups[i];
-      TC.hud.showPickupPop(sceneRef, grab.x, grab.y, grab.gained);
-      if (grab.tankId === player.id) {
-        TC.audio.pickup();
-      }
-    }
-    if (events.ammoFull && events.ammoFull.length && TC.hud.showAmmoFull) {
-      TC.hud.showAmmoFull(sceneRef, player.x, player.y);
-    }
     for (i = 0; i < events.prizes.length; i += 1) {
       if (events.prizes[i].tankId === player.id) {
         TC.hud.showPrizePop(events.prizes[i].prize);
@@ -614,11 +604,8 @@
         }
         return world ? world.mode.remainingMs : 0;
       },
-      setAmmo: function (tankId, ammo) {
+      setAmmo: function (tankId) {
         var tank = tankById(tankId);
-        if (tank) {
-          tank.ammo = Math.max(0, Math.min(C.MAX_AMMO, Number(ammo) || 0));
-        }
         return tank ? tank.ammo : 0;
       },
       placeTank: function (tankId, x, y) {
@@ -696,13 +683,7 @@
           chosen.respawnMs = 0;
           tank.x = chosen.x;
           tank.y = chosen.y;
-          var gained = TC.pickups.tryGrab(chosen, tank);
-          if (gained) {
-            TC.hud.showPickupPop(sceneRef, chosen.x, chosen.y, gained);
-          } else if (tank.ammo >= C.MAX_AMMO && TC.hud.showAmmoFull) {
-            TC.hud.showAmmoFull(sceneRef, tank.x, tank.y);
-          }
-          return gained;
+          return TC.pickups.tryGrab(chosen, tank);
         }
         return 0;
       },
@@ -1040,7 +1021,7 @@
 
   function hudBoxes() {
     return {
-      texts: [boxOf("hud-hits"), boxOf("hud-ammo"), boxOf("hud-timer"), boxOf("hud-kos")],
+      texts: [boxOf("hud-hits"), boxOf("cube-pips"), boxOf("hud-timer"), boxOf("hud-kos")],
       buttons: [boxOf("fullscreen-play"), boxOf("sfx-toggle"), boxOf("music-toggle"), boxOf("fire-btn"), boxOf("power-btn")]
     };
   }
@@ -1058,7 +1039,7 @@
       stick: boxOf("stick"),
       fire: boxOf("fire-btn"),
       hudHits: boxOf("hud-hits"),
-      hudAmmo: boxOf("hud-ammo"),
+      hudPips: boxOf("cube-pips"),
       hudTimer: boxOf("hud-timer"),
       hudKos: boxOf("hud-kos"),
       sfx: boxOf("sfx-toggle"),

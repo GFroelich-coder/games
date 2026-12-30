@@ -66,18 +66,7 @@ function checkMatch(mapId, count) {
     check(mapId + " " + count + " spawn " + i + " connected", spot.count === floors);
   }
 
-  check(mapId + " " + count + " ammo pickups", world.pickups.length === TankCubes.config.PICKUP_COUNT);
-  for (let i = 0; i < world.pickups.length; i += 1) {
-    const item = world.pickups[i];
-    const t = tileOf(map, item.x, item.y);
-    const key = t.tx + "," + t.ty;
-    check(
-      mapId + " " + count + " pickup " + i,
-      onFloor(map, item.x, item.y) &&
-        !TankCubes.map.circleHitsSolid(map, item.x, item.y, TankCubes.config.PICKUP_RADIUS) &&
-        !!reach.seen[key]
-    );
-  }
+  check(mapId + " " + count + " no ammo pickups", world.pickups.length === 0, String(world.pickups.length));
 
   const wantMystery = Math.ceil(count / 2);
   check(mapId + " " + count + " mystery count", world.mysteries.length === wantMystery, String(world.mysteries.length));

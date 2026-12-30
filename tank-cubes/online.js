@@ -981,15 +981,6 @@
         lastBlockedAt = nowBlock;
       }
     }
-    if (player && player.alive && player.ammo >= C.MAX_AMMO && world.pickups) {
-      var pi;
-      for (pi = 0; pi < world.pickups.length; pi += 1) {
-        if (TC.pickups.overlaps(world.pickups[pi], player)) {
-          TC.hud.showAmmoFull(scene, player.x, player.y);
-          break;
-        }
-      }
-    }
     TC.hud.updateHud(player, world.tanks, world.mode);
     if (TC.polish && TC.polish.frame) {
       TC.polish.frame(world, player);

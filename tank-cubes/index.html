@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Tank Cubes</title>
-  <meta name="description" content="Drive a colorful tank through rooms and hallways. Fire cube bullets, grab ammo, and score knockouts.">
+  <meta name="description" content="Drive a colorful tank through rooms and hallways. Fire cube bullets, grab ? cubes, and score knockouts.">
   <meta name="theme-color" content="#090b10">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -105,7 +105,7 @@
   <section id="setup" class="panel" hidden>
     <p class="kicker">Play Solo</p>
     <h1>Tank Cubes</h1>
-    <p class="lede">Arcade tanks, cube bullets, and knockout matches. Grab ammo cubes and watch the rooms around you.</p>
+    <p class="lede">Arcade tanks, cube bullets, and knockout matches. Grab ? cubes and watch the rooms around you.</p>
     <label class="field">Bots
       <input id="bot-count" type="range" min="1" max="9" value="3">
       <span id="bot-count-label">3</span>
@@ -136,7 +136,6 @@
       <div class="hud-stats">
         <div class="hud-bar">
           <span id="hud-hits" class="hud-hearts" aria-label="Hits left">♥♥♥</span>
-          <span id="hud-ammo" class="hud-ammo" aria-label="Ammo"><span class="ammo-icon" aria-hidden="true"></span><span id="hud-ammo-n">10</span></span>
           <span id="hud-timer">3:00</span>
           <span id="cube-pips" class="cube-pips" aria-label="Cubes in flight">
             <span class="cube-pip ready"></span>
@@ -159,7 +158,6 @@
       <button id="hud-quit" type="button">Quit to Main Menu</button>
     </div>
     <div id="hud-status" class="hud-status"></div>
-    <p id="ammo-hint" hidden>Out of ammo, find a pickup!</p>
     <div id="ko-feed" aria-live="polite"></div>
     <div id="emoji-bar" hidden>
       <button type="button" data-emoji="👍">👍</button>
@@ -219,12 +217,12 @@
 
   <section id="how-to" class="panel howto" hidden>
     <p class="kicker">How to Play</p>
-    <h2>Drive, fire, grab ammo</h2>
+    <h2>Drive, fire, grab ? cubes</h2>
     <ul class="howto-list">
       <li>Drive with the joystick, or WASD / arrow keys.</li>
-      <li>Fire cube bullets with the Fire button, or Space. Cubes bounce off walls 4 times.</li>
+      <li>Fire cube bullets with the Fire button, or Space. Ammo is unlimited. A cube lasts 3 seconds and can bounce off walls any number of times.</li>
       <li>You can have 2 cubes in flight at once. A spread still counts as 1 shot. Mines and decoys do not count.</li>
-      <li>Roll over a cyan ammo stack to get +5 ammo. If ammo is full, the stack stays and you see Ammo full!</li>
+      <li>A hit ends a cube early. After a bounce, a cube can hit the tank that fired it.</li>
       <li>A hit stuns you for 1 second. A shield block does not stun.</li>
       <li>3 hits = knockout.</li>
       <li>After a knockout you respawn in your home room.</li>
@@ -236,7 +234,7 @@
       <li><span class="prize-icon prize-speed"></span> Speed Boost: move faster for 8 seconds.</li>
       <li><span class="prize-icon prize-invis"></span> Invisibility: hide for 8 seconds.</li>
       <li><span class="prize-icon prize-repair"></span> Repair: restore 1 hit, up to 3.</li>
-      <li><span class="prize-icon prize-special"></span> Special Ammo: unlimited special shots for 10 seconds.</li>
+      <li><span class="prize-icon prize-special"></span> Special Ammo: special cube shots for 10 seconds, still capped at 2 in flight.</li>
       <li><span class="prize-icon prize-mine"></span> Mine: store it, then drop it behind you.</li>
       <li><span class="prize-icon prize-decoy"></span> Decoy: a fake ? cube that bumps opponents.</li>
     </ul>

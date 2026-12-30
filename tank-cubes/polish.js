@@ -102,7 +102,6 @@
 
   function paintStatus(player) {
     var box = $("hud-status");
-    var hint = $("ammo-hint");
     if (!box || !player) {
       return;
     }
@@ -123,10 +122,6 @@
       bits.push('<span class="status-chip">Respawn ' + secs(player.knockoutMs) + "s</span>");
     }
     box.innerHTML = bits.join("");
-    if (hint) {
-      var empty = player.alive && player.ammo <= 0 && !(player.specialMs > 0);
-      hint.hidden = !empty;
-    }
   }
 
   function drawMinimap(world, player) {
@@ -282,7 +277,7 @@
 
   var PROMPTS = [
     "Drive with WASD or the joystick.",
-    "Shoot the practice target. Only 2 cubes can fly at once.",
+    "Shoot the practice target. Ammo is unlimited, and only 2 cubes can fly at once.",
     "Grab a ? cube.",
     "Use a stored mine or decoy with E or Power."
   ];
