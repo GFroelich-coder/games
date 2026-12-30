@@ -74,8 +74,12 @@
     if (player && player.sprite) {
       var offsetY = 0;
       var touch = document.getElementById("touch-controls");
+      var landscape = (scene.scale.width || 0) > (scene.scale.height || 0) && (scene.scale.height || 0) < 520;
       if (touch && !touch.hidden) {
-        offsetY = Math.round((scene.scale.height || 0) * 0.16);
+        offsetY = Math.round((scene.scale.height || 0) * (landscape ? 0.08 : 0.16));
+      }
+      if (landscape) {
+        offsetY += 18;
       }
       cam.startFollow(player.sprite, true, 0.18, 0.18, 0, offsetY);
     }

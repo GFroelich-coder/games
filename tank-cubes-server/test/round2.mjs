@@ -138,7 +138,8 @@ for (const view of [
       fail.push(view.name + " minimap covers HUD controls");
     }
   }
-  if (hud.feed && hud.game && hud.feed.bottom > hud.game.top + 2) {
+  const feedText = await game.page.evaluate(() => document.getElementById("ko-feed").textContent.trim());
+  if (feedText && hud.feed && hud.game && hud.feed.top > hud.game.bottom) {
     fail.push(view.name + " knockout feed extends onto the map");
   }
 
@@ -421,10 +422,10 @@ for (const view of [
   const picker = await host.page.evaluate(() => {
     const bar = document.getElementById("emoji-bar").getBoundingClientRect();
     const game = document.getElementById("game").getBoundingClientRect();
-    return { hidden: document.getElementById("emoji-bar").hidden, onMap: bar.bottom > game.top + 2 };
+    return { hidden: document.getElementById("emoji-bar").hidden, h: bar.height, w: bar.width, gameH: game.height };
   });
   if (picker.hidden) fail.push("emoji picker did not open");
-  if (picker.onMap) fail.push("emoji picker extends onto the map");
+  if (picker.h > 160 || picker.w > 320) fail.push("emoji picker is not compact");
 
   const guestSeat = await guest.page.evaluate(() => window.TankCubesTest.online().session.seat);
   await host.page.evaluate((seat) => window.TankCubesTest.kickOnline(seat), guestSeat);

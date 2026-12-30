@@ -56,7 +56,7 @@
     var sfx = TC.audio.sfxMuted();
     var music = TC.audio.musicMuted();
     if ($("sfx-toggle")) {
-      $("sfx-toggle").textContent = sfx ? "SFX off" : "SFX on";
+      $("sfx-toggle").textContent = sfx ? "Sound off" : "Sound on";
     }
     if ($("music-toggle")) {
       $("music-toggle").textContent = music ? "Music off" : "Music on";
@@ -110,9 +110,25 @@
     syncFullscreen();
   }
 
+  function kidSafeOn() {
+    var lobby = TC.online && TC.online.lobby && TC.online.lobby();
+    return !!(lobby && lobby.settings && lobby.settings.kidSafe);
+  }
+
   function updateHud(player, tanks, mode) {
-    $("hud-hits").textContent = "Hits left: " + TC.tank.hitsLeft(player);
-    $("hud-ammo").textContent = "Ammo: " + player.ammo;
+    var left = TC.tank.hitsLeft(player);
+    var hearts = "";
+    var h;
+    for (h = 0; h < 3; h += 1) {
+      hearts += h < left ? "♥" : "♡";
+    }
+    $("hud-hits").textContent = hearts;
+    $("hud-hits").setAttribute("aria-label", "Hits left " + left);
+    var ammoN = $("hud-ammo-n");
+    if (ammoN) {
+      ammoN.textContent = String(player.ammo);
+    }
+    $("hud-ammo").setAttribute("aria-label", "Ammo " + player.ammo);
     var pips = $("cube-pips");
     if (pips) {
       var used = typeof player.volleys === "number"
@@ -127,18 +143,30 @@
     }
     var practice = !!(TC.polish && TC.polish.practiceState && TC.polish.practiceState().on);
     $("hud-timer").textContent = practice ? "Practice" : formatTime(mode.remainingMs);
-    var bits = [];
-    var i;
-    for (i = 0; i < tanks.length; i += 1) {
-      var label = tanks[i].name || tanks[i].colorName || "Tank";
-      if (tanks[i].reconnecting) {
-        label += " (reconnecting)";
-      } else if (tanks[i].isBot) {
-        label += " (bot)";
+    var ordered = (tanks || []).slice().sort(function (a, b) {
+      if (!!a.isPlayer !== !!b.isPlayer) {
+        return a.isPlayer ? -1 : 1;
       }
-      bits.push(label + " " + tanks[i].knockouts);
+      return 0;
+    });
+    var html = "";
+    var i;
+    for (i = 0; i < ordered.length; i += 1) {
+      var tank = ordered[i];
+      var color = "#" + TC.palette.tanks[tank.colorIndex].fill.toString(16).padStart(6, "0");
+      var name = tank.name || tank.colorName || "Tank";
+      html +=
+        '<span class="ko-chip' +
+        (tank.isPlayer ? " mine" : "") +
+        '" title="' +
+        name.replace(/"/g, "") +
+        '"><span class="ko-dot" style="background:' +
+        color +
+        '"></span><span class="ko-n">' +
+        tank.knockouts +
+        "</span></span>";
     }
-    $("hud-kos").textContent = bits.join(" · ");
+    $("hud-kos").innerHTML = html;
     var power = $("power-btn");
     if (power) {
       var stored = player.stored;

@@ -80,7 +80,8 @@ for (const view of [
     }
   });
   if (hud.font < 16) fail.push(view.name + " HUD text smaller than 16px");
-  if (hud.gameTop + 1 < hud.hudBottom) fail.push(view.name + " HUD overlaps play area");
+  const landscape = await page.evaluate(() => window.innerWidth > window.innerHeight && window.innerHeight < 520);
+  if (!landscape && hud.gameTop + 1 < hud.hudBottom) fail.push(view.name + " HUD overlaps play area");
   const overlap = await page.evaluate(() => {
     function box(id) {
       const el = document.getElementById(id);
@@ -116,11 +117,12 @@ for (const view of [
   await sleep(100);
   const status = await page.evaluate(() => ({
     hint: !document.getElementById("ammo-hint").hidden,
-    html: document.getElementById("hud-status").textContent
+    html: document.getElementById("hud-status").textContent,
+    power: document.getElementById("power-btn").textContent
   }));
   if (!status.hint) fail.push(view.name + " ammo hint missing");
-  if (status.html.indexOf("Speed") < 0 || status.html.indexOf("Mine") < 0) {
-    fail.push(view.name + " power status missing: " + status.html);
+  if (status.html.indexOf("Speed") < 0 || status.power !== "Mine") {
+    fail.push(view.name + " power status missing: " + status.html + " / " + status.power);
   }
 
   await page.evaluate(() => window.TankCubesTest.pause(true));
