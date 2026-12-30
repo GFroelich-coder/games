@@ -339,6 +339,9 @@
         TC.audio.pickup();
       }
     }
+    if (events.ammoFull && events.ammoFull.length && TC.hud.showAmmoFull) {
+      TC.hud.showAmmoFull(sceneRef, player.x, player.y);
+    }
     for (i = 0; i < events.prizes.length; i += 1) {
       if (events.prizes[i].tankId === player.id) {
         TC.hud.showPrizePop(events.prizes[i].prize);
@@ -619,6 +622,33 @@
         var tank = tankById(tankId);
         return tank ? fireFrom(tank) : null;
       },
+      placePickupsNearPlayer: function () {
+        var player = playerTank();
+        if (!world || !player) {
+          return null;
+        }
+        var pickup = world.pickups[0];
+        var mystery = world.mysteries[0];
+        if (pickup) {
+          pickup.x = player.x - 40;
+          pickup.y = player.y;
+          pickup.active = true;
+          if (pickup.sprite) {
+            pickup.sprite.setPosition(pickup.x, pickup.y);
+            pickup.sprite.setVisible(true);
+          }
+        }
+        if (mystery) {
+          mystery.x = player.x + 40;
+          mystery.y = player.y;
+          mystery.active = true;
+          if (mystery.sprite) {
+            mystery.sprite.setPosition(mystery.x, mystery.y);
+            mystery.sprite.setVisible(true);
+          }
+        }
+        return snapshot();
+      },
       grabPickup: function (tankId, pickupId) {
         var tank = tankById(tankId);
         var i;
@@ -654,6 +684,8 @@
           var gained = TC.pickups.tryGrab(chosen, tank);
           if (gained) {
             TC.hud.showPickupPop(sceneRef, chosen.x, chosen.y, gained);
+          } else if (tank.ammo >= C.MAX_AMMO && TC.hud.showAmmoFull) {
+            TC.hud.showAmmoFull(sceneRef, tank.x, tank.y);
           }
           return gained;
         }

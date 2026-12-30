@@ -43,6 +43,9 @@
       grabPickup: function (tankId, pickupId) {
         return api.grabPickup(tankId, pickupId);
       },
+      placePickupsNearPlayer: function () {
+        return api.placePickupsNearPlayer();
+      },
       forceHit: function (attackerId, victimId) {
         return api.forceHit(attackerId, victimId);
       },
