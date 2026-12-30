@@ -7,10 +7,15 @@ const ALLOWED_HOSTS = {
 };
 const CREATE_WINDOW_MS = 10 * 60 * 1000;
 const CREATE_MAX = 12;
+const JOIN_WINDOW_MS = 60 * 1000;
+const JOIN_MAX = 30;
 const createHits = new Map();
+const joinHits = new Map();
 const PING_MS = 15000;
 const STALE_MS = 30000;
 const EMOJI_GAP_MS = 2000;
+const MSG_BUDGET = 40;
+const CANT_JOIN = "Can't join that room";
 
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
@@ -56,28 +61,84 @@ function clientIp(request) {
   return request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "local";
 }
 
-function rateCreate(ip) {
+function rateWindow(map, ip, windowMs, max) {
   const now = Date.now();
-  const row = createHits.get(ip) || [];
-  const recent = row.filter((t) => now - t < CREATE_WINDOW_MS);
-  if (recent.length >= CREATE_MAX) {
-    createHits.set(ip, recent);
+  const row = map.get(ip) || [];
+  const recent = row.filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    map.set(ip, recent);
     return false;
   }
   recent.push(now);
-  createHits.set(ip, recent);
+  map.set(ip, recent);
   return true;
+}
+
+function rateCreate(ip) {
+  return rateWindow(createHits, ip, CREATE_WINDOW_MS, CREATE_MAX);
+}
+
+function rateJoin(ip) {
+  return rateWindow(joinHits, ip, JOIN_WINDOW_MS, JOIN_MAX);
+}
+
+async function rateLimitOk(env, ip, kind) {
+  if (env && env.IP_LIMIT && typeof env.IP_LIMIT.limit === "function") {
+    try {
+      const result = await env.IP_LIMIT.limit({ key: kind + ":" + ip });
+      if (result && result.success === false) {
+        return false;
+      }
+    } catch (err) {
+      // Fall through to the in-memory window if the binding is unavailable.
+    }
+  }
+  if (kind === "create") {
+    return rateCreate(ip);
+  }
+  return rateJoin(ip);
 }
 
 function randomCode() {
   const alphabet = TankCubes.config.ROOM_CODE_ALPHABET;
-  const bytes = new Uint8Array(6);
-  crypto.getRandomValues(bytes);
+  const limit = 248; // 8 * 31, so bytes 248-255 are rejected.
   let out = "";
-  for (let i = 0; i < 6; i += 1) {
-    out += alphabet[bytes[i] % alphabet.length];
+  while (out.length < 6) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < bytes.length && out.length < 6; i += 1) {
+      if (bytes[i] >= limit) {
+        continue;
+      }
+      out += alphabet[bytes[i] % alphabet.length];
+    }
   }
   return out;
+}
+
+function requestHost(request) {
+  try {
+    return new URL(request.url).hostname;
+  } catch (err) {
+    return "";
+  }
+}
+
+function isLocalRequest(request) {
+  const host = requestHost(request);
+  return host === "localhost" || host === "127.0.0.1";
+}
+
+function bearerToken(request) {
+  const header = request.headers.get("Authorization") || "";
+  if (header.toLowerCase().indexOf("bearer ") === 0) {
+    return header.slice(7).trim();
+  }
+  try {
+    return new URL(request.url).searchParams.get("token") || "";
+  } catch (err) {
+    return "";
+  }
 }
 
 function cleanCode(raw) {
@@ -115,7 +176,7 @@ export default {
     }
 
     if (url.pathname === "/rooms" && request.method === "POST") {
-      if (!rateCreate(clientIp(request))) {
+      if (!(await rateLimitOk(env, clientIp(request), "create"))) {
         return json({ error: "Too many rooms from this network. Wait a few minutes and try again." }, 429, origin);
       }
       const body = await readJson(request);
@@ -147,7 +208,7 @@ export default {
     }
     const code = cleanCode(decodeURIComponent(roomMatch[1]));
     if (!CODE_RE.test(code)) {
-      return json({ error: "Room codes are 6 letters or numbers. Check the code and try again." }, 400, origin);
+      return json({ error: CANT_JOIN }, 404, origin);
     }
     const action = roomMatch[2] || "";
     const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
@@ -157,6 +218,9 @@ export default {
         return json({ error: "Expected a WebSocket connection." }, 426, origin);
       }
       const wsOrigin = request.headers.get("Origin") || "";
+      if (!wsOrigin && !isLocalRequest(request)) {
+        return new Response("Origin required", { status: 403 });
+      }
       if (wsOrigin && !originAllowed(wsOrigin)) {
         return new Response("Origin not allowed", { status: 403 });
       }
@@ -164,6 +228,9 @@ export default {
     }
 
     if (action === "join" && request.method === "POST") {
+      if (!(await rateLimitOk(env, clientIp(request), "join"))) {
+        return json({ error: CANT_JOIN }, 429, origin);
+      }
       const body = await readJson(request);
       const res = await stub.fetch("https://room/join", {
         method: "POST",
@@ -171,6 +238,9 @@ export default {
         body: JSON.stringify(body)
       });
       const data = await res.json();
+      if (!res.ok) {
+        return json({ error: data.error && /name|kinder|letters/i.test(data.error) ? data.error : CANT_JOIN }, res.status === 400 ? 400 : 404, origin);
+      }
       return json(data, res.status, origin);
     }
 
@@ -184,7 +254,11 @@ export default {
     }
 
     if (!action && request.method === "GET") {
-      const res = await stub.fetch("https://room/lobby");
+      if (!(await rateLimitOk(env, clientIp(request), "lobby"))) {
+        return json({ error: CANT_JOIN }, 429, origin);
+      }
+      const token = bearerToken(request);
+      const res = await stub.fetch("https://room/lobby?token=" + encodeURIComponent(token));
       const data = await res.json();
       return json(data, res.status, origin);
     }
@@ -221,7 +295,8 @@ function defaultSettings(test) {
     minutes: 3,
     bots: 0,
     levels: [],
-    kidSafe: false,
+    kidSafe: true,
+    locked: false,
     friendlyFire: false,
     allowTestMinute: !!test
   };
@@ -268,6 +343,11 @@ export class TankRoom {
       this.ctx.storage.sql.exec("ALTER TABLE seats ADD COLUMN last_beat INTEGER");
     } catch (err) {
       // Column already exists on rooms created after run 2.
+    }
+    try {
+      this.ctx.storage.sql.exec("ALTER TABLE seats ADD COLUMN joined_at INTEGER");
+    } catch (err) {
+      // Column already exists after the security pass.
     }
     this.sqlReady = true;
   }
@@ -320,12 +400,15 @@ export class TankRoom {
     await this.ctx.storage.setAlarm(when);
   }
 
-  lobbyPayload(room) {
+  lobbyPayload(room, opts) {
+    const hideNames = !!(opts && opts.hideNames);
     const seats = this.listSeats().map((row) => ({
       seat: row.seat,
-      name: room.settings.kidSafe
-        ? TankCubes.names.colorTankName(TankCubes.palette.tanks[row.color].name)
-        : row.name,
+      name: hideNames
+        ? undefined
+        : room.settings.kidSafe
+          ? TankCubes.names.colorTankName(TankCubes.palette.tanks[row.color].name)
+          : row.name,
       colorIndex: row.color,
       colorName: TankCubes.palette.tanks[row.color].name,
       isBot: !!row.is_bot,
@@ -338,10 +421,33 @@ export class TankRoom {
       code: room.code,
       phase: room.phase,
       hostSeat: room.hostSeat,
-      settings: room.settings,
+      settings: {
+        mode: room.settings.mode,
+        minutes: room.settings.minutes,
+        bots: room.settings.bots,
+        levels: room.settings.levels,
+        kidSafe: !!room.settings.kidSafe,
+        friendlyFire: !!room.settings.friendlyFire,
+        locked: !!room.settings.locked,
+        allowTestMinute: !!room.settings.allowTestMinute
+      },
       seats: seats,
       humans: seats.filter((s) => !s.isBot).length
     };
+  }
+
+  async seatForToken(token) {
+    if (!token) {
+      return null;
+    }
+    const hash = await sha256Hex(String(token));
+    const seats = this.listSeats();
+    for (let i = 0; i < seats.length; i += 1) {
+      if (seats[i].token_hash && seats[i].token_hash === hash) {
+        return seats[i];
+      }
+    }
+    return null;
   }
 
   broadcast(obj) {
@@ -395,11 +501,12 @@ export class TankRoom {
     const color = this.nextColor(this.usedColors());
     const seat = seats.length ? Math.max.apply(null, seats.map((s) => s.seat)) + 1 : 0;
     this.ctx.storage.sql.exec(
-      "INSERT INTO seats (seat, token_hash, name, color, is_bot, bot_level, connected) VALUES (?, ?, ?, ?, 0, NULL, 0)",
+      "INSERT INTO seats (seat, token_hash, name, color, is_bot, bot_level, connected, joined_at) VALUES (?, ?, ?, ?, 0, NULL, 0, ?)",
       seat,
       hash,
       name,
-      color
+      color,
+      Date.now()
     );
     return { token: token, seat: seat, hash: hash };
   }
@@ -467,14 +574,16 @@ export class TankRoom {
 
     const room = this.loadRoom();
     if (!room) {
-      return new Response(
-        JSON.stringify({ error: "No room with that code. Check the letters and try again." }),
-        { status: 404, headers: { "content-type": "application/json" } }
-      );
+      return new Response(JSON.stringify({ error: CANT_JOIN }), {
+        status: 404,
+        headers: { "content-type": "application/json" }
+      });
     }
 
     if (url.pathname === "/lobby") {
-      return new Response(JSON.stringify(this.lobbyPayload(room)), {
+      const token = url.searchParams.get("token") || "";
+      const seatRow = await this.seatForToken(token);
+      return new Response(JSON.stringify(this.lobbyPayload(room, { hideNames: !seatRow })), {
         status: 200,
         headers: { "content-type": "application/json" }
       });
@@ -496,27 +605,24 @@ export class TankRoom {
     if (url.pathname === "/join" && request.method === "POST") {
       const body = await request.json();
       if (body.token) {
-        const hash = await sha256Hex(String(body.token));
-        const seats = this.listSeats();
-        for (let i = 0; i < seats.length; i += 1) {
-          if (seats[i].token_hash === hash) {
-            return new Response(
-              JSON.stringify({
-                code: room.code,
-                token: body.token,
-                seat: seats[i].seat,
-                host: seats[i].seat === room.hostSeat,
-                lobby: this.lobbyPayload(room),
-                phase: room.phase
-              }),
-              { status: 200, headers: { "content-type": "application/json" } }
-            );
-          }
+        const seatRow = await this.seatForToken(body.token);
+        if (seatRow) {
+          return new Response(
+            JSON.stringify({
+              code: room.code,
+              token: body.token,
+              seat: seatRow.seat,
+              host: seatRow.seat === room.hostSeat,
+              lobby: this.lobbyPayload(room),
+              phase: room.phase
+            }),
+            { status: 200, headers: { "content-type": "application/json" } }
+          );
         }
       }
-      if (room.phase !== "lobby") {
-        return new Response(JSON.stringify({ error: "That match already started." }), {
-          status: 409,
+      if (room.settings.locked || room.phase !== "lobby") {
+        return new Response(JSON.stringify({ error: CANT_JOIN }), {
+          status: 404,
           headers: { "content-type": "application/json" }
         });
       }
@@ -529,8 +635,8 @@ export class TankRoom {
       }
       const added = await this.addHuman(checked.name);
       if (added.error) {
-        return new Response(JSON.stringify({ error: added.error }), {
-          status: added.status,
+        return new Response(JSON.stringify({ error: CANT_JOIN }), {
+          status: 404,
           headers: { "content-type": "application/json" }
         });
       }
@@ -551,16 +657,8 @@ export class TankRoom {
 
     if (request.headers.get("Upgrade") === "websocket") {
       const token = url.searchParams.get("token") || "";
-      const hash = await sha256Hex(token);
-      const seats = this.listSeats();
-      let seatRow = null;
-      for (let i = 0; i < seats.length; i += 1) {
-        if (seats[i].token_hash === hash) {
-          seatRow = seats[i];
-          break;
-        }
-      }
-      if (!seatRow) {
+      const seatRow = token ? await this.seatForToken(token) : null;
+      if (token && !seatRow) {
         return new Response(JSON.stringify({ error: "That seat token is not valid for this room." }), {
           status: 403,
           headers: { "content-type": "application/json" }
@@ -571,22 +669,27 @@ export class TankRoom {
       const server = pair[1];
       this.ctx.acceptWebSocket(server);
       const now = Date.now();
-      server.serializeAttachment({
-        seat: seatRow.seat,
-        hash: hash,
-        lastBeat: now,
-        connectedAt: seatRow.connected_at || now
-      });
-      this.replaceSeatSockets(seatRow.seat, server);
-      this.ctx.storage.sql.exec(
-        "UPDATE seats SET connected = 1, connected_at = COALESCE(connected_at, ?), last_beat = ? WHERE seat = ?",
-        now,
-        now,
-        seatRow.seat
-      );
-      this.reclaimTank(seatRow.seat);
-      this.touch(room);
-      this.sendLobby(room);
+      if (seatRow) {
+        const hash = await sha256Hex(token);
+        server.serializeAttachment({
+          seat: seatRow.seat,
+          hash: hash,
+          lastBeat: now,
+          connectedAt: seatRow.connected_at || now,
+          authed: true,
+          budget: []
+        });
+        await this.bindSeatSocket(server, seatRow, room);
+      } else {
+        server.serializeAttachment({
+          authed: false,
+          lastBeat: now,
+          budget: []
+        });
+      }
+      if (!seatRow) {
+        return new Response(null, { status: 101, webSocket: client });
+      }
       if (room.phase === "playing" && this.world) {
         server.send(
           JSON.stringify({
@@ -609,6 +712,75 @@ export class TankRoom {
       status: 404,
       headers: { "content-type": "application/json" }
     });
+  }
+
+  async bindSeatSocket(server, seatRow, room) {
+    const now = Date.now();
+    this.replaceSeatSockets(seatRow.seat, server);
+    this.ctx.storage.sql.exec(
+      "UPDATE seats SET connected = 1, connected_at = COALESCE(connected_at, ?), last_beat = ? WHERE seat = ?",
+      now,
+      now,
+      seatRow.seat
+    );
+    this.reclaimTank(seatRow.seat);
+    this.touch(room);
+    this.sendLobby(room);
+  }
+
+  takeBudget(ws, att) {
+    const now = Date.now();
+    const recent = (att.budget || []).filter((t) => now - t < 1000);
+    if (recent.length >= MSG_BUDGET) {
+      att.budget = recent;
+      ws.serializeAttachment(att);
+      return false;
+    }
+    recent.push(now);
+    att.budget = recent;
+    ws.serializeAttachment(att);
+    return true;
+  }
+
+  removePlayer(room, targetSeat) {
+    const seats = this.listSeats();
+    let target = null;
+    for (let i = 0; i < seats.length; i += 1) {
+      if (seats[i].seat === targetSeat && !seats[i].is_bot) {
+        target = seats[i];
+        break;
+      }
+    }
+    if (!target) {
+      return;
+    }
+    const sockets = this.socketsForSeat(targetSeat);
+    for (let i = 0; i < sockets.length; i += 1) {
+      try {
+        sockets[i].send(JSON.stringify({ t: "kicked" }));
+        sockets[i].close(4003, "removed");
+      } catch (err) {
+        // Ignore close races.
+      }
+    }
+    this.ctx.storage.sql.exec("UPDATE seats SET token_hash = NULL, connected = 0 WHERE seat = ?", targetSeat);
+    if (room.phase === "lobby") {
+      this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat = ?", targetSeat);
+      this.rebuildBots(room);
+    } else if (room.phase === "playing") {
+      this.takeoverTank(targetSeat);
+    }
+    this.sendLobby(this.loadRoom());
+  }
+
+  returnToLobby(room) {
+    this.stopTicker();
+    this.world = null;
+    room.phase = "lobby";
+    room.endedAt = 0;
+    room.endSnapshot = null;
+    this.saveRoom(room);
+    this.sendLobby(room);
   }
 
   seatFor(ws) {
@@ -694,8 +866,18 @@ export class TankRoom {
   }
 
   longestConnectedHuman(exceptSeat) {
-    const seats = this.listSeats().filter((row) => !row.is_bot && row.connected && row.seat !== exceptSeat);
-    seats.sort((a, b) => (a.connected_at || 0) - (b.connected_at || 0));
+    const room = this.loadRoom() || {};
+    const lockedAt = room.lockedAt || 0;
+    const seats = this.listSeats().filter((row) => {
+      if (row.is_bot || !row.connected || row.seat === exceptSeat) {
+        return false;
+      }
+      if (lockedAt && (row.joined_at || 0) > lockedAt) {
+        return false;
+      }
+      return true;
+    });
+    seats.sort((a, b) => (a.joined_at || a.connected_at || 0) - (b.joined_at || b.connected_at || 0));
     return seats[0] || null;
   }
 
@@ -830,6 +1012,50 @@ export class TankRoom {
     } catch (err) {
       return;
     }
+    const att = ws.deserializeAttachment() || {};
+    if (!this.takeBudget(ws, att)) {
+      try {
+        ws.close(4008, "budget");
+      } catch (err) {
+        // Ignore close races.
+      }
+      return;
+    }
+
+    if (msg.t === "auth") {
+      const seatRow = await this.seatForToken(msg.token);
+      if (!seatRow) {
+        ws.send(JSON.stringify({ t: "err", error: "That seat token cannot control this tank." }));
+        ws.close(4003, "auth");
+        return;
+      }
+      const hash = await sha256Hex(String(msg.token));
+      ws.serializeAttachment({
+        seat: seatRow.seat,
+        hash: hash,
+        lastBeat: Date.now(),
+        connectedAt: seatRow.connected_at || Date.now(),
+        authed: true,
+        budget: att.budget || []
+      });
+      await this.bindSeatSocket(ws, seatRow, room);
+      if (room.phase === "playing" && this.world) {
+        ws.send(
+          JSON.stringify({
+            t: "start",
+            lobby: this.lobbyPayload(this.loadRoom()),
+            snap: TankCubes.sim.compactSnapshot(this.world),
+            reclaim: true
+          })
+        );
+      } else if (room.phase === "ended" && room.endSnapshot) {
+        ws.send(JSON.stringify({ t: "end", snap: room.endSnapshot, lobby: this.lobbyPayload(room) }));
+      } else {
+        ws.send(JSON.stringify({ t: "hello", lobby: this.lobbyPayload(this.loadRoom()), seat: seatRow.seat }));
+      }
+      return;
+    }
+
     const seat = this.seatFor(ws);
     const hash = await this.hashFor(ws);
     const seats = this.listSeats();
@@ -840,7 +1066,7 @@ export class TankRoom {
         break;
       }
     }
-    if (!row || row.token_hash !== hash) {
+    if (!att.authed || !row || row.token_hash !== hash) {
       ws.send(JSON.stringify({ t: "err", error: "That seat token cannot control this tank." }));
       return;
     }
@@ -853,7 +1079,18 @@ export class TankRoom {
         settings.minutes = Number(msg.minutes);
       }
       if (typeof msg.bots === "number") {
-        settings.bots = msg.bots;
+        const humans = this.humanCount();
+        const maxBots = Math.max(0, TankCubes.config.MAX_TANKS - humans);
+        settings.bots = Math.max(0, Math.min(maxBots, Math.floor(msg.bots)));
+      }
+      if (typeof msg.locked === "boolean") {
+        settings.locked = msg.locked;
+        if (msg.locked && !room.lockedAt) {
+          room.lockedAt = Date.now();
+        }
+        if (!msg.locked) {
+          room.lockedAt = 0;
+        }
       }
       if (Array.isArray(msg.levels)) {
         settings.levels = msg.levels.map((lv) =>
@@ -900,11 +1137,19 @@ export class TankRoom {
     }
 
     if (msg.t === "ping") {
-      const att = ws.deserializeAttachment() || {};
       att.lastBeat = Date.now();
       ws.serializeAttachment(att);
-      this.ctx.storage.sql.exec("UPDATE seats SET last_beat = ? WHERE seat = ?", att.lastBeat, seat);
       ws.send(JSON.stringify({ t: "pong", n: msg.n || 0 }));
+      return;
+    }
+
+    if (msg.t === "kick" && seat === room.hostSeat && typeof msg.seat === "number" && msg.seat !== seat) {
+      this.removePlayer(room, msg.seat);
+      return;
+    }
+
+    if (msg.t === "lobby" && seat === room.hostSeat && (room.phase === "ended" || room.phase === "playing")) {
+      this.returnToLobby(room);
       return;
     }
 

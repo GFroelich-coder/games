@@ -31,6 +31,7 @@
   var intentionalClose = false;
   var lastEmojiAt = 0;
   var seenEmoji = {};
+  var onlineMatch = false;
 
   function $(id) {
     return document.getElementById(id);
@@ -42,8 +43,8 @@
 
   function saveToken(room, value) {
     try {
-      window.localStorage.setItem(storageKey(room), value);
-      window.localStorage.setItem("tankCubesLastRoom", room);
+      window.sessionStorage.setItem(storageKey(room), value);
+      window.sessionStorage.setItem("tankCubesLastRoom", room);
     } catch (err) {
       // Private mode can block storage.
     }
@@ -51,7 +52,7 @@
 
   function lastRoom() {
     try {
-      return window.localStorage.getItem("tankCubesLastRoom") || "";
+      return window.sessionStorage.getItem("tankCubesLastRoom") || "";
     } catch (err) {
       return "";
     }
@@ -59,7 +60,7 @@
 
   function loadToken(room) {
     try {
-      return window.localStorage.getItem(storageKey(room)) || "";
+      return window.sessionStorage.getItem(storageKey(room)) || "";
     } catch (err) {
       return "";
     }
@@ -100,10 +101,7 @@
   }
 
   function joinUrl(room) {
-    var url = new URL(window.location.href);
-    url.searchParams.set("join", room);
-    url.searchParams.delete("test");
-    return url.toString();
+    return TC.netConfig.joinLink(room);
   }
 
   function serverHttp() {
@@ -181,7 +179,7 @@
         // Ignore a stale socket.
       }
     }
-    var url = TC.netConfig.wsUrl("/rooms/" + code + "/ws?token=" + encodeURIComponent(token));
+    var url = TC.netConfig.wsUrl("/rooms/" + code + "/ws");
     ws = new WebSocket(url);
     ws.addEventListener("open", function (ev) {
       if (ev.target !== ws) {
@@ -189,6 +187,7 @@
       }
       reconnectTries = 0;
       setStatus("Connected.");
+      send({ t: "auth", token: token });
       startPing();
       send({ t: "ping", n: Date.now() });
     });
@@ -235,8 +234,18 @@
       if (lobby) {
         host = lobby.hostSeat === seat;
       }
-      if (!active) {
+      if (lobby && lobby.phase === "lobby") {
+        active = false;
+        if (api && api.setPlaying) {
+          api.setPlaying(false);
+        }
+        TC.hud.showEnd(false);
+        TC.hud.showHud(false);
         renderLobby();
+      } else if (!active) {
+        renderLobby();
+      } else {
+        renderMatchHost();
       }
       return;
     }
@@ -246,6 +255,7 @@
         host = lobby.hostSeat === seat;
       }
       beginMatch(msg.snap);
+      renderMatchHost();
       return;
     }
     if (msg.t === "e") {
@@ -267,8 +277,64 @@
       finishFromSnap(msg.snap, msg.lobby);
       return;
     }
+    if (msg.t === "kicked") {
+      setStatus("You were removed from the room.");
+      leaveToMenu();
+      TC.hud.showEnd(false);
+      TC.hud.showHud(false);
+      TC.hud.showMenu(true);
+      return;
+    }
     if (msg.t === "err") {
       setStatus(msg.error || "The server refused that action.");
+    }
+  }
+
+  function leaveToMenu() {
+    intentionalClose = true;
+    stopPing();
+    if (ws) {
+      try {
+        ws.close();
+      } catch (err) {
+        // Ignore close races.
+      }
+    }
+    active = false;
+    onlineMatch = false;
+    code = "";
+    token = "";
+    seat = -1;
+    host = false;
+    lobby = null;
+    if (api && api.setPlaying) {
+      api.setPlaying(false);
+    }
+  }
+
+  function renderMatchHost() {
+    var box = $("match-host");
+    if (!box) {
+      return;
+    }
+    box.innerHTML = "";
+    if (!host || !lobby || !active) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    var i;
+    for (i = 0; i < lobby.seats.length; i += 1) {
+      var s = lobby.seats[i];
+      if (s.isBot || s.seat === seat) {
+        continue;
+      }
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "primary";
+      btn.textContent = "Remove " + (s.name || s.colorName || "player");
+      btn.setAttribute("data-kick", String(s.seat));
+      box.appendChild(btn);
     }
   }
 
@@ -316,8 +382,16 @@
       swatch.className = "seat-swatch";
       swatch.style.background = "#" + TC.palette.tanks[s.colorIndex].fill.toString(16).padStart(6, "0");
       li.appendChild(swatch);
-      var label = s.name + (s.isBot ? " · " + (s.botLevel || "easy") : "") + (s.host ? " · host" : "");
+      var label = (s.name || s.colorName || "Tank") + (s.isBot ? " · " + (s.botLevel || "easy") : "") + (s.host ? " · host" : "");
       li.appendChild(document.createTextNode(label));
+      if (host && !s.isBot && s.seat !== seat) {
+        var kick = document.createElement("button");
+        kick.type = "button";
+        kick.className = "primary";
+        kick.textContent = "Remove";
+        kick.setAttribute("data-kick", String(s.seat));
+        li.appendChild(kick);
+      }
       list.appendChild(li);
     }
     var hostBox = $("lobby-host");
@@ -328,6 +402,9 @@
       $("lobby-bots-label").textContent = String(lobby.settings.bots || 0);
       $("lobby-kid").checked = !!lobby.settings.kidSafe;
       $("lobby-ff").checked = !!lobby.settings.friendlyFire;
+      if ($("lobby-lock")) {
+        $("lobby-lock").checked = !!lobby.settings.locked;
+      }
       var minutes = String(lobby.settings.minutes || 3);
       var radios = document.querySelectorAll('input[name="lobby-time"]');
       for (i = 0; i < radios.length; i += 1) {
@@ -360,6 +437,7 @@
       levels: levels,
       kidSafe: $("lobby-kid").checked,
       friendlyFire: $("lobby-ff").checked,
+      locked: $("lobby-lock") ? $("lobby-lock").checked : false,
       mode: "timed"
     };
   }
@@ -500,6 +578,7 @@
       emojiLayer.hidden = false;
     }
     active = true;
+    onlineMatch = true;
     api.setPlaying(true);
     api.setEnded(false);
 
@@ -801,7 +880,7 @@
     }
     TC.audio.timeUp();
     if (world) {
-      TC.hud.renderEnd(world.tanks);
+      TC.hud.renderEnd(world.tanks, localTank(world));
     }
     lobby = lobbyMsg || lobby;
   }
@@ -869,11 +948,31 @@
         note.hidden = false;
       }
     }
-    var joinCode = TC.netConfig.queryParam("join") || lastRoom();
+    if (TC.netConfig.redirectHttp && TC.netConfig.redirectHttp()) {
+      return;
+    }
+    var joinCode = (TC.netConfig.consumeJoinCode && TC.netConfig.consumeJoinCode()) || lastRoom();
     var saved = joinCode ? loadToken(String(joinCode).toUpperCase()) : "";
-    if (TC.netConfig.queryParam("join")) {
-      $("join-code").value = String(TC.netConfig.queryParam("join")).toUpperCase();
-      showPanel("join-panel", true);
+    if (joinCode && TC.netConfig.consumeJoinCode) {
+      $("join-code").value = String(joinCode).toUpperCase();
+      if (!saved) {
+        showPanel("join-panel", true);
+      }
+    }
+    function onKickClick(ev) {
+      var btn = ev.target.closest("button[data-kick]");
+      if (!btn || !host) {
+        return;
+      }
+      send({ t: "kick", seat: Number(btn.getAttribute("data-kick")) });
+    }
+    var seatList = $("lobby-seats");
+    if (seatList) {
+      seatList.addEventListener("click", onKickClick);
+    }
+    var matchHost = $("match-host");
+    if (matchHost) {
+      matchHost.addEventListener("click", onKickClick);
     }
     if (saved && joinCode && TC.netConfig.onlineReady()) {
       code = String(joinCode).toUpperCase();
@@ -947,7 +1046,24 @@
     },
     hostRoom: hostRoom,
     joinRoom: joinRoom,
-    showPanel: showPanel
+    showPanel: showPanel,
+    isOnlineSession: function () {
+      return !!(code && token);
+    },
+    wasOnlineMatch: function () {
+      return onlineMatch;
+    },
+    rematch: function () {
+      if (host) {
+        send({ t: "lobby" });
+      } else {
+        leaveToMenu();
+      }
+    },
+    leaveToMenu: leaveToMenu,
+    kickSeat: function (target) {
+      send({ t: "kick", seat: target });
+    }
   };
 
   TC.hud = TC.hud || {};

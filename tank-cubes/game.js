@@ -273,7 +273,7 @@
     ended = true;
     playing = false;
     TC.audio.timeUp();
-    TC.hud.renderEnd(world.tanks);
+    TC.hud.renderEnd(world.tanks, playerTank());
   }
 
   function snapshot() {
@@ -955,6 +955,11 @@
     TC.hud.showSetup(false);
     TC.hud.showHud(false);
     TC.hud.showEnd(false);
+    TC.gameApi = {
+      rematchSolo: function () {
+        startGame(lastSetup);
+      }
+    };
     TC.installTestHook(buildTestApi());
     this.scale.on("resize", function () {
       if (world && playerTank()) {
