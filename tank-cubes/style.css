@@ -218,6 +218,55 @@ h2 {
   width: min(320px, 100%);
 }
 
+.map-picker {
+  width: min(520px, 100%);
+}
+
+.map-picker-label {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.map-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.map-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 2px solid #465066;
+  background: #171d2b;
+  color: #f4f6fb;
+  font: inherit;
+  cursor: pointer;
+}
+
+.map-choice[aria-pressed="true"] {
+  border-color: #f0c93a;
+  box-shadow: 0 0 0 2px rgba(240, 201, 58, 0.35);
+}
+
+.map-choice canvas {
+  width: 72px;
+  height: 52px;
+  border-radius: 8px;
+  background: #0b1018;
+  image-rendering: pixelated;
+}
+
+.map-choice span {
+  font-size: 0.78rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
 .bot-row {
   display: flex;
   justify-content: space-between;
@@ -364,20 +413,6 @@ h2 {
   font-size: 16px;
 }
 
-.hud-ammo {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ammo-icon {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: #f0c93a;
-  border: 2px solid #141820;
-}
-
 #hud-timer {
   min-width: 3.2em;
   text-align: center;
@@ -491,17 +526,6 @@ h2 {
   font-weight: 700;
 }
 
-#ammo-hint {
-  position: absolute;
-  left: 8px;
-  top: 58px;
-  margin: 0;
-  color: #f0c93a;
-  font-size: 16px;
-  font-weight: 800;
-  animation: ammo-flash 0.8s steps(2) infinite;
-}
-
 #ko-feed {
   position: absolute;
   top: 58px;
@@ -577,7 +601,6 @@ h2 {
   #hud-menu,
   #minimap-wrap,
   #ko-feed,
-  #ammo-hint,
   .hud-status {
     top: 54px;
   }
@@ -585,10 +608,6 @@ h2 {
 
 #shell.playing #minimap-wrap.collapsed {
   display: none;
-}
-
-@keyframes ammo-flash {
-  50% { opacity: 0.25; }
 }
 
 .hud-kos {

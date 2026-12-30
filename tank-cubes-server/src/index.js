@@ -305,7 +305,9 @@ function defaultSettings(test) {
     kidSafe: true,
     locked: false,
     friendlyFire: false,
-    allowTestMinute: !!test
+    allowTestMinute: !!test,
+    mapId: "classic",
+    playMapId: "classic"
   };
 }
 
@@ -444,7 +446,9 @@ export class TankRoom {
         kidSafe: !!room.settings.kidSafe,
         friendlyFire: !!room.settings.friendlyFire,
         locked: !!room.settings.locked,
-        allowTestMinute: !!room.settings.allowTestMinute
+        allowTestMinute: !!room.settings.allowTestMinute,
+        mapId: TankCubes.maps.validChoice(room.settings.mapId) ? room.settings.mapId : "classic",
+        playMapId: TankCubes.maps.validMap(room.settings.playMapId) ? room.settings.playMapId : "classic"
       },
       seats: seats,
       humans: this.humanCount()
@@ -1003,6 +1007,9 @@ export class TankRoom {
   }
 
   startMatch(room) {
+    const choice = TankCubes.maps.validChoice(room.settings.mapId) ? room.settings.mapId : "classic";
+    room.settings.mapId = choice;
+    room.settings.playMapId = TankCubes.maps.resolve(choice);
     const seats = this.listSeats().map((row) => ({
       id: row.seat,
       seat: row.seat,
@@ -1019,7 +1026,8 @@ export class TankRoom {
       allowTestMinute: !!room.settings.allowTestMinute,
       seats: seats,
       friendlyFire: !!room.settings.friendlyFire,
-      kidSafe: !!room.settings.kidSafe
+      kidSafe: !!room.settings.kidSafe,
+      mapId: room.settings.playMapId || room.settings.mapId || "classic"
     });
     const liveSeats = this.listSeats();
     for (let i = 0; i < liveSeats.length; i += 1) {
@@ -1188,6 +1196,9 @@ export class TankRoom {
       }
       if (typeof msg.friendlyFire === "boolean") {
         settings.friendlyFire = msg.friendlyFire;
+      }
+      if (typeof msg.mapId === "string" && TankCubes.maps.validChoice(msg.mapId)) {
+        settings.mapId = msg.mapId;
       }
       if (msg.mode === "timed" || msg.mode === "first-to" || msg.mode === "teams" || msg.mode === "last-standing") {
         settings.mode = msg.mode === "timed" ? "timed" : settings.mode;

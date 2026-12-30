@@ -31,11 +31,7 @@
 
   function fire(scene, tank) {
     var kind = currentKind(tank);
-    var freeAmmo = kind !== "regular";
     if (!tank.alive || tank.fireMs > 0) {
-      return [];
-    }
-    if (!freeAmmo && tank.ammo <= 0) {
       return [];
     }
     var shots = [];
@@ -48,7 +44,7 @@
       var bullet = TC.bullets.spawn(scene, tank, {
         kind: kind === "spread" ? "spread" : kind,
         angle: angles[i],
-        freeAmmo: freeAmmo || i > 0,
+        freeAmmo: true,
         ignoreCooldown: i > 0
       });
       if (bullet) {

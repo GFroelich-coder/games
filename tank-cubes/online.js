@@ -416,7 +416,18 @@
     var hostBox = $("lobby-host");
     hostBox.hidden = !host;
     $("lobby-wait").hidden = host;
+    var mapChoice = (lobby.settings && lobby.settings.mapId) || "classic";
+    var mapView = $("lobby-map-view");
+    if (mapView) {
+      mapView.textContent = "Map: " + (TC.maps ? TC.maps.choiceName(mapChoice) : "Classic Rooms");
+      mapView.hidden = host;
+    }
     if (host) {
+      if (TC.hud && TC.hud.fillMapPicker) {
+        TC.hud.fillMapPicker("lobby-map-choices", "lobby-map", "lobby-map-name", mapChoice, function () {
+          sendHostSettings();
+        });
+      }
       $("lobby-bots").value = String(lobby.settings.bots || 0);
       $("lobby-bots-label").textContent = String(lobby.settings.bots || 0);
       $("lobby-kid").checked = !!lobby.settings.kidSafe;
@@ -457,7 +468,8 @@
       kidSafe: $("lobby-kid").checked,
       friendlyFire: $("lobby-ff").checked,
       locked: $("lobby-lock") ? $("lobby-lock").checked : false,
-      mode: "timed"
+      mode: "timed",
+      mapId: $("lobby-map") && TC.maps.validChoice($("lobby-map").value) ? $("lobby-map").value : "classic"
     };
   }
 
@@ -645,7 +657,11 @@
     api.setPlaying(true);
     api.setEnded(false);
 
-    var map = TC.map.build();
+    var mapId = (snap && snap.mapId) || (lobby && lobby.settings && (lobby.settings.playMapId || lobby.settings.mapId)) || "classic";
+    if (TC.maps) {
+      mapId = TC.maps.resolve(mapId);
+    }
+    var map = TC.map.build(mapId);
     TC.map.draw(scene, map);
     scene.cameras.main.setBounds(0, 0, map.widthPx, map.heightPx);
     scene.cameras.main.setBackgroundColor(0x07090e);
@@ -963,15 +979,6 @@
       if (nowBlock - lastBlockedAt > 220) {
         TC.audio.blocked();
         lastBlockedAt = nowBlock;
-      }
-    }
-    if (player && player.alive && player.ammo >= C.MAX_AMMO && world.pickups) {
-      var pi;
-      for (pi = 0; pi < world.pickups.length; pi += 1) {
-        if (TC.pickups.overlaps(world.pickups[pi], player)) {
-          TC.hud.showAmmoFull(scene, player.x, player.y);
-          break;
-        }
       }
     }
     TC.hud.updateHud(player, world.tanks, world.mode);

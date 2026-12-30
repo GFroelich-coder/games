@@ -33,7 +33,7 @@
       x: spec.x,
       y: spec.y,
       angle: spec.angle || 0,
-      ammo: C.START_AMMO,
+      ammo: 0,
       hitsTaken: 0,
       knockouts: 0,
       timesKnockedOut: 0,
@@ -185,7 +185,6 @@
     tank.hitsTaken = 0;
     tank.knockoutMs = 0;
     tank.shieldMs = C.SHIELD_MS;
-    tank.ammo = Math.max(tank.ammo, C.START_AMMO);
     tank.lastAreaId = tank.homeRoomId;
     tank.powerShield = false;
     tank.speedMs = 0;
@@ -229,12 +228,6 @@
     return false;
   }
 
-  function addAmmo(tank, amount) {
-    var before = tank.ammo;
-    tank.ammo = Math.min(C.MAX_AMMO, tank.ammo + amount);
-    return tank.ammo - before;
-  }
-
   TC.tank = {
     create: create,
     hitsLeft: hitsLeft,
@@ -245,7 +238,6 @@
     drive: drive,
     applyHit: applyHit,
     respawn: respawn,
-    tickTimers: tickTimers,
-    addAmmo: addAmmo
+    tickTimers: tickTimers
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

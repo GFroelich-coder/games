@@ -70,7 +70,8 @@ for (const view of views) {
       barH: bar.height,
       text,
       hearts: document.getElementById("hud-hits").textContent,
-      ammo: document.getElementById("hud-ammo").textContent,
+      pips: document.querySelectorAll("#cube-pips .cube-pip").length,
+      ammoGone: !document.getElementById("hud-ammo"),
       chips: document.querySelectorAll("#hud-kos .ko-chip").length,
       mineFirst: document.querySelector("#hud-kos .ko-chip") && document.querySelector("#hud-kos .ko-chip").classList.contains("mine"),
       tankBox,
@@ -88,7 +89,8 @@ for (const view of views) {
     fail.push(view.name + " HUD still has old wording: " + hud.text);
   }
   if (!/[♥♡]/.test(hud.hearts)) fail.push(view.name + " hearts missing");
-  if (!/\d/.test(hud.ammo)) fail.push(view.name + " ammo number missing");
+  if (hud.pips !== 2) fail.push(view.name + " cube pips missing");
+  if (!hud.ammoGone) fail.push(view.name + " ammo count still shown");
   if (hud.chips < 2 || !hud.mineFirst) fail.push(view.name + " score chips not sorted");
   if (overlaps(hud.tankBox, hud.bar)) fail.push(view.name + " tank covered by HUD");
   if (view.phone && (overlaps(hud.tankBox, hud.fire) || overlaps(hud.tankBox, hud.power))) {

@@ -1,4 +1,4 @@
-// Cube bullets. Regular and most specials ricochet 4 times. Heat-seekers stop at walls.
+// Cube bullets. Regular and most specials bounce until they expire. Heat-seekers stop at walls.
 (function (root) {
   "use strict";
 
@@ -23,12 +23,6 @@
     }
     if (!opts.ignoreCooldown && owner.fireMs > 0) {
       return null;
-    }
-    if (!opts.freeAmmo) {
-      if (owner.ammo <= 0) {
-        return null;
-      }
-      owner.ammo -= 1;
     }
     if (!opts.ignoreCooldown) {
       owner.fireMs = C.FIRE_COOLDOWN_MS;
@@ -67,7 +61,8 @@
       radius: C.BULLET_RADIUS * spec.size,
       canBounce: spec.bounce !== false,
       seekMs: kind === "seek" ? C.SEEK_MS : 0,
-      volleyId: opts.volleyId || 0
+      volleyId: opts.volleyId || 0,
+      lifeMs: C.BULLET_LIFETIME_MS
     };
   }
 
@@ -86,10 +81,6 @@
 
   function registerContact(bullet) {
     if (!bullet.canBounce) {
-      bullet.alive = false;
-      return false;
-    }
-    if (bullet.bounces >= C.BULLET_MAX_BOUNCES) {
       bullet.alive = false;
       return false;
     }
@@ -141,6 +132,14 @@
       return false;
     }
     bullet.bounced = false;
+    bullet.lifeMs = (typeof bullet.lifeMs === "number" ? bullet.lifeMs : C.BULLET_LIFETIME_MS) - dt * 1000;
+    if (bullet.lifeMs <= 0) {
+      bullet.alive = false;
+      if (bullet.sprite) {
+        bullet.sprite.setVisible(false);
+      }
+      return false;
+    }
     var speed = Math.sqrt(bullet.vx * bullet.vx + bullet.vy * bullet.vy) || 1;
     var remain = dt;
     var maxSlice = C.BULLET_STEP_PX / speed;

@@ -136,17 +136,12 @@
         moveX = -(target.y - bot.y);
         moveY = target.x - bot.x;
       }
-      fire = bot.ammo > 0 && Math.random() < LEVELS.easy.fireChance;
+      fire = Math.random() < LEVELS.easy.fireChance;
     } else if (view.mysteries && view.mysteries.length) {
       var cube = view.mysteries[0];
       moveX = cube.x - bot.x;
       moveY = cube.y - bot.y;
       aimAt(bot, cube.x, cube.y);
-    } else if (bot.ammo <= 12 && view.pickups.length) {
-      var p = view.pickups[0];
-      moveX = p.x - bot.x;
-      moveY = p.y - bot.y;
-      aimAt(bot, p.x, p.y);
     } else {
       bot.brain.wanderMs -= dtMs;
       var gdx = bot.brain.goalX - bot.x;

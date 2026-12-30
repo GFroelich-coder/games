@@ -8,6 +8,7 @@
     !TC ||
     !TC.config ||
     !TC.palette ||
+    !TC.maps ||
     !TC.map ||
     !TC.tank ||
     !TC.bullets ||
@@ -57,7 +58,6 @@
       respawns: [],
       explosions: [],
       blocked: [],
-      ammoFull: [],
       ended: false
     };
   }
@@ -68,7 +68,8 @@
     var seats = setup.seats || [];
     var minutes = Number(setup.minutes) || C.DEFAULT_MINUTES;
     var allowTestMinute = !!setup.allowTestMinute;
-    var map = TC.map.build();
+    var mapId = TC.maps.resolve(setup.mapId, setup.rng);
+    var map = TC.map.build(mapId);
     if (scene) {
       TC.map.draw(scene, map);
     }
@@ -120,6 +121,7 @@
 
     return {
       map: map,
+      mapId: map.id,
       tanks: tanks,
       bullets: [],
       pickups: TC.pickups.placeForMap(scene, map),
@@ -328,31 +330,6 @@
       if (revived) {
         events.respawns.push(live.id);
       }
-      var p;
-      for (p = 0; p < world.pickups.length; p += 1) {
-        var gained = TC.pickups.tryGrab(world.pickups[p], live);
-        if (gained) {
-          events.pickups.push({
-            tankId: live.id,
-            gained: gained,
-            x: world.pickups[p].x,
-            y: world.pickups[p].y
-          });
-        } else if (
-          live.isPlayer &&
-          live.ammo >= C.MAX_AMMO &&
-          TC.pickups.overlaps(world.pickups[p], live)
-        ) {
-          events.ammoFull.push({
-            tankId: live.id,
-            x: live.x,
-            y: live.y
-          });
-        }
-      }
-    }
-    for (i = 0; i < world.pickups.length; i += 1) {
-      TC.pickups.tick(world.pickups[i], dtMs);
     }
     for (i = 0; i < world.mysteries.length; i += 1) {
       var prize = null;
@@ -436,6 +413,7 @@
       k: world.tick,
       tm: Math.round(world.mode.remainingMs),
       ended: !!world.mode.ended,
+      mapId: world.mapId || (world.map && world.map.id) || "classic",
       tanks: world.tanks.map(function (tank) {
         var flags = 0;
         if (tank.alive) {

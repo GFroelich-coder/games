@@ -102,36 +102,94 @@
     return key;
   }
 
-  function makeWorldTextures(scene) {
+  function makeMapTiles(scene, mapId) {
     var t = C.TILE;
+    var id = (TC.maps && TC.maps.resolve(mapId)) || "classic";
+    var theme = (TC.maps && TC.maps.theme(id)) || P;
+    ensureTexture(scene, "tile-floor-" + id, t, t, function (g) {
+      g.fillStyle(theme.floor, 1);
+      g.fillRect(0, 0, t, t);
+      g.fillStyle(theme.floorAlt, 1);
+      g.fillRect(0, 0, t, 2);
+      g.fillStyle(theme.floorLight, 0.35);
+      g.fillRect(2, 2, 6, 2);
+      if (id === "jungle") {
+        g.fillStyle(theme.coverLight, 0.45);
+        g.fillRect(18, 10, 8, 2);
+        g.fillRect(8, 20, 2, 8);
+      }
+      if (id === "candy") {
+        g.fillStyle(theme.accent, 0.28);
+        g.fillCircle(10, 22, 3);
+        g.fillCircle(22, 12, 2);
+      }
+      if (id === "snow") {
+        g.fillStyle(0xffffff, 0.35);
+        g.fillRect(4, 18, 5, 2);
+        g.fillRect(20, 8, 4, 2);
+      }
+    });
+    ensureTexture(scene, "tile-wall-" + id, t, t, function (g) {
+      g.fillStyle(P.ink, 1);
+      g.fillRect(0, 0, t, t);
+      g.fillStyle(theme.wall, 1);
+      g.fillRect(1, 1, t - 2, t - 2);
+      g.fillStyle(theme.wallMid, 1);
+      g.fillRect(3, 3, t - 6, t - 6);
+      g.fillStyle(theme.wallLight, 1);
+      g.fillRect(3, 3, t - 6, 3);
+      if (id === "space") {
+        g.fillStyle(theme.accent, 0.9);
+        g.fillRect(6, 14, t - 12, 3);
+      }
+      if (id === "jungle") {
+        g.fillStyle(theme.coverLight, 0.7);
+        g.fillRect(4, 8, 3, 16);
+        g.fillRect(24, 6, 3, 18);
+      }
+      if (id === "snow") {
+        g.fillStyle(0xffffff, 0.85);
+        g.fillRect(2, 2, t - 4, 5);
+      }
+    });
+    ensureTexture(scene, "tile-cover-" + id, t, t, function (g) {
+      g.fillStyle(P.ink, 1);
+      g.fillRoundedRect(2, 2, t - 4, t - 4, id === "candy" ? 10 : 5);
+      g.fillStyle(theme.cover, 1);
+      g.fillRoundedRect(4, 4, t - 8, t - 8, id === "candy" ? 8 : 4);
+      g.fillStyle(theme.coverMid, 1);
+      g.fillRoundedRect(6, 6, t - 12, t - 12, 3);
+      g.fillStyle(theme.coverLight, 1);
+      g.fillRect(7, 7, t - 14, 3);
+      if (id === "candy") {
+        g.fillStyle(0xffffff, 0.55);
+        g.fillCircle(12, 12, 3);
+      }
+      if (id === "jungle") {
+        g.fillStyle(theme.coverLight, 0.8);
+        g.fillRect(8, 8, 3, 14);
+      }
+    });
     ensureTexture(scene, "tile-floor", t, t, function (g) {
       g.fillStyle(P.floor, 1);
       g.fillRect(0, 0, t, t);
-      g.fillStyle(P.floorAlt, 1);
-      g.fillRect(0, 0, t, 2);
-      g.fillStyle(P.floorLight, 0.35);
-      g.fillRect(2, 2, 6, 2);
     });
     ensureTexture(scene, "tile-wall", t, t, function (g) {
-      g.fillStyle(P.ink, 1);
-      g.fillRect(0, 0, t, t);
       g.fillStyle(P.wall, 1);
-      g.fillRect(1, 1, t - 2, t - 2);
-      g.fillStyle(P.wallMid, 1);
-      g.fillRect(3, 3, t - 6, t - 6);
-      g.fillStyle(P.wallLight, 1);
-      g.fillRect(3, 3, t - 6, 3);
+      g.fillRect(0, 0, t, t);
     });
     ensureTexture(scene, "tile-cover", t, t, function (g) {
-      g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(2, 2, t - 4, t - 4, 5);
       g.fillStyle(P.cover, 1);
-      g.fillRoundedRect(4, 4, t - 8, t - 8, 4);
-      g.fillStyle(P.coverMid, 1);
-      g.fillRoundedRect(6, 6, t - 12, t - 12, 3);
-      g.fillStyle(P.coverLight, 1);
-      g.fillRect(7, 7, t - 14, 3);
+      g.fillRect(0, 0, t, t);
     });
+  }
+
+  function makeWorldTextures(scene) {
+    var ids = (TC.maps && TC.maps.IDS) || ["classic"];
+    var i;
+    for (i = 0; i < ids.length; i += 1) {
+      makeMapTiles(scene, ids[i]);
+    }
     ensureTexture(scene, "pickup-ammo", 40, 40, function (g) {
       g.fillStyle(P.ink, 1);
       g.fillRoundedRect(2, 2, 36, 36, 6);
@@ -317,6 +375,7 @@
   TC.textures = {
     ensureTexture: ensureTexture,
     makeAll: makeAll,
+    makeMapTiles: makeMapTiles,
     drawTankCanvas: drawTankCanvas,
     tankKey: function (colorIndex, rolling) {
       var key = "tank-" + P.tanks[colorIndex].id;

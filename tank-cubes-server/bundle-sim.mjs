@@ -9,6 +9,7 @@ const files = [
   "config.js",
   "palette.js",
   "names.js",
+  "maps.js",
   "map.js",
   "tank.js",
   "bullets.js",

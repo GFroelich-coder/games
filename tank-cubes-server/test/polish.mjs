@@ -110,17 +110,16 @@ for (const view of [
   }
 
   await page.evaluate(() => {
-    window.TankCubesTest.setAmmo(0, 0);
     window.TankCubesTest.forcePrize(0, "speed");
     window.TankCubesTest.forcePrize(0, "mine");
   });
   await sleep(100);
   const status = await page.evaluate(() => ({
-    hint: !document.getElementById("ammo-hint").hidden,
+    hint: !!document.getElementById("ammo-hint"),
     html: document.getElementById("hud-status").textContent,
     power: document.getElementById("power-btn").textContent
   }));
-  if (!status.hint) fail.push(view.name + " ammo hint missing");
+  if (status.hint) fail.push(view.name + " out-of-ammo hint still present");
   if (status.html.indexOf("Speed") < 0 || status.power !== "Mine") {
     fail.push(view.name + " power status missing: " + status.html + " / " + status.power);
   }
