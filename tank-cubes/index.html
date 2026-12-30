@@ -124,24 +124,28 @@
     <div class="hud-top">
       <div class="hud-stats">
         <div class="hud-bar">
-          <span id="hud-hits">Hits left: 3</span>
-          <span id="hud-ammo">Ammo: 10</span>
+          <span id="hud-hits" class="hud-hearts" aria-label="Hits left">♥♥♥</span>
+          <span id="hud-ammo" class="hud-ammo" aria-label="Ammo"><span class="ammo-icon" aria-hidden="true"></span><span id="hud-ammo-n">10</span></span>
           <span id="hud-timer">3:00</span>
           <span id="cube-pips" class="cube-pips" aria-label="Cubes in flight">
             <span class="cube-pip ready"></span>
             <span class="cube-pip ready"></span>
           </span>
         </div>
-        <p id="hud-kos" class="hud-kos">Red 0</p>
       </div>
+      <div id="hud-kos" class="hud-kos" aria-label="Knockouts"></div>
       <div class="hud-actions">
-        <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">⛶</button>
-        <button id="sfx-toggle" type="button">SFX on</button>
-        <button id="music-toggle" type="button">Music on</button>
-        <button id="minimap-toggle" type="button">Map</button>
-        <button id="emoji-toggle" type="button" hidden>Emoji</button>
-        <button id="pause-btn" type="button">Pause</button>
+        <button id="minimap-toggle" type="button" aria-label="Map">▣</button>
+        <button id="emoji-toggle" type="button" hidden aria-label="Emoji">☺</button>
+        <button id="hud-menu-btn" type="button" aria-label="Menu" aria-expanded="false">☰</button>
       </div>
+    </div>
+    <div id="hud-menu" hidden>
+      <button id="pause-btn" type="button">Pause</button>
+      <button id="sfx-toggle" type="button">Sound on</button>
+      <button id="music-toggle" type="button">Music on</button>
+      <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">Full screen</button>
+      <button id="hud-quit" type="button">Quit to Main Menu</button>
     </div>
     <div id="hud-status" class="hud-status"></div>
     <p id="ammo-hint" hidden>Out of ammo, find a pickup!</p>

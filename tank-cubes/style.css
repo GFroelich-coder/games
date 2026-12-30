@@ -60,7 +60,7 @@ body {
 
 #practice.banner {
   inset: auto 12px auto 12px;
-  top: 188px;
+  top: 60px;
   height: auto;
   background: rgba(9, 11, 16, 0.94);
   justify-content: flex-start;
@@ -144,7 +144,7 @@ body {
   gap: 6px;
   position: absolute;
   right: 12px;
-  top: 52px;
+  top: 56px;
   z-index: 6;
   background: #090b10;
   border: 2px solid #465066;
@@ -305,7 +305,7 @@ h2 {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 5;
 }
 
 .hud-top,
@@ -318,10 +318,12 @@ h2 {
 
 .hud-top {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: 52px;
+  max-height: 56px;
+  padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
   background: rgba(9, 11, 16, 0.96);
 }
 
@@ -329,39 +331,114 @@ h2 {
   position: absolute;
   left: 0;
   right: 0;
-  top: 176px;
+  top: 52px;
   bottom: 0;
   height: auto;
 }
 
 #shell.playing #hud {
-  height: 176px;
+  height: 52px;
   bottom: auto;
-  background: #090b10;
-}
-
-@media (max-width: 900px) {
-  #shell.playing #game {
-    top: 196px;
-  }
-
-  #shell.playing #hud {
-    height: 196px;
-  }
+  background: transparent;
+  overflow: visible;
 }
 
 .hud-stats {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 .hud-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   font-size: 16px;
   color: #f4f6fb;
+}
+
+.hud-hearts {
+  letter-spacing: 1px;
+  color: #ff8a80;
+  font-size: 16px;
+}
+
+.hud-ammo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ammo-icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #f0c93a;
+  border: 2px solid #141820;
+}
+
+#hud-timer {
+  min-width: 3.2em;
+  text-align: center;
+}
+
+#hud-menu {
+  position: absolute;
+  right: 8px;
+  top: 52px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #090b10;
+  border: 2px solid #465066;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+#hud-menu[hidden] {
+  display: none !important;
+}
+
+#hud-menu button {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  border: 2px solid #465066;
+  background: #171d2b;
+  color: #f4f6fb;
+  font: inherit;
+  font-weight: 700;
+}
+
+.ko-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #171d2b;
+  border: 2px solid transparent;
+  flex: 0 0 auto;
+}
+
+.ko-chip.mine {
+  border-color: #f4f6fb;
+}
+
+.ko-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #141820;
+}
+
+.ko-n {
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .cube-pips {
@@ -386,7 +463,9 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 4px 12px 0;
+  position: absolute;
+  left: 8px;
+  top: 58px;
   pointer-events: none;
 }
 
@@ -402,7 +481,10 @@ h2 {
 }
 
 #ammo-hint {
-  margin: 6px 12px 0;
+  position: absolute;
+  left: 8px;
+  top: 58px;
+  margin: 0;
   color: #f0c93a;
   font-size: 16px;
   font-weight: 800;
@@ -410,14 +492,14 @@ h2 {
 }
 
 #ko-feed {
-  position: relative;
-  top: auto;
-  left: auto;
+  position: absolute;
+  top: 58px;
+  left: 8px;
   z-index: 4;
   pointer-events: none;
   font-size: 16px;
   color: #f4f6fb;
-  padding: 2px 12px 0;
+  padding: 0;
   max-height: 44px;
   overflow: hidden;
 }
@@ -433,8 +515,8 @@ h2 {
   display: none;
   position: absolute;
   right: 12px;
-  top: 184px;
-  z-index: 4;
+  top: 60px;
+  z-index: 3;
   pointer-events: auto;
 }
 
@@ -456,16 +538,37 @@ h2 {
 }
 
 #minimap-toggle {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @media (max-width: 900px) {
-  #minimap-toggle {
-    display: inline-block;
+  #minimap-wrap {
+    top: 60px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #shell.playing #game {
+    top: 0;
   }
 
-  #minimap-wrap {
-    top: 204px;
+  #shell.playing #hud {
+    height: 52px;
+  }
+
+  .hud-top {
+    min-height: 52px;
+    background: rgba(9, 11, 16, 0.55);
+  }
+
+  #hud-menu,
+  #minimap-wrap,
+  #ko-feed,
+  #ammo-hint,
+  .hud-status {
+    top: 54px;
   }
 }
 
@@ -478,17 +581,24 @@ h2 {
 }
 
 .hud-kos {
-  margin: 6px 0 0;
+  margin: 0;
   color: #f4f6fb;
   font-size: 16px;
   font-weight: 700;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  pointer-events: auto;
 }
 
 .hud-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 4px;
   flex: 0 0 auto;
 }
 
@@ -506,11 +616,8 @@ h2 {
 
 @media (max-width: 560px) {
   .hud-top {
-    flex-direction: column;
-  }
-
-  .hud-actions {
-    align-self: flex-end;
+    flex-direction: row;
+    gap: 4px;
   }
 }
 

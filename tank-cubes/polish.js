@@ -107,9 +107,6 @@
       return;
     }
     var bits = [];
-    if (player.stored === "mine" || player.stored === "decoy") {
-      bits.push('<span class="status-chip status-' + player.stored + '">' + (player.stored === "mine" ? "Mine" : "Decoy") + "</span>");
-    }
     if (player.speedMs > 0) {
       bits.push('<span class="status-chip">Speed ' + secs(player.speedMs) + "s</span>");
     }
@@ -643,6 +640,30 @@
     if (mapToggle) {
       mapToggle.addEventListener("click", function () {
         $("minimap-wrap").classList.toggle("collapsed");
+      });
+    }
+    var menuBtn = $("hud-menu-btn");
+    var menuPanel = $("hud-menu");
+    if (menuBtn && menuPanel) {
+      menuBtn.addEventListener("click", function () {
+        var open = menuPanel.hidden;
+        menuPanel.hidden = !open;
+        menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+    var hudQuit = $("hud-quit");
+    if (hudQuit) {
+      hudQuit.addEventListener("click", function () {
+        if (menuPanel) {
+          menuPanel.hidden = true;
+        }
+        if (TC.online && TC.online.isActive && TC.online.isActive() && TC.online.leaveToMenu) {
+          TC.online.leaveToMenu();
+          TC.hud.showHud(false);
+          TC.hud.showMenu(true);
+          return;
+        }
+        stopMatchToMenu();
       });
     }
     var emojiToggle = $("emoji-toggle");
