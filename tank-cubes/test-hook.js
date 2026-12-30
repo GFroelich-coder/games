@@ -84,6 +84,21 @@
       },
       hudBoxes: function () {
         return api.hudBoxes();
+      },
+      forcePrize: function (tankId, prize, specialKind) {
+        return api.forcePrize(tankId, prize, specialKind);
+      },
+      usePower: function (tankId) {
+        return api.usePower(tankId);
+      },
+      grabMystery: function (tankId) {
+        return api.grabMystery(tankId);
+      },
+      botView: function (tankId) {
+        return api.botView(tankId);
+      },
+      texturesReady: function () {
+        return api.texturesReady();
       }
     };
   };

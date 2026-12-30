@@ -40,7 +40,16 @@
       visibleToPlayer: true,
       sprite: sprite,
       shieldSprite: shield,
-      lastAreaId: spec.homeRoomId
+      lastAreaId: spec.homeRoomId,
+      powerShield: false,
+      speedMs: 0,
+      invisMs: 0,
+      specialMs: 0,
+      specialKind: null,
+      stored: null,
+      freezeMs: 0,
+      treadMs: 0,
+      moving: false
     };
   }
 
@@ -49,31 +58,62 @@
   }
 
   function shielded(tank) {
-    return tank.alive && tank.shieldMs > 0;
+    return tank.alive && (tank.shieldMs > 0 || !!tank.powerShield);
+  }
+
+  function invisible(tank) {
+    return tank.alive && tank.invisMs > 0;
+  }
+
+  function speedMult(tank) {
+    var mult = 1;
+    if (tank.speedMs > 0) {
+      mult *= C.SPEED_BOOST_MULT;
+    }
+    if (tank.freezeMs > 0) {
+      mult *= 0.5;
+    }
+    return mult;
   }
 
   function syncSprites(tank) {
     tank.sprite.setPosition(tank.x, tank.y);
     tank.sprite.setRotation(tank.angle);
+    var rolling = tank.moving && Math.floor(tank.treadMs / 80) % 2 === 1;
+    tank.sprite.setTexture(TC.textures.tankKey(tank.colorIndex, rolling));
     tank.shieldSprite.setPosition(tank.x, tank.y);
     tank.visibleToPlayer = !!tank.alive;
     tank.shieldSprite.setVisible(shielded(tank));
     tank.sprite.setVisible(!!tank.alive);
-    tank.sprite.setAlpha(shielded(tank) ? 0.85 : 1);
+    if (tank.freezeMs > 0) {
+      tank.sprite.setTint(0x8be9ff);
+    } else {
+      tank.sprite.clearTint();
+    }
+    if (invisible(tank)) {
+      tank.sprite.setAlpha(tank.isPlayer ? 0.35 : 0);
+      tank.sprite.setVisible(tank.isPlayer && tank.alive);
+    } else {
+      tank.sprite.setAlpha(shielded(tank) ? 0.85 : 1);
+    }
   }
 
   function drive(tank, map, dirX, dirY, dt) {
     if (!tank.alive) {
+      tank.moving = false;
       return;
     }
     var len = Math.sqrt(dirX * dirX + dirY * dirY);
     if (len < 0.12) {
+      tank.moving = false;
       return;
     }
+    tank.moving = true;
+    tank.treadMs += dt * 1000;
     dirX /= len;
     dirY /= len;
     tank.angle = Math.atan2(dirY, dirX);
-    var step = C.TANK_SPEED * dt;
+    var step = C.TANK_SPEED * speedMult(tank) * dt;
     var moved = TC.map.tryMove(
       map,
       tank.x,
@@ -87,8 +127,15 @@
   }
 
   function applyHit(tank) {
-    if (!tank.alive || shielded(tank)) {
+    if (!tank.alive) {
       return false;
+    }
+    if (tank.shieldMs > 0) {
+      return false;
+    }
+    if (tank.powerShield) {
+      tank.powerShield = false;
+      return "blocked";
     }
     tank.hitsTaken += 1;
     if (tank.hitsTaken >= C.HITS_TO_KNOCKOUT) {
@@ -112,6 +159,12 @@
     tank.shieldMs = C.SHIELD_MS;
     tank.ammo = Math.max(tank.ammo, C.START_AMMO);
     tank.lastAreaId = tank.homeRoomId;
+    tank.powerShield = false;
+    tank.speedMs = 0;
+    tank.invisMs = 0;
+    tank.specialMs = 0;
+    tank.specialKind = null;
+    tank.freezeMs = 0;
   }
 
   function tickTimers(tank, map, dtMs) {
@@ -141,6 +194,8 @@
     create: create,
     hitsLeft: hitsLeft,
     shielded: shielded,
+    invisible: invisible,
+    speedMult: speedMult,
     syncSprites: syncSprites,
     drive: drive,
     applyHit: applyHit,

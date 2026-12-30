@@ -29,7 +29,7 @@
     var i;
     for (i = 0; i < world.tanks.length; i += 1) {
       var other = world.tanks[i];
-      if (other.id === bot.id || !other.alive) {
+      if (other.id === bot.id || !other.alive || other.invisMs > 0) {
         continue;
       }
       var otherArea = TC.map.areaAt(world.map, other.x, other.y) || other.lastAreaId;
@@ -57,10 +57,34 @@
       }
       pickups.push({ id: item.id, x: item.x, y: item.y, kind: item.kind });
     }
+    var mysteries = [];
+    var cubes = world.mysteries || [];
+    for (i = 0; i < cubes.length; i += 1) {
+      if (!cubes[i].active) {
+        continue;
+      }
+      var cubeArea = TC.map.areaAt(world.map, cubes[i].x, cubes[i].y);
+      if (cubeArea !== areaId) {
+        continue;
+      }
+      mysteries.push({ id: cubes[i].id, x: cubes[i].x, y: cubes[i].y, kind: "mystery" });
+    }
+    var traps = world.traps || [];
+    for (i = 0; i < traps.length; i += 1) {
+      if (!traps[i].alive || traps[i].kind !== "decoy") {
+        continue;
+      }
+      var trapArea = TC.map.areaAt(world.map, traps[i].x, traps[i].y);
+      if (trapArea !== areaId) {
+        continue;
+      }
+      mysteries.push({ id: traps[i].id, x: traps[i].x, y: traps[i].y, kind: "decoy" });
+    }
     return {
       areaId: areaId,
       tanks: tanks,
       pickups: pickups,
+      mysteries: mysteries,
       neighbors: TC.map.neighborsOf(world.map, areaId)
     };
   }
@@ -93,6 +117,11 @@
     var moveX = 0;
     var moveY = 0;
     var fire = false;
+    var usePower = false;
+
+    if (bot.stored === "mine" && Math.random() < 0.012) {
+      usePower = true;
+    }
 
     if (target) {
       aimAt(bot, target.x, target.y);
@@ -108,6 +137,11 @@
         moveY = target.x - bot.x;
       }
       fire = bot.ammo > 0 && Math.random() < LEVELS.easy.fireChance;
+    } else if (view.mysteries && view.mysteries.length) {
+      var cube = view.mysteries[0];
+      moveX = cube.x - bot.x;
+      moveY = cube.y - bot.y;
+      aimAt(bot, cube.x, cube.y);
     } else if (bot.ammo <= 12 && view.pickups.length) {
       var p = view.pickups[0];
       moveX = p.x - bot.x;
@@ -149,7 +183,7 @@
       bot.brain.wanderMs = 0;
     }
 
-    return { moveX: moveX, moveY: moveY, fire: fire, view: view };
+    return { moveX: moveX, moveY: moveY, fire: fire, usePower: usePower, view: view };
   }
 
   function think(bot, world, dtMs) {

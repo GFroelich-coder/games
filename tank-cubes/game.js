@@ -20,6 +20,9 @@
     !TC.tank ||
     !TC.bullets ||
     !TC.pickups ||
+    !TC.mystery ||
+    !TC.powerups ||
+    !TC.specials ||
     !TC.bots ||
     !TC.input ||
     !TC.hud ||
@@ -77,6 +80,16 @@
     }
     for (i = 0; i < world.pickups.length; i += 1) {
       world.pickups[i].sprite.destroy();
+    }
+    if (world.mysteries) {
+      for (i = 0; i < world.mysteries.length; i += 1) {
+        world.mysteries[i].sprite.destroy();
+      }
+    }
+    if (world.traps) {
+      for (i = 0; i < world.traps.length; i += 1) {
+        TC.powerups.destroyTrap(world.traps[i]);
+      }
     }
     world = null;
   }
@@ -142,6 +155,8 @@
       tanks: tanks,
       bullets: [],
       pickups: TC.pickups.placeForMap(scene, map),
+      mysteries: TC.mystery.placeForMatch(scene, map, tanks),
+      traps: [],
       mode: TC.modes.createTimed(minutes),
       playerAreaId: tanks[0].homeRoomId
     };
@@ -156,14 +171,22 @@
     if (!world || !playing || ended) {
       return null;
     }
-    var bullet = TC.bullets.spawn(sceneRef, tank);
-    if (bullet) {
-      world.bullets.push(bullet);
-      if (tank.isPlayer) {
-        TC.audio.fire();
-      }
+    var shots = TC.specials.fire(sceneRef, tank);
+    var i;
+    for (i = 0; i < shots.length; i += 1) {
+      world.bullets.push(shots[i]);
     }
-    return bullet;
+    if (shots.length && tank.isPlayer) {
+      TC.audio.fire();
+    }
+    return shots[0] || null;
+  }
+
+  function usePower(tank) {
+    if (!world || !playing || ended || !tank) {
+      return null;
+    }
+    return TC.powerups.useStored(sceneRef, tank, world.traps);
   }
 
   function resolveHits() {
@@ -182,9 +205,14 @@
           continue;
         }
         var result = TC.tank.applyHit(tank);
+        if (result && bullet.kind === "freeze" && tank.alive) {
+          tank.freezeMs = C.FREEZE_MS;
+        }
         TC.bullets.destroy(bullet);
         world.bullets.splice(b, 1);
-        if (result === "hit") {
+        if (result === "blocked") {
+          TC.audio.hit();
+        } else if (result === "hit") {
           TC.audio.hit();
         } else if (result === "knockout") {
           var attacker = tankById(bullet.ownerId);
@@ -210,6 +238,9 @@
     if (input.fire) {
       fireFrom(player);
     }
+    if (input.usePower) {
+      usePower(player);
+    }
 
     for (i = 1; i < world.tanks.length; i += 1) {
       var bot = world.tanks[i];
@@ -221,9 +252,13 @@
       if (decision.fire) {
         fireFrom(bot);
       }
+      if (decision.usePower) {
+        usePower(bot);
+      }
     }
 
     for (i = 0; i < world.bullets.length; i += 1) {
+      TC.specials.steer(world.bullets[i], world.tanks, dt);
       if (TC.bullets.step(world.bullets[i], world.map, dt)) {
         TC.audio.bounce();
       }
@@ -233,6 +268,7 @@
     for (i = 0; i < world.tanks.length; i += 1) {
       var tank = world.tanks[i];
       var revived = TC.tank.tickTimers(tank, world.map, dtMs);
+      TC.powerups.tickTank(tank, dtMs);
       if (revived) {
         TC.audio.respawn();
       }
@@ -250,6 +286,41 @@
     for (i = 0; i < world.pickups.length; i += 1) {
       TC.pickups.tick(world.pickups[i], dtMs);
     }
+    for (i = 0; i < world.mysteries.length; i += 1) {
+      var prize = null;
+      var grabber = null;
+      var tix;
+      for (tix = 0; tix < world.tanks.length; tix += 1) {
+        prize = TC.mystery.tryGrab(world.mysteries[i], world.tanks[tix]);
+        if (prize) {
+          grabber = world.tanks[tix];
+          break;
+        }
+      }
+      if (prize && grabber) {
+        var applied = TC.powerups.applyPrize(grabber, prize);
+        if (grabber.isPlayer) {
+          TC.hud.showPrizePop(applied);
+          TC.audio.pickup();
+        }
+      }
+      TC.mystery.tick(world.mysteries[i], world.map, world.tanks, dtMs);
+      world.mysteries[i].sprite.setVisible(!!world.mysteries[i].active);
+    }
+    var trapHits = TC.powerups.tickTraps(world.traps, world.tanks, dtMs);
+    for (i = 0; i < trapHits.length; i += 1) {
+      var trapResult = TC.tank.applyHit(trapHits[i].tank);
+      if (trapResult === "hit" || trapResult === "knockout" || trapResult === "blocked") {
+        TC.audio.hit();
+      }
+      if (trapResult === "knockout") {
+        var trapOwner = tankById(trapHits[i].trap.ownerId);
+        if (trapOwner && trapOwner.id !== trapHits[i].tank.id) {
+          trapOwner.knockouts += 1;
+        }
+      }
+    }
+    TC.powerups.syncTraps(world.traps, player);
 
     TC.modes.tick(world.mode, dtMs);
     world.playerAreaId = TC.vision.apply(
@@ -312,7 +383,16 @@
         knockoutMs: tank.knockoutMs,
         areaId: tank.alive ? TC.map.areaAt(world.map, tank.x, tank.y) || tank.lastAreaId : tank.homeRoomId,
         visibleToPlayer: tank.visibleToPlayer,
-        spriteVisible: !!(tank.sprite && tank.sprite.visible)
+        spriteVisible: !!(tank.sprite && tank.sprite.visible),
+        textureKey: tank.sprite ? tank.sprite.texture.key : "",
+        powerShield: !!tank.powerShield,
+        speedMs: tank.speedMs,
+        invisMs: tank.invisMs,
+        specialMs: tank.specialMs,
+        specialKind: tank.specialKind,
+        stored: tank.stored,
+        freezeMs: tank.freezeMs,
+        invisible: TC.tank.invisible(tank)
       };
     });
     var hits = {};
@@ -352,9 +432,34 @@
           vx: bullet.vx,
           vy: bullet.vy,
           bounces: bullet.bounces,
-          alive: bullet.alive
+          alive: bullet.alive,
+          kind: bullet.kind,
+          radius: bullet.radius,
+          seekMs: bullet.seekMs,
+          speed: Math.sqrt(bullet.vx * bullet.vx + bullet.vy * bullet.vy)
         };
       }),
+      mysteries: world.mysteries.map(function (item) {
+        return {
+          id: item.id,
+          x: item.x,
+          y: item.y,
+          active: item.active,
+          respawnMs: item.respawnMs
+        };
+      }),
+      traps: world.traps.map(function (trap) {
+        return {
+          id: trap.id,
+          kind: trap.kind,
+          ownerId: trap.ownerId,
+          x: trap.x,
+          y: trap.y,
+          lifeMs: trap.lifeMs,
+          alive: trap.alive
+        };
+      }),
+      prizePop: TC.hud.prizePopState(),
       camera: cameraState(),
       endVisible: !document.getElementById("end-screen").hidden,
       winner: document.getElementById("winner-banner").textContent
@@ -385,6 +490,7 @@
     var b;
     for (i = 0; i < steps; i += 1) {
       for (b = world.bullets.length - 1; b >= 0; b -= 1) {
+        TC.specials.steer(world.bullets[b], world.tanks, 1 / C.STEP_HZ);
         TC.bullets.step(world.bullets[b], world.map, 1 / C.STEP_HZ);
         if (!world.bullets[b].alive) {
           TC.bullets.destroy(world.bullets[b]);
@@ -544,7 +650,55 @@
         return tank ? tank.angle : 0;
       },
       camera: cameraState,
-      hudBoxes: hudBoxes
+      hudBoxes: hudBoxes,
+      forcePrize: function (tankId, prize, specialKind) {
+        var tank = tankById(tankId);
+        if (!tank) {
+          return null;
+        }
+        return TC.powerups.applyPrize(tank, prize, specialKind);
+      },
+      usePower: function (tankId) {
+        return usePower(tankById(tankId));
+      },
+      grabMystery: function (tankId) {
+        var tank = tankById(tankId);
+        var i;
+        if (!tank || !world) {
+          return null;
+        }
+        for (i = 0; i < world.mysteries.length; i += 1) {
+          if (!world.mysteries[i].active) {
+            continue;
+          }
+          tank.x = world.mysteries[i].x;
+          tank.y = world.mysteries[i].y;
+          var prize = TC.mystery.tryGrab(world.mysteries[i], tank);
+          if (prize) {
+            var applied = TC.powerups.applyPrize(tank, prize);
+            if (tank.isPlayer) {
+              TC.hud.showPrizePop(applied);
+            }
+            return applied;
+          }
+        }
+        return null;
+      },
+      botView: function (tankId) {
+        var tank = tankById(tankId);
+        return tank ? TC.bots.fairView(tank, world) : null;
+      },
+      texturesReady: function () {
+        var keys = [];
+        var i;
+        for (i = 0; i < TC.palette.tanks.length; i += 1) {
+          keys.push(TC.textures.tankKey(i, false));
+          keys.push(TC.textures.tankKey(i, true));
+        }
+        return keys.map(function (key) {
+          return { key: key, exists: !!(sceneRef && sceneRef.textures.exists(key)) };
+        });
+      }
     };
   }
 
@@ -586,7 +740,7 @@
   function hudBoxes() {
     return {
       texts: [boxOf("hud-hits"), boxOf("hud-ammo"), boxOf("hud-timer"), boxOf("hud-kos")],
-      buttons: [boxOf("fullscreen-play"), boxOf("sfx-toggle"), boxOf("music-toggle"), boxOf("fire-btn")]
+      buttons: [boxOf("fullscreen-play"), boxOf("sfx-toggle"), boxOf("music-toggle"), boxOf("fire-btn"), boxOf("power-btn")]
     };
   }
 

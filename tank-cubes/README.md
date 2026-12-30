@@ -18,6 +18,8 @@ The camera follows your tank, clamped to the map, and stays zoomed out enough to
 
 Cube bullets bounce off walls and blocks up to 2 times, then vanish on the next wall hit. After a bounce, a cube can hit the tank that fired it.
 
+? cubes give a random prize: shield, speed boost, invisibility, repair, special ammo, mine, or decoy. Press E or the Power button to drop a stored mine or decoy.
+
 How to Play opens from setup and also appears before the first match. Skip it, or check Don't show again.
 
 On browsers that support it, Full Screen hides the browser bars and tries to lock landscape. The control stays hidden where fullscreen is unavailable.
