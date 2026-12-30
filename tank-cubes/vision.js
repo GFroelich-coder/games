@@ -72,7 +72,12 @@
     }
     cam.useBounds = true;
     if (player && player.sprite) {
-      cam.startFollow(player.sprite, true, 0.18, 0.18);
+      var offsetY = 0;
+      var touch = document.getElementById("touch-controls");
+      if (touch && !touch.hidden) {
+        offsetY = Math.round((scene.scale.height || 0) * 0.16);
+      }
+      cam.startFollow(player.sprite, true, 0.18, 0.18, 0, offsetY);
     }
   }
 

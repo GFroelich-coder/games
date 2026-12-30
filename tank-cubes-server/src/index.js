@@ -821,9 +821,34 @@ export class TankRoom {
       this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat = ?", targetSeat);
       this.rebuildBots(room);
     } else if (room.phase === "playing") {
-      this.takeoverTank(targetSeat);
+      this.convertSeatToBot(targetSeat);
     }
-    this.sendLobby(this.loadRoom());
+    const next = this.loadRoom();
+    this.sendLobby(next);
+    if (next && next.phase === "playing" && this.world) {
+      this.broadcast({ t: "snap", snap: TankCubes.sim.compactSnapshot(this.world) });
+    }
+  }
+
+  convertSeatToBot(targetSeat) {
+    const row = this.listSeats().find((seat) => seat.seat === targetSeat);
+    const color = row ? row.color : 0;
+    const botName = "Bot " + (targetSeat + 1);
+    this.ctx.storage.sql.exec(
+      "UPDATE seats SET is_bot = 1, bot_level = ?, connected = 1, token_hash = NULL, name = ? WHERE seat = ?",
+      "easy",
+      botName,
+      targetSeat
+    );
+    const tank = this.tankForSeat(targetSeat);
+    if (tank) {
+      tank.isBot = true;
+      tank.botLevel = "easy";
+      tank.takeover = false;
+      tank.reconnecting = false;
+      tank.name = botName;
+      tank.colorIndex = typeof tank.colorIndex === "number" ? tank.colorIndex : color;
+    }
   }
 
   returnToLobby(room) {

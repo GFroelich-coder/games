@@ -278,11 +278,16 @@
       return;
     }
     if (msg.t === "kicked") {
-      setStatus("You were removed from the room.");
+      setStatus("The host removed you from this room.");
       leaveToMenu();
       TC.hud.showEnd(false);
       TC.hud.showHud(false);
       TC.hud.showMenu(true);
+      var menuStatus = $("menu-status");
+      if (menuStatus) {
+        menuStatus.hidden = false;
+        menuStatus.textContent = "The host removed you from this room.";
+      }
       return;
     }
     if (msg.t === "err") {
@@ -307,6 +312,14 @@
     seat = -1;
     host = false;
     lobby = null;
+    var emojiToggle = $("emoji-toggle");
+    if (emojiToggle) {
+      emojiToggle.hidden = true;
+    }
+    var emojiBar = $("emoji-bar");
+    if (emojiBar) {
+      emojiBar.hidden = true;
+    }
     if (api && api.setPlaying) {
       api.setPlaying(false);
     }
@@ -354,9 +367,9 @@
         '</span><select data-lobby-bot="' +
         i +
         '"><option value="easy" selected>Easy</option>' +
-        '<option value="medium">Medium</option>' +
-        '<option value="hard">Hard</option>' +
-        '<option value="expert">Expert</option></select>';
+        '<option value="medium" disabled>Medium (Coming soon)</option>' +
+        '<option value="hard" disabled>Hard (Coming soon)</option>' +
+        '<option value="expert" disabled>Expert (Coming soon)</option></select>';
       wrap.appendChild(row);
     }
   }
@@ -561,6 +574,7 @@
     tank.name = data.name;
     tank.colorIndex = data.colorIndex;
     tank.colorName = TC.palette.tanks[data.colorIndex].name;
+    tank.isBot = !!(data.flags & 64);
     tank.reconnecting = !!(data.flags & 128);
     tank.takeover = tank.reconnecting;
   }
@@ -587,11 +601,18 @@
     TC.hud.showEnd(false);
     var emojiBar = $("emoji-bar");
     if (emojiBar) {
-      emojiBar.hidden = false;
+      emojiBar.hidden = true;
+    }
+    var emojiToggle = $("emoji-toggle");
+    if (emojiToggle) {
+      emojiToggle.hidden = false;
     }
     var pauseBtn = $("pause-btn");
     if (pauseBtn) {
       pauseBtn.hidden = true;
+    }
+    if (TC.polish && TC.polish.clearFeed) {
+      TC.polish.clearFeed();
     }
     var emojiLayer = $("emoji-layer");
     if (emojiLayer) {
@@ -901,6 +922,10 @@
     if (emojiBar) {
       emojiBar.hidden = true;
     }
+    var emojiToggle = $("emoji-toggle");
+    if (emojiToggle) {
+      emojiToggle.hidden = true;
+    }
     TC.audio.timeUp();
     if (world) {
       TC.hud.renderEnd(world.tanks, localTank(world));
@@ -972,6 +997,36 @@
       sendHostSettings();
       send({ t: "start" });
     });
+    var copyBtn = $("lobby-copy");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var link = lobby && lobby.code ? joinUrl(lobby.code) : "";
+        var status = $("lobby-copy-status");
+        function done(ok) {
+          if (status) {
+            status.hidden = false;
+            status.textContent = ok ? "Invite link copied." : link;
+          }
+        }
+        if (link && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(function () {
+            done(true);
+          }).catch(function () {
+            done(false);
+          });
+        } else {
+          done(false);
+        }
+      });
+    }
+    var leaveBtn = $("lobby-leave");
+    if (leaveBtn) {
+      leaveBtn.addEventListener("click", function () {
+        leaveToMenu();
+        showPanel("menu", true);
+        TC.hud.showMenu(true);
+      });
+    }
     var emojiBar = $("emoji-bar");
     if (emojiBar) {
       emojiBar.addEventListener("click", function (ev) {

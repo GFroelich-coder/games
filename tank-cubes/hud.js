@@ -113,17 +113,20 @@
   function updateHud(player, tanks, mode) {
     $("hud-hits").textContent = "Hits left: " + TC.tank.hitsLeft(player);
     $("hud-ammo").textContent = "Ammo: " + player.ammo;
-    $("hud-timer").textContent = formatTime(mode.remainingMs);
+    var practice = !!(TC.polish && TC.polish.practiceState && TC.polish.practiceState().on);
+    $("hud-timer").textContent = practice ? "Practice" : formatTime(mode.remainingMs);
     var bits = [];
     var i;
     for (i = 0; i < tanks.length; i += 1) {
-      bits.push(tanks[i].colorName + " " + tanks[i].knockouts);
+      var label = tanks[i].name || tanks[i].colorName || "Tank";
+      if (tanks[i].reconnecting) {
+        label += " (reconnecting)";
+      } else if (tanks[i].isBot) {
+        label += " (bot)";
+      }
+      bits.push(label + " " + tanks[i].knockouts);
     }
-    var names = [];
-    for (i = 0; i < tanks.length; i += 1) {
-      names.push(tanks[i].name + (tanks[i].reconnecting ? " (reconnecting)" : ""));
-    }
-    $("hud-kos").textContent = "Knockouts: " + bits.join(" · ") + (names.length ? " · " + names.join(" · ") : "");
+    $("hud-kos").textContent = bits.join(" · ");
     var power = $("power-btn");
     if (power) {
       var stored = player.stored;
@@ -146,6 +149,9 @@
       }
     }
     $("winner-banner").textContent = TC.modes.winnerBanner(tanks, local);
+    if (TC.polish && TC.polish.celebrate) {
+      TC.polish.celebrate(tanks, local);
+    }
     var rows = TC.modes.standings(tanks);
     var html = "";
     var i;
