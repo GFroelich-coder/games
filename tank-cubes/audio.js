@@ -100,6 +100,9 @@
     fire: function () {
       beep(520, 0.08, "square", 0.045);
     },
+    bounce: function () {
+      beep(740, 0.05, "square", 0.03);
+    },
     hit: function () {
       beep(180, 0.12, "sawtooth", 0.05);
     },

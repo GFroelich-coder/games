@@ -22,6 +22,9 @@
       simulate: function (seconds) {
         return api.simulate(seconds);
       },
+      simulateBullets: function (seconds) {
+        return api.simulateBullets(seconds);
+      },
       state: function () {
         return api.snapshot();
       },
@@ -69,6 +72,18 @@
       },
       tuning: function () {
         return api.tuning();
+      },
+      freezeBots: function (on) {
+        return api.freezeBots(on);
+      },
+      aimTank: function (tankId, angle) {
+        return api.aimTank(tankId, angle);
+      },
+      camera: function () {
+        return api.camera();
+      },
+      hudBoxes: function () {
+        return api.hudBoxes();
       }
     };
   };
