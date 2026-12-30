@@ -364,6 +364,24 @@ h2 {
   color: #f4f6fb;
 }
 
+.cube-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cube-pip {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 2px solid #f0c93a;
+  background: #f0c93a;
+}
+
+.cube-pip.spent {
+  background: transparent;
+}
+
 .hud-status {
   display: flex;
   flex-wrap: wrap;

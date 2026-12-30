@@ -66,7 +66,8 @@
       kind: kind,
       radius: C.BULLET_RADIUS * spec.size,
       canBounce: spec.bounce !== false,
-      seekMs: kind === "seek" ? C.SEEK_MS : 0
+      seekMs: kind === "seek" ? C.SEEK_MS : 0,
+      volleyId: opts.volleyId || 0
     };
   }
 

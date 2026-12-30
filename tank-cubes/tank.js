@@ -52,6 +52,10 @@
       specialKind: null,
       stored: null,
       freezeMs: 0,
+      stunMs: 0,
+      flashMs: 0,
+      shakeMs: 0,
+      pendingFreezeMs: 0,
       treadMs: 0,
       moving: false
     };
@@ -85,7 +89,13 @@
       tank.visibleToPlayer = !!tank.alive;
       return;
     }
-    tank.sprite.setPosition(tank.x, tank.y);
+    var shakeX = 0;
+    var shakeY = 0;
+    if (tank.shakeMs > 0) {
+      shakeX = Math.sin(tank.shakeMs * 0.4) * 3;
+      shakeY = Math.cos(tank.shakeMs * 0.5) * 2;
+    }
+    tank.sprite.setPosition(tank.x + shakeX, tank.y + shakeY);
     tank.sprite.setRotation(tank.angle);
     var rolling = tank.moving && Math.floor(tank.treadMs / 80) % 2 === 1;
     tank.sprite.setTexture(TC.textures.tankKey(tank.colorIndex, rolling));
@@ -93,7 +103,9 @@
     tank.visibleToPlayer = !!tank.alive;
     tank.shieldSprite.setVisible(shielded(tank));
     tank.sprite.setVisible(!!tank.alive);
-    if (tank.freezeMs > 0) {
+    if (tank.flashMs > 0) {
+      tank.sprite.setTintFill(0xffffff);
+    } else if (tank.freezeMs > 0) {
       tank.sprite.setTint(0x8be9ff);
     } else {
       tank.sprite.clearTint();
@@ -107,7 +119,7 @@
   }
 
   function drive(tank, map, dirX, dirY, dt) {
-    if (!tank.alive) {
+    if (!tank.alive || tank.stunMs > 0) {
       tank.moving = false;
       return;
     }
@@ -151,8 +163,16 @@
       tank.knockoutMs = C.RESPAWN_MS;
       tank.timesKnockedOut += 1;
       tank.hitsTaken = C.HITS_TO_KNOCKOUT;
+      tank.stunMs = 0;
+      tank.flashMs = 0;
+      tank.shakeMs = 0;
+      tank.pendingFreezeMs = 0;
+      tank.freezeMs = 0;
       return "knockout";
     }
+    tank.stunMs = C.STUN_MS;
+    tank.flashMs = C.HIT_FLASH_MS;
+    tank.shakeMs = C.HIT_FLASH_MS;
     return "hit";
   }
 
@@ -173,6 +193,10 @@
     tank.specialMs = 0;
     tank.specialKind = null;
     tank.freezeMs = 0;
+    tank.stunMs = 0;
+    tank.flashMs = 0;
+    tank.shakeMs = 0;
+    tank.pendingFreezeMs = 0;
   }
 
   function tickTimers(tank, map, dtMs) {
@@ -181,6 +205,19 @@
     }
     if (tank.shieldMs > 0) {
       tank.shieldMs = Math.max(0, tank.shieldMs - dtMs);
+    }
+    if (tank.flashMs > 0) {
+      tank.flashMs = Math.max(0, tank.flashMs - dtMs);
+    }
+    if (tank.shakeMs > 0) {
+      tank.shakeMs = Math.max(0, tank.shakeMs - dtMs);
+    }
+    if (tank.stunMs > 0) {
+      tank.stunMs = Math.max(0, tank.stunMs - dtMs);
+      if (tank.stunMs <= 0 && tank.pendingFreezeMs > 0) {
+        tank.freezeMs = tank.pendingFreezeMs;
+        tank.pendingFreezeMs = 0;
+      }
     }
     if (!tank.alive) {
       tank.knockoutMs -= dtMs;
