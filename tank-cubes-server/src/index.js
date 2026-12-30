@@ -167,6 +167,10 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.protocol === "http:" && !isLocalRequest(request)) {
+      url.protocol = "https:";
+      return Response.redirect(url.toString(), 301);
+    }
     if (url.pathname === "/health") {
       return json({ ok: true }, 200, origin);
     }
@@ -223,6 +227,9 @@ export default {
       }
       if (wsOrigin && !originAllowed(wsOrigin)) {
         return new Response("Origin not allowed", { status: 403 });
+      }
+      if (!(await rateLimitOk(env, clientIp(request), "ws"))) {
+        return json({ error: CANT_JOIN }, 429, origin);
       }
       return stub.fetch(request);
     }
@@ -397,6 +404,14 @@ export class TankRoom {
     if (humansOnline && room.phase !== "ended") {
       when = Math.min(when, now + PING_MS);
     }
+    const sockets = this.ctx.getWebSockets();
+    for (let i = 0; i < sockets.length; i += 1) {
+      const att = sockets[i].deserializeAttachment() || {};
+      if (!att.authed) {
+        when = Math.min(when, now + 5000);
+        break;
+      }
+    }
     await this.ctx.storage.setAlarm(when);
   }
 
@@ -432,7 +447,7 @@ export class TankRoom {
         allowTestMinute: !!room.settings.allowTestMinute
       },
       seats: seats,
-      humans: seats.filter((s) => !s.isBot).length
+      humans: this.humanCount()
     };
   }
 
@@ -450,15 +465,36 @@ export class TankRoom {
     return null;
   }
 
+  socketAuthed(ws) {
+    const att = ws.deserializeAttachment() || {};
+    if (!att.authed || typeof att.seat !== "number" || !att.hash) {
+      return false;
+    }
+    const seats = this.listSeats();
+    for (let i = 0; i < seats.length; i += 1) {
+      if (seats[i].seat === att.seat && seats[i].token_hash && seats[i].token_hash === att.hash) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  sendSafe(ws, text) {
+    if (!this.socketAuthed(ws)) {
+      return;
+    }
+    try {
+      ws.send(text);
+    } catch (err) {
+      // A closing socket can throw. The close handler will clean up.
+    }
+  }
+
   broadcast(obj) {
     const text = JSON.stringify(obj);
     const sockets = this.ctx.getWebSockets();
     for (let i = 0; i < sockets.length; i += 1) {
-      try {
-        sockets[i].send(text);
-      } catch (err) {
-        // A closing socket can throw. The close handler will clean up.
-      }
+      this.sendSafe(sockets[i], text);
     }
   }
 
@@ -485,7 +521,7 @@ export class TankRoom {
   }
 
   humanCount() {
-    return this.listSeats().filter((row) => !row.is_bot).length;
+    return this.listSeats().filter((row) => !row.is_bot && row.token_hash).length;
   }
 
   async addHuman(name) {
@@ -498,8 +534,15 @@ export class TankRoom {
     }
     const token = randomToken();
     const hash = await sha256Hex(token);
+    const room = this.loadRoom();
+    if (!room || room.settings.locked) {
+      return { error: CANT_JOIN, status: 404 };
+    }
+    if (this.humanCount() >= TankCubes.config.MAX_HUMANS) {
+      return { error: CANT_JOIN, status: 404 };
+    }
     const color = this.nextColor(this.usedColors());
-    const seat = seats.length ? Math.max.apply(null, seats.map((s) => s.seat)) + 1 : 0;
+    const seat = this.listSeats().length ? Math.max.apply(null, this.listSeats().map((s) => s.seat)) + 1 : 0;
     this.ctx.storage.sql.exec(
       "INSERT INTO seats (seat, token_hash, name, color, is_bot, bot_level, connected, joined_at) VALUES (?, ?, ?, ?, 0, NULL, 0, ?)",
       seat,
@@ -634,7 +677,11 @@ export class TankRoom {
         });
       }
       const added = await this.addHuman(checked.name);
-      if (added.error) {
+      const latest = this.loadRoom();
+      if (added.error || !latest || latest.settings.locked) {
+        if (added.seat != null && added.token) {
+          this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat = ?", added.seat);
+        }
         return new Response(JSON.stringify({ error: CANT_JOIN }), {
           status: 404,
           headers: { "content-type": "application/json" }
@@ -684,6 +731,7 @@ export class TankRoom {
         server.serializeAttachment({
           authed: false,
           lastBeat: now,
+          authBy: now + 5000,
           budget: []
         });
       }
@@ -764,6 +812,11 @@ export class TankRoom {
       }
     }
     this.ctx.storage.sql.exec("UPDATE seats SET token_hash = NULL, connected = 0 WHERE seat = ?", targetSeat);
+    room.settings.locked = true;
+    if (!room.lockedAt) {
+      room.lockedAt = Date.now();
+    }
+    this.saveRoom(room);
     if (room.phase === "lobby") {
       this.ctx.storage.sql.exec("DELETE FROM seats WHERE seat = ?", targetSeat);
       this.rebuildBots(room);
@@ -902,6 +955,14 @@ export class TankRoom {
     for (let i = 0; i < sockets.length; i += 1) {
       const ws = sockets[i];
       const att = ws.deserializeAttachment() || {};
+      if (!att.authed && att.authBy && now > att.authBy) {
+        try {
+          ws.close(4003, "auth timeout");
+        } catch (err) {
+          // Ignore close races.
+        }
+        continue;
+      }
       const last = att.lastBeat || 0;
       if (last && now - last > STALE_MS) {
         try {
@@ -1003,15 +1064,6 @@ export class TankRoom {
       ws.close(1011, "Room gone");
       return;
     }
-    if (typeof message !== "string" || message.length > 400) {
-      return;
-    }
-    let msg;
-    try {
-      msg = JSON.parse(message);
-    } catch (err) {
-      return;
-    }
     const att = ws.deserializeAttachment() || {};
     if (!this.takeBudget(ws, att)) {
       try {
@@ -1019,6 +1071,15 @@ export class TankRoom {
       } catch (err) {
         // Ignore close races.
       }
+      return;
+    }
+    if (typeof message !== "string" || message.length > 400) {
+      return;
+    }
+    let msg;
+    try {
+      msg = JSON.parse(message);
+    } catch (err) {
       return;
     }
 

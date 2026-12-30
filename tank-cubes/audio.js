@@ -16,6 +16,31 @@
   var ctx = null;
   var sfxMuted = false;
   var musicMuted = false;
+  var AUDIO_KEY = (TC.config && TC.config.AUDIO_STORAGE_KEY) || "tankCubesAudio.v1";
+
+  function loadMutes() {
+    try {
+      var raw = window.localStorage.getItem(AUDIO_KEY);
+      if (!raw) {
+        return;
+      }
+      var data = JSON.parse(raw);
+      sfxMuted = !!data.sfxMuted;
+      musicMuted = !!data.musicMuted;
+    } catch (err) {
+      // Ignore blocked storage.
+    }
+  }
+
+  function saveMutes() {
+    try {
+      window.localStorage.setItem(AUDIO_KEY, JSON.stringify({ sfxMuted: sfxMuted, musicMuted: musicMuted }));
+    } catch (err) {
+      // Ignore blocked storage.
+    }
+  }
+
+  loadMutes();
   var musicTimer = null;
   var musicStep = 0;
   var buses = null;
@@ -185,10 +210,12 @@
     setSfxMuted: function (muted) {
       sfxMuted = !!muted;
       applyMutes();
+      saveMutes();
     },
     setMusicMuted: function (muted) {
       musicMuted = !!muted;
       applyMutes();
+      saveMutes();
       if (musicMuted) {
         stopMusic();
       } else {

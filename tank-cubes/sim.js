@@ -394,7 +394,11 @@
           tank.specialKind || "",
           Math.round(tank.specialMs || 0),
           tank.colorIndex,
-          tank.name
+          tank.name,
+          Math.round(tank.speedMs || 0),
+          Math.round(tank.invisMs || 0),
+          Math.round(tank.freezeMs || 0),
+          Math.round(tank.knockoutMs || 0)
         ];
       }),
       bullets: world.bullets.map(function (bullet) {

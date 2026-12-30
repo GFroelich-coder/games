@@ -520,7 +520,11 @@
       specialKind: row[10] || null,
       specialMs: row[11] || 0,
       colorIndex: row[12],
-      name: row[13]
+      name: row[13],
+      speedMs: row[14],
+      invisMs: row[15],
+      freezeMs: row[16],
+      knockoutMs: row[17]
     };
   }
 
@@ -541,6 +545,18 @@
     tank.stored = data.stored;
     tank.specialKind = data.specialKind;
     tank.specialMs = data.specialMs;
+    if (typeof data.speedMs === "number") {
+      tank.speedMs = data.speedMs;
+    }
+    if (typeof data.invisMs === "number") {
+      tank.invisMs = data.invisMs;
+    }
+    if (typeof data.freezeMs === "number") {
+      tank.freezeMs = data.freezeMs;
+    }
+    if (typeof data.knockoutMs === "number") {
+      tank.knockoutMs = data.knockoutMs;
+    }
     tank.isPlayer = !!isLocal;
     tank.name = data.name;
     tank.colorIndex = data.colorIndex;
@@ -572,6 +588,10 @@
     var emojiBar = $("emoji-bar");
     if (emojiBar) {
       emojiBar.hidden = false;
+    }
+    var pauseBtn = $("pause-btn");
+    if (pauseBtn) {
+      pauseBtn.hidden = true;
     }
     var emojiLayer = $("emoji-layer");
     if (emojiLayer) {
@@ -822,6 +842,9 @@
     api.tickSpawns(dt * 1000);
     world.playerAreaId = TC.vision.apply(scene, world.map, player, world.tanks, world.bullets, world.pickups);
     TC.hud.updateHud(player, world.tanks, world.mode);
+    if (TC.polish && TC.polish.frame) {
+      TC.polish.frame(world, player);
+    }
   }
 
   function sendEmoji(emoji) {
@@ -885,7 +908,26 @@
     lobby = lobbyMsg || lobby;
   }
 
+  function clearLegacyTokens() {
+    try {
+      var doomed = [];
+      var i;
+      for (i = 0; i < window.localStorage.length; i += 1) {
+        var key = window.localStorage.key(i);
+        if (key === "tankCubesLastRoom" || (key && key.indexOf("tankCubesSeat:") === 0)) {
+          doomed.push(key);
+        }
+      }
+      for (i = 0; i < doomed.length; i += 1) {
+        window.localStorage.removeItem(doomed[i]);
+      }
+    } catch (err) {
+      // Private mode can block storage.
+    }
+  }
+
   function bindUi() {
+    clearLegacyTokens();
     $("menu-solo").addEventListener("click", function () {
       TC.audio.unlock();
       TC.audio.ui();

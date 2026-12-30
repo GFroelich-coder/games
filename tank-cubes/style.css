@@ -31,6 +31,29 @@ body {
   touch-action: none;
 }
 
+#menu-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#menu.panel {
+  background: rgba(9, 11, 16, 0.72);
+  z-index: 5;
+}
+
+#practice.banner {
+  inset: auto 12px auto 12px;
+  top: 176px;
+  height: auto;
+  background: rgba(9, 11, 16, 0.92);
+  justify-content: flex-start;
+  z-index: 6;
+}
+
 .miss {
   margin: 0;
   padding: 24px;
@@ -262,20 +285,38 @@ h2 {
   background: rgba(9, 11, 16, 0.96);
 }
 
+#shell.playing #game {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 148px;
+  bottom: 0;
+  height: auto;
+}
+
+#shell.playing #hud {
+  height: 148px;
+  bottom: auto;
+  background: #090b10;
+}
+
 @media (max-width: 900px) {
+  #minimap-toggle {
+    display: inline-block;
+    min-height: 44px;
+    margin-bottom: 6px;
+  }
+
   #shell.playing #game {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 124px;
-    bottom: 0;
-    height: auto;
+    top: 168px;
   }
 
   #shell.playing #hud {
-    height: 124px;
-    bottom: auto;
-    background: #090b10;
+    height: 168px;
+  }
+
+  #ko-feed {
+    top: 176px;
   }
 }
 
@@ -289,6 +330,81 @@ h2 {
   flex-wrap: wrap;
   gap: 12px;
   font-weight: 700;
+  font-size: 16px;
+  color: #f4f6fb;
+}
+
+.hud-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 12px 0;
+  pointer-events: none;
+}
+
+.status-chip {
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #171d2b;
+  border: 2px solid #8be9ff;
+  color: #f4f6fb;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+#ammo-hint {
+  margin: 6px 12px 0;
+  color: #f0c93a;
+  font-size: 16px;
+  font-weight: 800;
+  animation: ammo-flash 0.8s steps(2) infinite;
+}
+
+#ko-feed {
+  position: absolute;
+  top: 148px;
+  left: 12px;
+  z-index: 4;
+  pointer-events: none;
+  font-size: 16px;
+  color: #f4f6fb;
+}
+
+#ko-feed p {
+  margin: 0 0 4px;
+  padding: 4px 8px;
+  background: rgba(9, 11, 16, 0.88);
+  border-radius: 8px;
+}
+
+#minimap-wrap {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  z-index: 4;
+  pointer-events: auto;
+}
+
+#minimap {
+  display: block;
+  width: 88px;
+  height: 84px;
+  border: 2px solid #465066;
+  border-radius: 8px;
+  background: #0b1018;
+}
+
+#minimap-toggle {
+  display: none;
+}
+
+#minimap-wrap.collapsed #minimap {
+  display: none;
+}
+
+@keyframes ammo-flash {
+  50% { opacity: 0.25; }
 }
 
 .hud-kos {
