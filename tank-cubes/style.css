@@ -60,7 +60,10 @@ body {
 #prize-pop[hidden],
 #power-btn[hidden],
 #fullscreen-setup[hidden],
-#fullscreen-play[hidden] {
+#fullscreen-play[hidden],
+#lobby-host[hidden],
+#lobby-wait[hidden],
+#lobby-time-1[hidden] {
   display: none !important;
 }
 
@@ -112,6 +115,43 @@ h2 {
   align-items: center;
   gap: 12px;
   min-height: 44px;
+}
+
+.field input[type="text"],
+.field input:not([type]),
+.field input[type="search"],
+#host-name,
+#join-name,
+#join-code {
+  min-height: 44px;
+  min-width: min(220px, 70vw);
+  border-radius: 12px;
+  border: 2px solid #465066;
+  background: #171d2b;
+  color: #f4f6fb;
+  font: inherit;
+  padding: 8px 12px;
+}
+
+#lobby-qr {
+  width: 148px;
+  height: 148px;
+  background: #f4f6fb;
+  border-radius: 8px;
+}
+
+.seat-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  margin-right: 8px;
+  border: 2px solid #141820;
+  vertical-align: middle;
+}
+
+#lobby-seats li {
+  justify-content: flex-start;
 }
 
 .bot-row select,

@@ -1,10 +1,10 @@
 // Tank bodies: arcade drive, hits, knockout, home respawn, spawn shield.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
-  if (!TC || !TC.config || !TC.palette || !TC.textures || !TC.map) {
-    throw new Error("Load config, palette, textures, and map before tank.js.");
+  var TC = root.TankCubes;
+  if (!TC || !TC.config || !TC.palette || !TC.map) {
+    throw new Error("Load config, palette, and map before tank.js.");
   }
 
   var C = TC.config;
@@ -12,11 +12,15 @@
 
   function create(scene, spec) {
     var colorIndex = spec.colorIndex;
-    var sprite = scene.add.image(spec.x, spec.y, TC.textures.tankKey(colorIndex));
-    sprite.setDepth(10);
-    var shield = scene.add.image(spec.x, spec.y, "shield-ring");
-    shield.setDepth(11);
-    shield.setVisible(false);
+    var sprite = null;
+    var shield = null;
+    if (scene && TC.textures) {
+      sprite = scene.add.image(spec.x, spec.y, TC.textures.tankKey(colorIndex));
+      sprite.setDepth(10);
+      shield = scene.add.image(spec.x, spec.y, "shield-ring");
+      shield.setDepth(11);
+      shield.setVisible(false);
+    }
     return {
       id: spec.id,
       name: spec.name,
@@ -77,6 +81,10 @@
   }
 
   function syncSprites(tank) {
+    if (!tank.sprite) {
+      tank.visibleToPlayer = !!tank.alive;
+      return;
+    }
     tank.sprite.setPosition(tank.x, tank.y);
     tank.sprite.setRotation(tank.angle);
     var rolling = tank.moving && Math.floor(tank.treadMs / 80) % 2 === 1;
@@ -203,4 +211,4 @@
     tickTimers: tickTimers,
     addAmmo: addAmmo
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

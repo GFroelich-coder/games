@@ -1,10 +1,10 @@
 // Cube bullets. Regular and most specials ricochet twice. Heat-seekers stop at walls.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
-  if (!TC || !TC.config || !TC.textures || !TC.map || !TC.tank) {
-    throw new Error("Load config, textures, map, and tank before bullets.js.");
+  var TC = root.TankCubes;
+  if (!TC || !TC.config || !TC.map || !TC.tank) {
+    throw new Error("Load config, map, and tank before bullets.js.");
   }
 
   var C = TC.config;
@@ -36,18 +36,21 @@
     var kind = opts.kind || "regular";
     var spec = kindStats(kind);
     var angle = typeof opts.angle === "number" ? opts.angle : owner.angle;
-    var muzzle = (TC.textures.tankArt && TC.textures.tankArt.barrelReach) || (C.TANK_RADIUS + 8);
+    var muzzle = (TC.textures && TC.textures.tankArt && TC.textures.tankArt.barrelReach) || (C.TANK_RADIUS + 8);
     var x = owner.x + Math.cos(angle) * muzzle;
     var y = owner.y + Math.sin(angle) * muzzle;
     var speed = C.BULLET_SPEED * spec.speed;
-    var sprite = scene.add.image(x, y, TC.textures.bulletKey(owner.colorIndex));
-    sprite.setDepth(9);
-    sprite.setRotation(angle);
-    sprite.setScale(spec.size);
-    if (kind === "freeze") {
-      sprite.setTint(0x8be9ff);
-    } else if (kind === "seek") {
-      sprite.setTint(0xffc48a);
+    var sprite = null;
+    if (scene && TC.textures) {
+      sprite = scene.add.image(x, y, TC.textures.bulletKey(owner.colorIndex));
+      sprite.setDepth(9);
+      sprite.setRotation(angle);
+      sprite.setScale(spec.size);
+      if (kind === "freeze") {
+        sprite.setTint(0x8be9ff);
+      } else if (kind === "seek") {
+        sprite.setTint(0xffc48a);
+      }
     }
     return {
       ownerId: owner.id,
@@ -178,4 +181,4 @@
     hitsTank: hitsTank,
     destroy: destroy
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

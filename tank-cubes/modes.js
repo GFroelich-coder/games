@@ -1,16 +1,19 @@
 // Timed mode is live. First-to, teams, and last-tank-standing stay as seams.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config) {
     throw new Error("Load config.js before modes.js.");
   }
 
   var C = TC.config;
 
-  function createTimed(minutes) {
+  function createTimed(minutes, allowTestMinute) {
     var mins = C.TIME_CHOICES_MIN.indexOf(minutes) >= 0 ? minutes : C.DEFAULT_MINUTES;
+    if (allowTestMinute && Number(minutes) === 1) {
+      mins = 1;
+    }
     return {
       id: C.MODE_TIMED,
       minutes: mins,
@@ -72,4 +75,4 @@
     standings: standings,
     winnerBanner: winnerBanner
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

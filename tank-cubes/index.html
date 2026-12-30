@@ -13,8 +13,78 @@
   <div id="shell">
   <main id="game" aria-label="Tank Cubes. Drive with WASD or arrows, or the on-screen joystick. Fire with Space or the Fire button."></main>
 
-  <section id="setup" class="panel">
+  <section id="menu" class="panel">
     <p class="kicker">G-Fro Games</p>
+    <h1>Tank Cubes</h1>
+    <p class="lede">Arcade tanks, cube bullets, and knockout matches. Play solo, or host a room for friends.</p>
+    <div class="setup-actions">
+      <button id="menu-solo" class="primary" type="button">Play Solo</button>
+      <button id="menu-host" class="primary" type="button">Host Online</button>
+      <button id="menu-join" class="primary" type="button">Join with Code</button>
+      <button id="howto-menu" class="primary" type="button">How to Play</button>
+      <button id="fullscreen-setup" class="primary" type="button" hidden>Full Screen</button>
+    </div>
+    <p class="hint">WASD or arrows drive. Space fires. E uses a power-up. On a phone, use the joystick, Fire, and Power.</p>
+  </section>
+
+  <section id="host-panel" class="panel" hidden>
+    <p class="kicker">Host Online</p>
+    <h2>Make a room</h2>
+    <label class="field">Your name
+      <input id="host-name" maxlength="12" autocomplete="nickname" placeholder="Tank name">
+    </label>
+    <div class="setup-actions">
+      <button id="host-go" class="primary" type="button">Create room</button>
+      <button id="host-back" class="primary" type="button">Back</button>
+    </div>
+    <p id="online-status" class="hint"></p>
+  </section>
+
+  <section id="join-panel" class="panel" hidden>
+    <p class="kicker">Join with Code</p>
+    <h2>Enter a room</h2>
+    <label class="field">Your name
+      <input id="join-name" maxlength="12" autocomplete="nickname" placeholder="Tank name">
+    </label>
+    <label class="field">Room code
+      <input id="join-code" maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABC234">
+    </label>
+    <div class="setup-actions">
+      <button id="join-go" class="primary" type="button">Join room</button>
+      <button id="join-back" class="primary" type="button">Back</button>
+    </div>
+    <p id="online-status-join" class="hint"></p>
+    <p class="hint">Only share room codes with people you know.</p>
+  </section>
+
+  <section id="lobby-panel" class="panel" hidden>
+    <p class="kicker">Online lobby</p>
+    <h2>Room <span id="lobby-code">------</span></h2>
+    <p class="hint">Join link: <span id="lobby-link"></span></p>
+    <canvas id="lobby-qr" width="148" height="148" aria-label="QR code for the join link"></canvas>
+    <ol id="lobby-seats" class="scoreboard"></ol>
+    <div id="lobby-host">
+      <fieldset class="field">
+        <legend>Timed mode</legend>
+        <label id="lobby-time-1" hidden><input type="radio" name="lobby-time" value="1"> 1 min test</label>
+        <label><input type="radio" name="lobby-time" value="3" checked> 3 min</label>
+        <label><input type="radio" name="lobby-time" value="5"> 5 min</label>
+        <label><input type="radio" name="lobby-time" value="10"> 10 min</label>
+      </fieldset>
+      <label class="field">Bots
+        <input id="lobby-bots" type="range" min="0" max="8" value="0">
+        <span id="lobby-bots-label">0</span>
+      </label>
+      <div id="lobby-bot-levels" class="bot-levels"></div>
+      <label class="dont-show"><input id="lobby-kid" type="checkbox"> Kid-safe names</label>
+      <label class="dont-show"><input id="lobby-ff" type="checkbox"> Friendly fire</label>
+      <button id="lobby-start" class="primary" type="button">Start</button>
+    </div>
+    <p id="lobby-wait" class="hint">Waiting for the host to start.</p>
+  </section>
+
+  <section id="setup" class="panel" hidden>
+    <p class="kicker">Play Solo</p>
     <h1>Tank Cubes</h1>
     <p class="lede">Arcade tanks, cube bullets, and knockout matches. Grab ammo cubes and watch the rooms around you.</p>
     <label class="field">Bots
@@ -32,7 +102,7 @@
     <div class="setup-actions">
       <button id="start-btn" class="primary" type="button">Start match</button>
       <button id="howto-btn" class="primary" type="button">How to Play</button>
-      <button id="fullscreen-setup" class="primary" type="button" hidden>Full Screen</button>
+      <button id="setup-back" class="primary" type="button">Back</button>
     </div>
     <p class="hint">WASD or arrows drive. Space fires. On a phone, use the joystick and Fire.</p>
   </section>
@@ -116,10 +186,15 @@
   <script src="bots.js"></script>
   <script src="input.js"></script>
   <script src="modes.js"></script>
+  <script src="sim.js"></script>
+  <script src="names.js"></script>
+  <script src="net-config.js"></script>
+  <script src="qr.js"></script>
   <script src="audio.js"></script>
   <script src="hud.js"></script>
   <script src="fullscreen.js"></script>
   <script src="vision.js"></script>
+  <script src="online.js"></script>
   <script src="test-hook.js"></script>
   <script src="game.js"></script>
   <script>

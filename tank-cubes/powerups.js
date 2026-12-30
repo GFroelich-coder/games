@@ -1,8 +1,8 @@
 // Instant prizes, stored mines/decoys, and trap hits.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config || !TC.palette || !TC.tank) {
     throw new Error("Load config, palette, and tank before powerups.js.");
   }
@@ -88,11 +88,15 @@
     tank.stored = null;
     var pos = dropBehind(tank);
     var key = kind === "decoy" ? "pickup-mystery" : "trap-mine";
-    var sprite = scene.add.image(pos.x, pos.y, key);
-    sprite.setDepth(5);
-    var marker = scene.add.image(pos.x, pos.y - 14, "owner-pip");
-    marker.setDepth(7);
-    marker.setTint(P.tanks[tank.colorIndex].fill);
+    var sprite = null;
+    var marker = null;
+    if (scene) {
+      sprite = scene.add.image(pos.x, pos.y, key);
+      sprite.setDepth(5);
+      marker = scene.add.image(pos.x, pos.y - 14, "owner-pip");
+      marker.setDepth(7);
+      marker.setTint(P.tanks[tank.colorIndex].fill);
+    }
     var trap = {
       id: kind + "-" + traps.length + "-" + Date.now(),
       kind: kind,
@@ -170,8 +174,10 @@
         trap.sprite.setAlpha(1);
       }
       var ownerView = player && trap.ownerId === player.id;
-      trap.marker.setVisible(!!ownerView && trap.alive);
-      trap.marker.setPosition(trap.x, trap.y - 14);
+      if (trap.marker) {
+        trap.marker.setVisible(!!ownerView && trap.alive);
+        trap.marker.setPosition(trap.x, trap.y - 14);
+      }
       trap.sprite.setVisible(!!trap.alive);
     }
   }
@@ -186,4 +192,4 @@
     destroyTrap: destroyTrap,
     syncTraps: syncTraps
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

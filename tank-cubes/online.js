@@ -1,0 +1,763 @@
+// Online lobby + match client. Talks to tank-cubes-server over WebSocket.
+(function () {
+  "use strict";
+
+  var TC = window.TankCubes;
+  if (!TC || !TC.netConfig || !TC.names || !TC.qr) {
+    throw new Error("Load net-config, names, and qr before online.js.");
+  }
+
+  var C = TC.config;
+  var api = null;
+  var ws = null;
+  var active = false;
+  var role = "";
+  var code = "";
+  var token = "";
+  var seat = -1;
+  var host = false;
+  var lobby = null;
+  var lastSnap = null;
+  var prevSnap = null;
+  var snapAt = 0;
+  var lastSent = { x: 0, y: 0, f: 0, p: 0, at: 0 };
+  var stats = { out: 0, in: 0, startedAt: 0 };
+  var predicted = null;
+  var localName = "";
+  var statusText = "";
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function storageKey(room) {
+    return "tankCubesSeat:" + room;
+  }
+
+  function saveToken(room, value) {
+    try {
+      window.localStorage.setItem(storageKey(room), value);
+    } catch (err) {
+      // Private mode can block storage.
+    }
+  }
+
+  function loadToken(room) {
+    try {
+      return window.localStorage.getItem(storageKey(room)) || "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function setStatus(text) {
+    statusText = text || "";
+    var ids = ["online-status", "online-status-join"];
+    var i;
+    for (i = 0; i < ids.length; i += 1) {
+      var el = $(ids[i]);
+      if (el) {
+        el.textContent = statusText;
+      }
+    }
+  }
+
+  function showPanel(id, on) {
+    var panels = ["menu", "setup", "host-panel", "join-panel", "lobby-panel", "how-to", "end-screen"];
+    var i;
+    if (id) {
+      for (i = 0; i < panels.length; i += 1) {
+        var el = $(panels[i]);
+        if (el) {
+          el.hidden = panels[i] !== id;
+        }
+      }
+    } else {
+      for (i = 0; i < panels.length; i += 1) {
+        if ($(panels[i]) && panels[i] !== "setup") {
+          $(panels[i]).hidden = true;
+        }
+      }
+    }
+    if (TC.fullscreen && TC.fullscreen.syncButtons) {
+      TC.fullscreen.syncButtons();
+    }
+  }
+
+  function joinUrl(room) {
+    var url = new URL(window.location.href);
+    url.searchParams.set("join", room);
+    url.searchParams.delete("test");
+    return url.toString();
+  }
+
+  function serverHttp() {
+    return TC.netConfig.serverUrl();
+  }
+
+  async function post(path, body) {
+    var res = await fetch(serverHttp() + path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    var data = {};
+    try {
+      data = await res.json();
+    } catch (err) {
+      data = { error: "The game server sent a reply we could not read." };
+    }
+    if (!res.ok) {
+      throw new Error(data.error || "Could not reach the game server.");
+    }
+    return data;
+  }
+
+  function connectSocket() {
+    if (ws) {
+      try {
+        ws.close();
+      } catch (err) {
+        // Ignore a stale socket.
+      }
+    }
+    var url = TC.netConfig.wsUrl("/rooms/" + code + "/ws?token=" + encodeURIComponent(token));
+    ws = new WebSocket(url);
+    ws.addEventListener("open", function () {
+      setStatus("Connected.");
+    });
+    ws.addEventListener("message", function (ev) {
+      stats.in += 1;
+      var msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch (err) {
+        return;
+      }
+      onMessage(msg);
+    });
+    ws.addEventListener("close", function () {
+      setStatus("Disconnected from the room.");
+    });
+    ws.addEventListener("error", function () {
+      setStatus("Could not keep the online connection.");
+    });
+  }
+
+  function send(obj) {
+    if (!ws || ws.readyState !== 1) {
+      return;
+    }
+    ws.send(JSON.stringify(obj));
+    stats.out += 1;
+  }
+
+  function onMessage(msg) {
+    if (msg.t === "lobby") {
+      lobby = msg.lobby;
+      renderLobby();
+      return;
+    }
+    if (msg.t === "start") {
+      lobby = msg.lobby || lobby;
+      beginMatch(msg.snap);
+      return;
+    }
+    if (msg.t === "snap") {
+      prevSnap = lastSnap;
+      lastSnap = msg.snap;
+      snapAt = performance.now();
+      return;
+    }
+    if (msg.t === "end") {
+      prevSnap = lastSnap;
+      lastSnap = msg.snap;
+      finishFromSnap(msg.snap, msg.lobby);
+      return;
+    }
+    if (msg.t === "err") {
+      setStatus(msg.error || "The server refused that action.");
+    }
+  }
+
+  function fillHostBotRows(count) {
+    var wrap = $("lobby-bot-levels");
+    if (!wrap) {
+      return;
+    }
+    wrap.innerHTML = "";
+    var i;
+    for (i = 0; i < count; i += 1) {
+      var row = document.createElement("label");
+      row.className = "bot-row";
+      row.innerHTML =
+        "<span>Bot " +
+        (i + 1) +
+        '</span><select data-lobby-bot="' +
+        i +
+        '"><option value="easy" selected>Easy</option>' +
+        '<option value="medium">Medium</option>' +
+        '<option value="hard">Hard</option>' +
+        '<option value="expert">Expert</option></select>';
+      wrap.appendChild(row);
+    }
+  }
+
+  function renderLobby() {
+    if (!lobby) {
+      return;
+    }
+    showPanel("lobby-panel", true);
+    $("lobby-code").textContent = lobby.code;
+    $("lobby-link").textContent = joinUrl(lobby.code);
+    var canvas = $("lobby-qr");
+    if (canvas) {
+      TC.qr.draw(canvas, joinUrl(lobby.code), 4);
+    }
+    var list = $("lobby-seats");
+    list.innerHTML = "";
+    var i;
+    for (i = 0; i < lobby.seats.length; i += 1) {
+      var s = lobby.seats[i];
+      var li = document.createElement("li");
+      var swatch = document.createElement("span");
+      swatch.className = "seat-swatch";
+      swatch.style.background = "#" + TC.palette.tanks[s.colorIndex].fill.toString(16).padStart(6, "0");
+      li.appendChild(swatch);
+      var label = s.name + (s.isBot ? " · " + (s.botLevel || "easy") : "") + (s.host ? " · host" : "");
+      li.appendChild(document.createTextNode(label));
+      list.appendChild(li);
+    }
+    var hostBox = $("lobby-host");
+    hostBox.hidden = !host;
+    $("lobby-wait").hidden = host;
+    if (host) {
+      $("lobby-bots").value = String(lobby.settings.bots || 0);
+      $("lobby-bots-label").textContent = String(lobby.settings.bots || 0);
+      $("lobby-kid").checked = !!lobby.settings.kidSafe;
+      $("lobby-ff").checked = !!lobby.settings.friendlyFire;
+      var minutes = String(lobby.settings.minutes || 3);
+      var radios = document.querySelectorAll('input[name="lobby-time"]');
+      for (i = 0; i < radios.length; i += 1) {
+        radios[i].checked = radios[i].value === minutes;
+      }
+      fillHostBotRows(Number(lobby.settings.bots) || 0);
+      var selects = document.querySelectorAll("#lobby-bot-levels select");
+      for (i = 0; i < selects.length; i += 1) {
+        selects[i].value = (lobby.settings.levels && lobby.settings.levels[i]) || "easy";
+      }
+    }
+  }
+
+  function readHostSettings() {
+    var minutes = 3;
+    var picked = document.querySelector('input[name="lobby-time"]:checked');
+    if (picked) {
+      minutes = Number(picked.value) || 3;
+    }
+    var levels = [];
+    var selects = document.querySelectorAll("#lobby-bot-levels select");
+    var i;
+    for (i = 0; i < selects.length; i += 1) {
+      levels.push(selects[i].value || "easy");
+    }
+    return {
+      t: "cfg",
+      minutes: minutes,
+      bots: Number($("lobby-bots").value) || 0,
+      levels: levels,
+      kidSafe: $("lobby-kid").checked,
+      friendlyFire: $("lobby-ff").checked,
+      mode: "timed"
+    };
+  }
+
+  function sendHostSettings() {
+    if (!host) {
+      return;
+    }
+    send(readHostSettings());
+  }
+
+  async function hostRoom() {
+    var checked = TC.names.validate($("host-name").value);
+    if (!checked.ok) {
+      setStatus(checked.error);
+      return;
+    }
+    localName = checked.name;
+    setStatus("Making a room…");
+    try {
+      var data = await post("/rooms", { name: localName, test: TC.netConfig.queryParam("test") === "1" });
+      code = data.code;
+      token = data.token;
+      seat = data.seat;
+      host = true;
+      lobby = data.lobby;
+      saveToken(code, token);
+      stats = { out: 0, in: 0, startedAt: Date.now() };
+      connectSocket();
+      renderLobby();
+    } catch (err) {
+      setStatus(err.message || "Could not host a room.");
+    }
+  }
+
+  async function joinRoom() {
+    var checked = TC.names.validate($("join-name").value);
+    if (!checked.ok) {
+      setStatus(checked.error);
+      return;
+    }
+    var room = String($("join-code").value || "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "");
+    if (!/^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/.test(room)) {
+      setStatus("Room codes are 6 letters or numbers. Check the code and try again.");
+      return;
+    }
+    localName = checked.name;
+    setStatus("Joining…");
+    try {
+      var saved = loadToken(room);
+      var data = await post("/rooms/" + room + "/join", { name: localName, token: saved });
+      code = data.code;
+      token = data.token;
+      seat = data.seat;
+      host = !!data.host;
+      lobby = data.lobby;
+      saveToken(code, token);
+      stats = { out: 0, in: 0, startedAt: Date.now() };
+      connectSocket();
+      renderLobby();
+    } catch (err) {
+      setStatus(err.message || "Could not join that room.");
+    }
+  }
+
+  function tankFromSnap(row) {
+    return {
+      id: row[0],
+      x: row[1],
+      y: row[2],
+      angle: row[3],
+      ammo: row[4],
+      hitsTaken: row[5],
+      knockouts: row[6],
+      timesKnockedOut: row[7],
+      flags: row[8],
+      stored: row[9] || null,
+      specialKind: row[10] || null,
+      specialMs: row[11] || 0,
+      colorIndex: row[12],
+      name: row[13]
+    };
+  }
+
+  function applyTankSnap(tank, data, isLocal) {
+    tank.x = data.x;
+    tank.y = data.y;
+    tank.angle = data.angle;
+    tank.ammo = data.ammo;
+    tank.hitsTaken = data.hitsTaken;
+    tank.knockouts = data.knockouts;
+    tank.timesKnockedOut = data.timesKnockedOut;
+    tank.alive = !!(data.flags & 1);
+    tank.powerShield = !!(data.flags & 4);
+    tank.shieldMs = data.flags & 2 && !tank.powerShield ? 1 : 0;
+    tank.invisMs = data.flags & 8 ? 1 : 0;
+    tank.freezeMs = data.flags & 16 ? 1 : 0;
+    tank.speedMs = data.flags & 32 ? 1 : 0;
+    tank.stored = data.stored;
+    tank.specialKind = data.specialKind;
+    tank.specialMs = data.specialMs;
+    tank.isPlayer = !!isLocal;
+    tank.name = data.name;
+    tank.colorIndex = data.colorIndex;
+    tank.colorName = TC.palette.tanks[data.colorIndex].name;
+  }
+
+  function ensureSprite(scene, tank) {
+    if (tank.sprite) {
+      return;
+    }
+    tank.sprite = scene.add.image(tank.x, tank.y, TC.textures.tankKey(tank.colorIndex));
+    tank.sprite.setDepth(10);
+    tank.shieldSprite = scene.add.image(tank.x, tank.y, "shield-ring");
+    tank.shieldSprite.setDepth(11);
+    tank.shieldSprite.setVisible(false);
+  }
+
+  function beginMatch(snap) {
+    var scene = api.scene();
+    api.clearWorld();
+    showPanel(null);
+    TC.hud.showMenu(false);
+    TC.hud.showSetup(false);
+    TC.hud.showLobby(false);
+    TC.hud.showHud(true);
+    TC.hud.showEnd(false);
+    active = true;
+    api.setPlaying(true);
+    api.setEnded(false);
+
+    var map = TC.map.build();
+    TC.map.draw(scene, map);
+    scene.cameras.main.setBounds(0, 0, map.widthPx, map.heightPx);
+    scene.cameras.main.setBackgroundColor(0x07090e);
+
+    var world = {
+      map: map,
+      tanks: [],
+      bullets: [],
+      pickups: TC.pickups.placeForMap(scene, map),
+      mysteries: [],
+      traps: [],
+      spawns: [],
+      mode: TC.modes.createTimed(lobby && lobby.settings ? lobby.settings.minutes : 3, true),
+      playerAreaId: null,
+      scene: scene
+    };
+
+    var i;
+    for (i = 0; i < snap.tanks.length; i += 1) {
+      var data = tankFromSnap(snap.tanks[i]);
+      var tank = TC.tank.create(scene, {
+        id: data.id,
+        name: data.name,
+        isPlayer: data.id === seat,
+        isBot: !!(data.flags & 64),
+        colorIndex: data.colorIndex,
+        homeRoomId: snap.homes && snap.homes[i] ? snap.homes[i][1] : "h0",
+        x: data.x,
+        y: data.y
+      });
+      applyTankSnap(tank, data, data.id === seat);
+      world.tanks.push(tank);
+    }
+    for (i = 0; i < world.tanks.length; i += 1) {
+      var home = TC.map.roomById(map, world.tanks[i].homeRoomId);
+      var at = home ? TC.map.roomCenter(home) : { x: world.tanks[i].x, y: world.tanks[i].y };
+      var marker = scene.add.image(at.x, at.y, TC.textures.spawnKey(world.tanks[i].colorIndex));
+      marker.setDepth(2);
+      world.spawns.push({
+        tankId: world.tanks[i].id,
+        colorIndex: world.tanks[i].colorIndex,
+        color: TC.palette.tanks[world.tanks[i].colorIndex].fill,
+        x: at.x,
+        y: at.y,
+        pulseMs: 0,
+        sprite: marker
+      });
+    }
+    if (snap.mysteries) {
+      for (i = 0; i < snap.mysteries.length; i += 1) {
+        var m = snap.mysteries[i];
+        var cube = {
+          id: m[0],
+          kind: "mystery",
+          x: m[1],
+          y: m[2],
+          active: !!m[3],
+          respawnMs: 0,
+          sprite: scene.add.image(m[1], m[2], "pickup-mystery")
+        };
+        cube.sprite.setDepth(6);
+        cube.sprite.setVisible(cube.active);
+        world.mysteries.push(cube);
+      }
+    }
+    api.setWorld(world);
+    lastSnap = snap;
+    prevSnap = snap;
+    snapAt = performance.now();
+    predicted = null;
+    var me = localTank(world);
+    if (me) {
+      TC.vision.fitCamera(scene, me, map);
+    }
+    stats.startedAt = Date.now();
+  }
+
+  function localTank(world) {
+    var i;
+    if (!world) {
+      return null;
+    }
+    for (i = 0; i < world.tanks.length; i += 1) {
+      if (world.tanks[i].id === seat) {
+        return world.tanks[i];
+      }
+    }
+    return world.tanks[0];
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function applySnapshotVisual(world, snap, alpha) {
+    if (!world || !snap) {
+      return;
+    }
+    var i;
+    var byId = {};
+    for (i = 0; i < snap.tanks.length; i += 1) {
+      byId[snap.tanks[i][0]] = tankFromSnap(snap.tanks[i]);
+    }
+    var prevById = {};
+    if (prevSnap && prevSnap.tanks) {
+      for (i = 0; i < prevSnap.tanks.length; i += 1) {
+        prevById[prevSnap.tanks[i][0]] = tankFromSnap(prevSnap.tanks[i]);
+      }
+    }
+    for (i = 0; i < world.tanks.length; i += 1) {
+      var tank = world.tanks[i];
+      var data = byId[tank.id];
+      if (!data) {
+        continue;
+      }
+      var prev = prevById[tank.id] || data;
+      if (tank.id === seat && predicted) {
+        tank.x = lerp(predicted.x, data.x, 0.18);
+        tank.y = lerp(predicted.y, data.y, 0.18);
+        tank.angle = data.angle;
+        predicted.x = tank.x;
+        predicted.y = tank.y;
+      } else {
+        tank.x = lerp(prev.x, data.x, alpha);
+        tank.y = lerp(prev.y, data.y, alpha);
+        tank.angle = data.angle;
+      }
+      applyTankSnap(tank, data, tank.id === seat);
+    }
+
+    world.mode.remainingMs = snap.tm;
+    world.mode.ended = !!snap.ended;
+
+    for (i = world.bullets.length - 1; i >= 0; i -= 1) {
+      TC.bullets.destroy(world.bullets[i]);
+    }
+    world.bullets = [];
+    for (i = 0; i < snap.bullets.length; i += 1) {
+      var b = snap.bullets[i];
+      var owner = null;
+      var t;
+      for (t = 0; t < world.tanks.length; t += 1) {
+        if (world.tanks[t].id === b[0]) {
+          owner = world.tanks[t];
+        }
+      }
+      var colorIndex = owner ? owner.colorIndex : 0;
+      var sprite = world.scene.add.image(b[1], b[2], TC.textures.bulletKey(colorIndex));
+      sprite.setDepth(9);
+      sprite.setRotation(Math.atan2(b[4], b[3]));
+      world.bullets.push({
+        ownerId: b[0],
+        colorIndex: colorIndex,
+        x: b[1],
+        y: b[2],
+        vx: b[3],
+        vy: b[4],
+        kind: b[5],
+        bounces: b[6],
+        radius: b[7],
+        alive: true,
+        sprite: sprite
+      });
+    }
+
+    if (snap.pickups) {
+      for (i = 0; i < world.pickups.length && i < snap.pickups.length; i += 1) {
+        world.pickups[i].active = !!snap.pickups[i][1];
+      }
+    }
+    if (snap.mysteries) {
+      for (i = 0; i < snap.mysteries.length; i += 1) {
+        var ms = snap.mysteries[i];
+        if (!world.mysteries[i]) {
+          continue;
+        }
+        world.mysteries[i].x = ms[1];
+        world.mysteries[i].y = ms[2];
+        world.mysteries[i].active = !!ms[3];
+        if (world.mysteries[i].sprite) {
+          world.mysteries[i].sprite.setPosition(ms[1], ms[2]);
+          world.mysteries[i].sprite.setVisible(!!ms[3]);
+        }
+      }
+    }
+  }
+
+  function maybeSendInput(input) {
+    var now = Date.now();
+    var x = Math.round((input.moveX || 0) * 100) / 100;
+    var y = Math.round((input.moveY || 0) * 100) / 100;
+    var f = input.fire ? 1 : 0;
+    var p = input.usePower ? 1 : 0;
+    var changed = x !== lastSent.x || y !== lastSent.y || f !== lastSent.f || p !== lastSent.p;
+    var due = now - lastSent.at >= 250;
+    var minGap = 1000 / C.NET_INPUT_HZ;
+    if (!changed && !due) {
+      return;
+    }
+    if (now - lastSent.at < minGap && !p) {
+      return;
+    }
+    send({ t: "i", x: x, y: y, f: f, p: p });
+    lastSent = { x: x, y: y, f: f, p: p && 0, at: now };
+  }
+
+  function frame(scene, dt) {
+    var world = api.getWorld();
+    if (!world || !active) {
+      return;
+    }
+    var input = TC.input.read();
+    maybeSendInput(input);
+    var me = localTank(world);
+    if (me && me.alive) {
+      if (!predicted) {
+        predicted = { x: me.x, y: me.y };
+      }
+      var copy = {
+        alive: true,
+        x: predicted.x,
+        y: predicted.y,
+        angle: me.angle,
+        speedMs: me.speedMs,
+        freezeMs: me.freezeMs,
+        moving: false,
+        treadMs: me.treadMs || 0
+      };
+      TC.tank.drive(copy, world.map, input.moveX, input.moveY, dt);
+      predicted.x = copy.x;
+      predicted.y = copy.y;
+    }
+    var alpha = Math.min(1, (performance.now() - snapAt) / (1000 / C.NET_SNAPSHOT_HZ));
+    applySnapshotVisual(world, lastSnap, alpha);
+    var player = localTank(world);
+    TC.powerups.syncTraps(world.traps, player);
+    api.tickSpawns(dt * 1000);
+    world.playerAreaId = TC.vision.apply(scene, world.map, player, world.tanks, world.bullets, world.pickups);
+    TC.hud.updateHud(player, world.tanks, world.mode);
+  }
+
+  function finishFromSnap(snap, lobbyMsg) {
+    var world = api.getWorld();
+    if (world && snap) {
+      applySnapshotVisual(world, snap, 1);
+    }
+    active = false;
+    api.setPlaying(false);
+    api.setEnded(true);
+    TC.audio.timeUp();
+    if (world) {
+      TC.hud.renderEnd(world.tanks);
+    }
+    lobby = lobbyMsg || lobby;
+  }
+
+  function bindUi() {
+    $("menu-solo").addEventListener("click", function () {
+      TC.audio.unlock();
+      TC.audio.ui();
+      TC.hud.showMenu(false);
+      TC.hud.showSetup(true);
+    });
+    $("menu-host").addEventListener("click", function () {
+      TC.audio.unlock();
+      TC.audio.ui();
+      showPanel("host-panel", true);
+      setStatus("");
+    });
+    $("menu-join").addEventListener("click", function () {
+      TC.audio.unlock();
+      TC.audio.ui();
+      showPanel("join-panel", true);
+      setStatus("");
+    });
+    $("host-go").addEventListener("click", function () {
+      TC.audio.ui();
+      hostRoom();
+    });
+    $("join-go").addEventListener("click", function () {
+      TC.audio.ui();
+      joinRoom();
+    });
+    $("host-back").addEventListener("click", function () {
+      showPanel("menu", true);
+    });
+    $("join-back").addEventListener("click", function () {
+      showPanel("menu", true);
+    });
+    $("lobby-bots").addEventListener("input", function () {
+      $("lobby-bots-label").textContent = $("lobby-bots").value;
+      fillHostBotRows(Number($("lobby-bots").value) || 0);
+      sendHostSettings();
+    });
+    $("lobby-host").addEventListener("change", function () {
+      sendHostSettings();
+    });
+    $("lobby-start").addEventListener("click", function () {
+      sendHostSettings();
+      send({ t: "start" });
+    });
+    var joinCode = TC.netConfig.queryParam("join");
+    if (joinCode) {
+      $("join-code").value = joinCode.toUpperCase();
+      showPanel("join-panel", true);
+    }
+    if (TC.netConfig.queryParam("test") === "1") {
+      var extra = $("lobby-time-1");
+      if (extra) {
+        extra.hidden = false;
+      }
+    }
+  }
+
+  TC.online = {
+    bind: function (hooks) {
+      api = hooks;
+      bindUi();
+    },
+    isActive: function () {
+      return active;
+    },
+    frame: frame,
+    lobby: function () {
+      return lobby;
+    },
+    session: function () {
+      return {
+        code: code,
+        seat: seat,
+        host: host,
+        token: token,
+        status: statusText,
+        active: active
+      };
+    },
+    stats: function () {
+      var elapsed = Math.max(0.001, (Date.now() - (stats.startedAt || Date.now())) / 1000);
+      return {
+        out: stats.out,
+        in: stats.in,
+        seconds: elapsed,
+        outPerSec: stats.out / elapsed,
+        inPerSec: stats.in / elapsed
+      };
+    },
+    sendInput: function (input) {
+      maybeSendInput(input || { moveX: 0, moveY: 0, fire: false, usePower: false });
+    },
+    debug: function (msg) {
+      send(msg);
+    },
+    hostRoom: hostRoom,
+    joinRoom: joinRoom,
+    showPanel: showPanel
+  };
+
+  TC.hud = TC.hud || {};
+})();

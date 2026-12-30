@@ -1,8 +1,8 @@
 // Special cube shots: big, tiny, spread, freeze, and heat-seeking.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config || !TC.bullets) {
     throw new Error("Load config.js and bullets.js before specials.js.");
   }
@@ -118,4 +118,4 @@
     steer: steer,
     nearestTarget: nearestTarget
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

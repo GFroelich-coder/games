@@ -184,6 +184,10 @@
     var setupBtn = document.getElementById("fullscreen-setup");
     var playBtn = document.getElementById("fullscreen-play");
     var setup = document.getElementById("setup");
+    var menu = document.getElementById("menu");
+    var lobby = document.getElementById("lobby-panel");
+    var host = document.getElementById("host-panel");
+    var join = document.getElementById("join-panel");
     var hud = document.getElementById("hud");
     var end = document.getElementById("end-screen");
     var howTo = document.getElementById("how-to");
@@ -193,7 +197,13 @@
     }
     if (playBtn) {
       var inMatch = (hud && !hud.hidden) || (end && !end.hidden);
-      var blocking = (setup && !setup.hidden) || (howTo && !howTo.hidden);
+      var blocking =
+        (setup && !setup.hidden) ||
+        (howTo && !howTo.hidden) ||
+        (menu && !menu.hidden) ||
+        (lobby && !lobby.hidden) ||
+        (host && !host.hidden) ||
+        (join && !join.hidden);
       playBtn.hidden = !ok || !inMatch || blocking;
       setButtonState(playBtn, active);
     }

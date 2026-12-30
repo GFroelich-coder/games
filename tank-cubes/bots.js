@@ -1,9 +1,9 @@
 // Bot brains. Easy is live. Medium, Hard, and Expert keep seats for later.
 // Easy bots still aim with line-of-sight in their own room or hallway.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config || !TC.map) {
     throw new Error("Load config.js and map.js before bots.js.");
   }
@@ -202,4 +202,4 @@
     fairView: fairView,
     think: think
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

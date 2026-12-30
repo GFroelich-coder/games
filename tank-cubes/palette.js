@@ -1,8 +1,8 @@
 // Shared hex palette. Tank fill is passed into texture drawing as a parameter.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = (window.TankCubes = window.TankCubes || {});
+  var TC = (root.TankCubes = root.TankCubes || {});
 
   TC.palette = {
     ink: 0x141820,
@@ -38,4 +38,4 @@
       { id: "brown", name: "Brown", fill: 0xc47a3a, dark: 0x7a4a1e, light: 0xe8b888 }
     ]
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

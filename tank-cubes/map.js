@@ -1,9 +1,9 @@
 // Map 1: 10 home rooms + 4 shared middle rooms, joined by hallways.
 // Solid walls and cover blocks only. Area ids help bots and the camera.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config) {
     throw new Error("Load config.js before map.js.");
   }
@@ -535,4 +535,4 @@
     isSolidTile: isSolidTile,
     tileAt: tileAt
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

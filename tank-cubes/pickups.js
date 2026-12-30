@@ -1,8 +1,8 @@
 // Ammo pickups. ? cubes and power-ups plug in later beside this list.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config || !TC.map || !TC.tank) {
     throw new Error("Load config, map, and tank before pickups.js.");
   }
@@ -18,8 +18,11 @@
     var items = [];
     for (i = 0; i < C.PICKUP_COUNT; i += 1) {
       var spot = spots[i % spots.length];
-      var sprite = scene.add.image(spot.x, spot.y, "pickup-ammo");
-      sprite.setDepth(6);
+      var sprite = null;
+      if (scene) {
+        sprite = scene.add.image(spot.x, spot.y, "pickup-ammo");
+        sprite.setDepth(6);
+      }
       items.push({
         id: "ammo-" + i,
         kind: "ammo",
@@ -50,7 +53,9 @@
     if (gained > 0) {
       item.active = false;
       item.respawnMs = C.PICKUP_RESPAWN_MS;
-      item.sprite.setVisible(false);
+      if (item.sprite) {
+        item.sprite.setVisible(false);
+      }
     }
     return gained;
   }
@@ -71,4 +76,4 @@
     tryGrab: tryGrab,
     tick: tick
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);
