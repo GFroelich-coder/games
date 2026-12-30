@@ -13,9 +13,13 @@
     return C.VIEW_NEIGHBORHOOD_TILES * C.TILE;
   }
 
-  function zoomForView(viewW, viewH) {
+  function baseZoomForView(viewW, viewH) {
     var span = Math.min(viewW, viewH);
     return Math.max(0.35, span / neighborhoodPx());
+  }
+
+  function zoomForView(viewW, viewH) {
+    return baseZoomForView(viewW, viewH) * C.CAMERA_ZOOM_SCALE;
   }
 
   function currentArea(map, tank) {
@@ -59,10 +63,14 @@
     return areaId;
   }
 
-  function fitCamera(scene, player) {
+  function fitCamera(scene, player, map) {
     var cam = scene.cameras.main;
     var zoom = zoomForView(scene.scale.width, scene.scale.height);
     cam.setZoom(zoom);
+    if (map) {
+      cam.setBounds(0, 0, map.widthPx, map.heightPx);
+    }
+    cam.useBounds = true;
     if (player && player.sprite) {
       cam.startFollow(player.sprite, true, 0.18, 0.18);
     }
@@ -72,6 +80,7 @@
     apply: apply,
     fitCamera: fitCamera,
     zoomForView: zoomForView,
+    baseZoomForView: baseZoomForView,
     currentArea: currentArea,
     neighborhoodPx: neighborhoodPx
   };

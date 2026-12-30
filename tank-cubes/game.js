@@ -42,6 +42,7 @@
   var playing = false;
   var ended = false;
   var lastSetup = { bots: 3, minutes: 3, levels: ["easy", "easy", "easy"], mode: C.MODE_TIMED };
+  var botsFrozen = false;
 
   function tankById(id) {
     var i;
@@ -99,6 +100,7 @@
     var levels = lastSetup.levels || [];
     ended = false;
     playing = true;
+    botsFrozen = false;
     if (sceneRef && sceneRef.scene) {
       sceneRef.scene.resume();
     }
@@ -144,7 +146,7 @@
       playerAreaId: tanks[0].homeRoomId
     };
 
-    TC.vision.fitCamera(scene, tanks[0]);
+    TC.vision.fitCamera(scene, tanks[0], map);
     TC.vision.apply(scene, map, tanks[0], tanks, world.bullets, world.pickups);
     TC.hud.updateHud(tanks[0], tanks, world.mode);
     return snapshot();
@@ -186,7 +188,7 @@
           TC.audio.hit();
         } else if (result === "knockout") {
           var attacker = tankById(bullet.ownerId);
-          if (attacker) {
+          if (attacker && attacker.id !== tank.id) {
             attacker.knockouts += 1;
           }
           TC.audio.knockout();
@@ -211,7 +213,7 @@
 
     for (i = 1; i < world.tanks.length; i += 1) {
       var bot = world.tanks[i];
-      if (!bot.alive) {
+      if (!bot.alive || botsFrozen) {
         continue;
       }
       var decision = TC.bots.think(bot, world, dtMs);
@@ -222,7 +224,9 @@
     }
 
     for (i = 0; i < world.bullets.length; i += 1) {
-      TC.bullets.step(world.bullets[i], world.map, dt);
+      if (TC.bullets.step(world.bullets[i], world.map, dt)) {
+        TC.audio.bounce();
+      }
     }
     resolveHits();
 
@@ -340,6 +344,18 @@
           visible: !!(item.sprite && item.sprite.visible)
         };
       }),
+      bullets: world.bullets.map(function (bullet) {
+        return {
+          ownerId: bullet.ownerId,
+          x: bullet.x,
+          y: bullet.y,
+          vx: bullet.vx,
+          vy: bullet.vy,
+          bounces: bullet.bounces,
+          alive: bullet.alive
+        };
+      }),
+      camera: cameraState(),
       endVisible: !document.getElementById("end-screen").hidden,
       winner: document.getElementById("winner-banner").textContent
     };
@@ -353,6 +369,28 @@
     var i;
     for (i = 0; i < steps; i += 1) {
       step(1 / C.STEP_HZ);
+    }
+    return snapshot();
+  }
+
+  function simulateBullets(seconds) {
+    if (sceneRef && sceneRef.scene) {
+      sceneRef.scene.pause();
+    }
+    if (!world) {
+      return snapshot();
+    }
+    var steps = Math.max(0, Math.round(Number(seconds) * C.STEP_HZ));
+    var i;
+    var b;
+    for (i = 0; i < steps; i += 1) {
+      for (b = world.bullets.length - 1; b >= 0; b -= 1) {
+        TC.bullets.step(world.bullets[b], world.map, 1 / C.STEP_HZ);
+        if (!world.bullets[b].alive) {
+          TC.bullets.destroy(world.bullets[b]);
+          world.bullets.splice(b, 1);
+        }
+      }
     }
     return snapshot();
   }
@@ -379,6 +417,7 @@
     return {
       startGame: startGame,
       simulate: simulate,
+      simulateBullets: simulateBullets,
       snapshot: snapshot,
       setTimer: function (ms) {
         if (world) {
@@ -491,7 +530,21 @@
           roomCrossSec: C.ROOM_CROSS_SEC,
           crossSec: C.ROOM_INTERIOR_PX / C.TANK_SPEED
         };
-      }
+      },
+      freezeBots: function (on) {
+        botsFrozen = !!on;
+        return botsFrozen;
+      },
+      aimTank: function (tankId, angle) {
+        var tank = tankById(tankId);
+        if (tank) {
+          tank.angle = Number(angle) || 0;
+          tank.fireMs = 0;
+        }
+        return tank ? tank.angle : 0;
+      },
+      camera: cameraState,
+      hudBoxes: hudBoxes
     };
   }
 
@@ -514,6 +567,29 @@
     };
   }
 
+  function cameraState() {
+    if (!sceneRef) {
+      return null;
+    }
+    var cam = sceneRef.cameras.main;
+    var base = TC.vision.baseZoomForView(sceneRef.scale.width, sceneRef.scale.height);
+    return {
+      zoom: cam.zoom,
+      baseZoom: base,
+      expectedZoom: base * C.CAMERA_ZOOM_SCALE,
+      bounds: cam.getBounds ? cam.getBounds() : null,
+      width: sceneRef.scale.width,
+      height: sceneRef.scale.height
+    };
+  }
+
+  function hudBoxes() {
+    return {
+      texts: [boxOf("hud-hits"), boxOf("hud-ammo"), boxOf("hud-timer"), boxOf("hud-kos")],
+      buttons: [boxOf("fullscreen-play"), boxOf("sfx-toggle"), boxOf("music-toggle"), boxOf("fire-btn")]
+    };
+  }
+
   function layoutSnapshot() {
     return {
       fullscreenSupported: TC.fullscreen.supported(),
@@ -526,6 +602,12 @@
       hud: boxOf("hud"),
       stick: boxOf("stick"),
       fire: boxOf("fire-btn"),
+      hudHits: boxOf("hud-hits"),
+      hudAmmo: boxOf("hud-ammo"),
+      hudTimer: boxOf("hud-timer"),
+      hudKos: boxOf("hud-kos"),
+      sfx: boxOf("sfx-toggle"),
+      music: boxOf("music-toggle"),
       canvas: (function () {
         var canvas = document.querySelector("#game canvas");
         if (!canvas) {
@@ -562,7 +644,7 @@
     TC.installTestHook(buildTestApi());
     this.scale.on("resize", function () {
       if (world && playerTank()) {
-        TC.vision.fitCamera(sceneRef, playerTank());
+        TC.vision.fitCamera(sceneRef, playerTank(), world.map);
       }
     });
   }

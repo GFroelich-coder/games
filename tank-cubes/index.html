@@ -38,19 +38,22 @@
   </section>
 
   <div id="hud" hidden>
-    <div class="hud-bar">
-      <span id="hud-hits">Hits left: 3</span>
-      <span id="hud-ammo">Ammo: 10</span>
-      <span id="hud-timer">3:00</span>
-    </div>
-    <p id="hud-kos" class="hud-kos">Knockouts:</p>
-    <div class="toggles">
-      <button id="sfx-toggle" type="button">SFX on</button>
-      <button id="music-toggle" type="button">Music on</button>
+    <div class="hud-top">
+      <div class="hud-stats">
+        <div class="hud-bar">
+          <span id="hud-hits">Hits left: 3</span>
+          <span id="hud-ammo">Ammo: 10</span>
+          <span id="hud-timer">3:00</span>
+        </div>
+        <p id="hud-kos" class="hud-kos">Knockouts:</p>
+      </div>
+      <div class="hud-actions">
+        <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">⛶</button>
+        <button id="sfx-toggle" type="button">SFX on</button>
+        <button id="music-toggle" type="button">Music on</button>
+      </div>
     </div>
   </div>
-
-  <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">⛶</button>
 
   <div id="touch-controls" hidden>
     <div id="stick" aria-label="Drive joystick">
@@ -64,7 +67,7 @@
     <h2>Drive, fire, grab ammo</h2>
     <ul class="howto-list">
       <li>Drive with the joystick, or WASD / arrow keys.</li>
-      <li>Fire cube bullets with the Fire button, or Space.</li>
+      <li>Fire cube bullets with the Fire button, or Space. Cubes bounce off walls twice.</li>
       <li>Roll over a yellow ammo cube to get +5 ammo.</li>
       <li>3 hits = knockout.</li>
       <li>After a knockout you respawn in your home room.</li>

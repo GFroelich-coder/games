@@ -14,7 +14,9 @@ Open `http://localhost:8080/tank-cubes/`.
 
 Pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
 
-The camera follows your tank and zooms out so the current room plus nearby rooms and hallways fit on screen. The whole map stays visible.
+The camera follows your tank, clamped to the map, and stays zoomed out enough to see nearby rooms and hallways. The whole map stays visible.
+
+Cube bullets bounce off walls and blocks up to 2 times, then vanish on the next wall hit. After a bounce, a cube can hit the tank that fired it.
 
 How to Play opens from setup and also appears before the first match. Skip it, or check Don't show again.
 
