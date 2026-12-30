@@ -134,47 +134,37 @@
     });
     ensureTexture(scene, "pickup-ammo", 40, 40, function (g) {
       g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(0, 0, 40, 40, 8);
-      g.fillStyle(P.ammoDark, 1);
-      g.fillRoundedRect(2, 2, 36, 36, 7);
-      g.fillStyle(P.ammo, 1);
-      g.fillRoundedRect(4, 4, 32, 32, 6);
-      g.fillStyle(P.ammoLight, 1);
-      g.fillRect(6, 6, 28, 4);
+      g.fillRoundedRect(2, 2, 36, 36, 6);
+      g.fillStyle(0x167878, 1);
+      g.fillRoundedRect(4, 4, 32, 32, 5);
+      g.fillStyle(0x2ec4c4, 1);
+      g.fillRoundedRect(6, 6, 28, 28, 4);
+      g.fillStyle(0x9af0f0, 1);
+      g.fillRect(8, 8, 24, 3);
 
-      // Small cube bullet mark on the left.
+      // Stacked cube bullets, not a question mark.
       g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(7, 16, 12, 12, 2);
-      g.fillStyle(0xfff6d0, 1);
-      g.fillRoundedRect(9, 18, 8, 8, 2);
-      g.fillStyle(P.ammoLight, 1);
-      g.fillRect(10, 19, 6, 2);
-
-      // Readable +5 mark.
-      g.fillStyle(P.ink, 1);
-      g.fillRect(22, 18, 12, 3);
-      g.fillRect(26, 14, 3, 11);
-      g.fillRect(22, 28, 12, 3);
-      g.fillRect(22, 28, 3, 6);
-      g.fillRect(22, 32, 12, 3);
-      g.fillRect(31, 32, 3, 5);
-      g.fillRect(22, 35, 12, 3);
+      g.fillRect(10, 22, 10, 10);
+      g.fillRect(20, 22, 10, 10);
+      g.fillRect(15, 12, 10, 10);
+      g.fillStyle(0xf4f6fb, 1);
+      g.fillRect(12, 24, 6, 6);
+      g.fillRect(22, 24, 6, 6);
+      g.fillRect(17, 14, 6, 6);
     });
     ensureTexture(scene, "pickup-mystery", 40, 40, function (g) {
       g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(0, 0, 40, 40, 8);
-      g.fillStyle(0xb8860b, 1);
-      g.fillRoundedRect(2, 2, 36, 36, 7);
-      g.fillStyle(0xf0c93a, 1);
-      g.fillRoundedRect(4, 4, 32, 32, 6);
-      g.fillStyle(0xfff1b8, 1);
-      g.fillRect(6, 6, 28, 4);
-      g.fillStyle(P.ink, 1);
-      g.fillRect(16, 10, 10, 3);
-      g.fillRect(23, 10, 3, 8);
-      g.fillRect(16, 16, 10, 3);
-      g.fillRect(18, 19, 3, 6);
-      g.fillRect(18, 28, 4, 4);
+      g.fillCircle(20, 20, 18);
+      g.fillStyle(0x5c2ea8, 1);
+      g.fillCircle(20, 20, 16);
+      g.fillStyle(0x9b62ff, 1);
+      g.fillCircle(20, 20, 13);
+      g.fillStyle(0xf4f6fb, 1);
+      g.fillRect(14, 9, 12, 4);
+      g.fillRect(22, 9, 4, 10);
+      g.fillRect(14, 16, 12, 4);
+      g.fillRect(18, 20, 4, 6);
+      g.fillRect(18, 28, 5, 5);
     });
     ensureTexture(scene, "trap-mine", 22, 22, function (g) {
       g.fillStyle(0x2a3140, 0.9);

@@ -57,6 +57,7 @@
       respawns: [],
       explosions: [],
       blocked: [],
+      ammoFull: [],
       ended: false
     };
   }
@@ -336,6 +337,16 @@
             gained: gained,
             x: world.pickups[p].x,
             y: world.pickups[p].y
+          });
+        } else if (
+          live.isPlayer &&
+          live.ammo >= C.MAX_AMMO &&
+          TC.pickups.overlaps(world.pickups[p], live)
+        ) {
+          events.ammoFull.push({
+            tankId: live.id,
+            x: live.x,
+            y: live.y
           });
         }
       }

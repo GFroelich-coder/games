@@ -31,6 +31,7 @@
   var intentionalClose = false;
   var lastEmojiAt = 0;
   var lastBlockedAt = 0;
+  var snapBuf = [];
   var seenEmoji = {};
   var onlineMatch = false;
 
@@ -162,7 +163,7 @@
     }
     try {
       var data = await post("/rooms/" + code + "/join", { name: localName || "Tank", token: token });
-      seat = data.seat;
+      seat = Number(data.seat);
       host = !!data.host;
       lobby = data.lobby;
       connectSocket();
@@ -270,6 +271,10 @@
       prevSnap = lastSnap;
       lastSnap = msg.snap;
       snapAt = performance.now();
+      snapBuf.push({ at: snapAt, snap: msg.snap });
+      if (snapBuf.length > 10) {
+        snapBuf.shift();
+      }
       return;
     }
     if (msg.t === "end") {
@@ -475,7 +480,7 @@
       var data = await post("/rooms", { name: localName, test: TC.netConfig.queryParam("test") === "1" });
       code = data.code;
       token = data.token;
-      seat = data.seat;
+      seat = Number(data.seat);
       host = true;
       lobby = data.lobby;
       saveToken(code, token);
@@ -507,7 +512,7 @@
       var data = await post("/rooms/" + room + "/join", { name: localName, token: saved });
       code = data.code;
       token = data.token;
-      seat = data.seat;
+      seat = Number(data.seat);
       host = !!data.host;
       lobby = data.lobby;
       saveToken(code, token);
@@ -710,6 +715,7 @@
     lastSnap = snap;
     prevSnap = snap;
     snapAt = performance.now();
+    snapBuf = [{ at: snapAt, snap: snap }];
     predicted = null;
     var me = localTank(world);
     if (me) {
@@ -724,18 +730,39 @@
       return null;
     }
     for (i = 0; i < world.tanks.length; i += 1) {
-      if (world.tanks[i].id === seat) {
+      if (world.tanks[i].id === seat || world.tanks[i].isPlayer) {
         return world.tanks[i];
       }
     }
-    return world.tanks[0];
+    return null;
+  }
+
+  function sampleRemote(now) {
+    var target = now - 100;
+    if (snapBuf.length < 2) {
+      return { snap: lastSnap, prev: prevSnap, alpha: 1 };
+    }
+    var i;
+    for (i = 1; i < snapBuf.length; i += 1) {
+      if (snapBuf[i].at >= target) {
+        var prev = snapBuf[i - 1];
+        var next = snapBuf[i];
+        var span = Math.max(1, next.at - prev.at);
+        return {
+          prev: prev.snap,
+          snap: next.snap,
+          alpha: Math.max(0, Math.min(1, (target - prev.at) / span))
+        };
+      }
+    }
+    return { prev: prevSnap, snap: lastSnap, alpha: 1 };
   }
 
   function lerp(a, b, t) {
     return a + (b - a) * t;
   }
 
-  function applySnapshotVisual(world, snap, alpha) {
+  function applySnapshotVisual(world, snap, alpha, prevOverride, latestSnap) {
     if (!world || !snap) {
       return;
     }
@@ -745,24 +772,42 @@
       byId[snap.tanks[i][0]] = tankFromSnap(snap.tanks[i]);
     }
     var prevById = {};
-    if (prevSnap && prevSnap.tanks) {
-      for (i = 0; i < prevSnap.tanks.length; i += 1) {
-        prevById[prevSnap.tanks[i][0]] = tankFromSnap(prevSnap.tanks[i]);
+    var prevSource = prevOverride || prevSnap;
+    if (prevSource && prevSource.tanks) {
+      for (i = 0; i < prevSource.tanks.length; i += 1) {
+        prevById[prevSource.tanks[i][0]] = tankFromSnap(prevSource.tanks[i]);
       }
     }
     for (i = 0; i < world.tanks.length; i += 1) {
       var tank = world.tanks[i];
       var data = byId[tank.id];
+      if (tank.id === seat && latestSnap && latestSnap.tanks) {
+        var li;
+        for (li = 0; li < latestSnap.tanks.length; li += 1) {
+          if (latestSnap.tanks[li][0] === seat) {
+            data = tankFromSnap(latestSnap.tanks[li]);
+            break;
+          }
+        }
+      }
       if (!data) {
         continue;
       }
       var prev = prevById[tank.id] || data;
       if (tank.id === seat && predicted) {
-        tank.x = lerp(predicted.x, data.x, 0.18);
-        tank.y = lerp(predicted.y, data.y, 0.18);
+        var errX = data.x - predicted.x;
+        var errY = data.y - predicted.y;
+        var err = Math.sqrt(errX * errX + errY * errY);
+        if (err > 56) {
+          predicted.x = data.x;
+          predicted.y = data.y;
+        } else {
+          predicted.x += errX * 0.18;
+          predicted.y += errY * 0.18;
+        }
+        tank.x = predicted.x;
+        tank.y = predicted.y;
         tank.angle = data.angle;
-        predicted.x = tank.x;
-        predicted.y = tank.y;
       } else {
         tank.x = lerp(prev.x, data.x, alpha);
         tank.y = lerp(prev.y, data.y, alpha);
@@ -787,8 +832,32 @@
           owner = world.tanks[t];
         }
       }
+      var bx = b[1];
+      var by = b[2];
+      if (prevSource && prevSource.bullets) {
+        var best = null;
+        var bestD = 80 * 80;
+        var pb;
+        for (pb = 0; pb < prevSource.bullets.length; pb += 1) {
+          var prevB = prevSource.bullets[pb];
+          if (prevB[0] !== b[0]) {
+            continue;
+          }
+          var ddx = prevB[1] - b[1];
+          var ddy = prevB[2] - b[2];
+          var dd = ddx * ddx + ddy * ddy;
+          if (dd < bestD) {
+            bestD = dd;
+            best = prevB;
+          }
+        }
+        if (best) {
+          bx = lerp(best[1], b[1], alpha);
+          by = lerp(best[2], b[2], alpha);
+        }
+      }
       var colorIndex = owner ? owner.colorIndex : 0;
-      var sprite = world.scene.add.image(b[1], b[2], TC.textures.bulletKey(colorIndex));
+      var sprite = world.scene.add.image(bx, by, TC.textures.bulletKey(colorIndex));
       sprite.setDepth(9);
       sprite.setRotation(Math.atan2(b[4], b[3]));
       world.bullets.push({
@@ -873,10 +942,15 @@
       TC.tank.drive(copy, world.map, input.moveX, input.moveY, dt);
       predicted.x = copy.x;
       predicted.y = copy.y;
+      me.x = predicted.x;
+      me.y = predicted.y;
     }
-    var alpha = Math.min(1, (performance.now() - snapAt) / (1000 / C.NET_SNAPSHOT_HZ));
-    applySnapshotVisual(world, lastSnap, alpha);
+    var sampled = sampleRemote(performance.now());
+    applySnapshotVisual(world, sampled.snap || lastSnap, sampled.alpha, sampled.prev, lastSnap);
     var player = localTank(world);
+    if (player && player.sprite && scene.cameras.main._follow !== player.sprite) {
+      TC.vision.fitCamera(scene, player, world.map);
+    }
     TC.powerups.syncTraps(world.traps, player);
     api.tickSpawns(dt * 1000);
     world.playerAreaId = TC.vision.apply(scene, world.map, player, world.tanks, world.bullets, world.pickups);
@@ -889,6 +963,15 @@
       if (nowBlock - lastBlockedAt > 220) {
         TC.audio.blocked();
         lastBlockedAt = nowBlock;
+      }
+    }
+    if (player && player.alive && player.ammo >= C.MAX_AMMO && world.pickups) {
+      var pi;
+      for (pi = 0; pi < world.pickups.length; pi += 1) {
+        if (TC.pickups.overlaps(world.pickups[pi], player)) {
+          TC.hud.showAmmoFull(scene, player.x, player.y);
+          break;
+        }
       }
     }
     TC.hud.updateHud(player, world.tanks, world.mode);
@@ -1156,6 +1239,9 @@
     },
     isActive: function () {
       return active;
+    },
+    localTank: function (world) {
+      return localTank(world || (api && api.getWorld && api.getWorld()));
     },
     frame: frame,
     lobby: function () {

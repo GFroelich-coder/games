@@ -429,7 +429,10 @@ for (const view of [
 
   const guestSeat = await guest.page.evaluate(() => window.TankCubesTest.online().session.seat);
   await host.page.evaluate((seat) => window.TankCubesTest.kickOnline(seat), guestSeat);
-  await sleep(700);
+  await host.page.waitForFunction((seat) => {
+    const tank = window.TankCubesTest.state().tanks.find((t) => t.id === seat);
+    return tank && tank.isBot && !tank.reconnecting;
+  }, { timeout: 4000 }, guestSeat).catch(() => {});
   const hostSees = await host.page.evaluate((seat) => {
     const tank = window.TankCubesTest.state().tanks.find((t) => t.id === seat);
     const hud = document.getElementById("hud-kos").textContent;

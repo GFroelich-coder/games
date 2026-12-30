@@ -65,7 +65,7 @@ function fireOnce(world, tankId) {
   a.angle = 0;
   fireOnce(world, 0);
   check("shot in flight before wall", TankCubes.sim.volleysInFlight(world, 0) === 1);
-  step(world, {}, 6);
+  step(world, {}, 12);
   check("slot frees on wall expiry", TankCubes.sim.volleysInFlight(world, 0) === 0, "bullets " + world.bullets.length);
 }
 
@@ -74,7 +74,7 @@ function fireOnce(world, tankId) {
   const a = world.tanks[0];
   a.angle = Math.PI / 4;
   fireOnce(world, 0);
-  step(world, {}, 4);
+  step(world, {}, 12);
   check("slot frees on bounce-out", TankCubes.sim.volleysInFlight(world, 0) === 0, "bullets " + world.bullets.length);
 }
 
@@ -170,6 +170,42 @@ function fireOnce(world, tankId) {
   check("explosion event once per knockout", booms === 1, "booms " + booms + " alive " + b.alive);
   const again = step(world, {}, 0.2);
   check("explosion not repeated", (again.explosions || []).length === 0);
+}
+
+{
+  const world = world2();
+  const a = world.tanks[0];
+  world.tanks[1].x = a.x + 500;
+  a.angle = 0;
+  fireOnce(world, 0);
+  a.x += 70;
+  a.y += 70;
+  let maxBounces = 0;
+  let sawFour = false;
+  for (let i = 0; i < 900; i += 1) {
+    TankCubes.sim.step(world, {}, 1 / 30);
+    const bullet = world.bullets.find((b) => b.ownerId === 0);
+    if (bullet) {
+      maxBounces = Math.max(maxBounces, bullet.bounces);
+      if (bullet.bounces === 4) sawFour = true;
+    } else {
+      break;
+    }
+  }
+  check("bullet survives 4 bounces", sawFour && maxBounces === 4, "max " + maxBounces);
+  check("bullet expires on the 5th wall hit", world.bullets.length === 0 && maxBounces === 4, "bullets " + world.bullets.length);
+}
+
+{
+  const world = world2();
+  const a = world.tanks[0];
+  a.ammo = TankCubes.config.MAX_AMMO;
+  const pickup = world.pickups[0];
+  a.x = pickup.x;
+  a.y = pickup.y;
+  const ev = TankCubes.sim.step(world, {}, 1 / 30);
+  check("full ammo leaves pickup", pickup.active && a.ammo === TankCubes.config.MAX_AMMO);
+  check("full ammo emits ammoFull", (ev.ammoFull || []).length > 0);
 }
 
 if (fail.length) {

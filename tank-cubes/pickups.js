@@ -36,6 +36,16 @@
     return items;
   }
 
+  function overlaps(item, tank) {
+    if (!item || !item.active || !tank || !tank.alive) {
+      return false;
+    }
+    var dx = tank.x - item.x;
+    var dy = tank.y - item.y;
+    var r = C.TANK_RADIUS + C.PICKUP_RADIUS;
+    return dx * dx + dy * dy <= r * r;
+  }
+
   function tryGrab(item, tank) {
     if (!item.active || !tank.alive) {
       return 0;
@@ -74,6 +84,7 @@
   TC.pickups = {
     placeForMap: placeForMap,
     tryGrab: tryGrab,
+    overlaps: overlaps,
     tick: tick
   };
 })(typeof globalThis !== "undefined" ? globalThis : this);

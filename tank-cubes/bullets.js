@@ -1,4 +1,4 @@
-// Cube bullets. Regular and most specials ricochet twice. Heat-seekers stop at walls.
+// Cube bullets. Regular and most specials ricochet 4 times. Heat-seekers stop at walls.
 (function (root) {
   "use strict";
 

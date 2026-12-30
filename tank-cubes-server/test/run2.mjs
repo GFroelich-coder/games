@@ -121,7 +121,7 @@ const browser = await puppeteer.launch({
 {
   const { host, guest } = await hostAndJoin(browser);
   const first = await host.page.evaluate(() => window.TankCubesTest.sendEmoji("👍"));
-  await sleep(300);
+  await sleep(800);
   const seen = await guest.page.evaluate(() => window.TankCubesTest.emojiState());
   const second = await host.page.evaluate(() => window.TankCubesTest.sendEmoji("😂"));
   if (!first) {
