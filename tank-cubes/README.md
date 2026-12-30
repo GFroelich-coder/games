@@ -16,4 +16,6 @@ Pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bu
 
 The camera follows your tank. Only the room or hallway you are in is visible.
 
+On browsers that support it, Full Screen hides the browser bars and tries to lock landscape. The control stays hidden where fullscreen is unavailable.
+
 Headless checks load `?test=1` and use `window.TankCubesTest`.

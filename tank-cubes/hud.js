@@ -52,16 +52,25 @@
     return { bots: bots, minutes: minutes, levels: levels, mode: C.MODE_TIMED };
   }
 
+  function syncFullscreen() {
+    if (TC.fullscreen && TC.fullscreen.syncButtons) {
+      TC.fullscreen.syncButtons();
+    }
+  }
+
   function showSetup(on) {
     $("setup").hidden = !on;
+    syncFullscreen();
   }
 
   function showHud(on) {
     $("hud").hidden = !on;
+    syncFullscreen();
   }
 
   function showEnd(on) {
     $("end-screen").hidden = !on;
+    syncFullscreen();
   }
 
   function updateHud(player, tanks, mode) {

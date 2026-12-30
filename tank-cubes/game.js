@@ -25,6 +25,7 @@
     !TC.hud ||
     !TC.modes ||
     !TC.audio ||
+    !TC.fullscreen ||
     !TC.vision ||
     typeof TC.installTestHook !== "function"
   ) {
@@ -454,7 +455,57 @@
         }
         return result;
       },
-      visibility: visibility
+      visibility: visibility,
+      layout: layoutSnapshot,
+      relayout: function () {
+        return TC.fullscreen.relayout();
+      },
+      showTouch: function (on) {
+        TC.input.showTouch(!!on);
+        return !!on;
+      }
+    };
+  }
+
+  function boxOf(id) {
+    var el = document.getElementById(id);
+    if (!el) {
+      return null;
+    }
+    var rect = el.getBoundingClientRect();
+    return {
+      id: id,
+      hidden: !!el.hidden,
+      display: window.getComputedStyle(el).display,
+      width: rect.width,
+      height: rect.height,
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom
+    };
+  }
+
+  function layoutSnapshot() {
+    return {
+      fullscreenSupported: TC.fullscreen.supported(),
+      fullscreenActive: TC.fullscreen.isActive(),
+      viewport: TC.fullscreen.viewportSize(),
+      inner: { width: window.innerWidth, height: window.innerHeight },
+      shell: boxOf("shell"),
+      setupButton: boxOf("fullscreen-setup"),
+      playButton: boxOf("fullscreen-play"),
+      hud: boxOf("hud"),
+      stick: boxOf("stick"),
+      fire: boxOf("fire-btn"),
+      canvas: (function () {
+        var canvas = document.querySelector("#game canvas");
+        if (!canvas) {
+          return null;
+        }
+        var rect = canvas.getBoundingClientRect();
+        return { width: rect.width, height: rect.height };
+      })()
     };
   }
 
@@ -473,6 +524,7 @@
       coarse = "ontouchstart" in window;
     }
     TC.input.showTouch(coarse || window.innerWidth < 900);
+    TC.fullscreen.install(this.sys.game);
     TC.hud.bindSetup(function (setup) {
       startGame(setup);
     });
@@ -498,14 +550,15 @@
   var config = {
     type: Phaser.AUTO,
     parent: "game",
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: Math.max(1, (document.getElementById("shell") || document.body).clientWidth || window.innerWidth),
+    height: Math.max(1, (document.getElementById("shell") || document.body).clientHeight || window.innerHeight),
     backgroundColor: "#07090e",
     banner: false,
     audio: { noAudio: true },
     scale: {
       mode: Phaser.Scale.RESIZE,
-      autoCenter: Phaser.Scale.CENTER_BOTH
+      autoCenter: Phaser.Scale.CENTER_BOTH,
+      fullscreenTarget: document.getElementById("shell")
     },
     scene: {
       key: "Play",
@@ -516,4 +569,5 @@
   };
 
   window.TankCubes.game = new Phaser.Game(config);
+  TC.fullscreen.install(window.TankCubes.game);
 })();

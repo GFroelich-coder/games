@@ -45,6 +45,15 @@
       },
       visibility: function () {
         return api.visibility();
+      },
+      layout: function () {
+        return api.layout();
+      },
+      relayout: function () {
+        return api.relayout();
+      },
+      showTouch: function (on) {
+        return api.showTouch(on);
       }
     };
   };

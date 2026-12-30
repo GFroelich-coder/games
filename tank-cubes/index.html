@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="shell">
   <main id="game" aria-label="Tank Cubes. Drive with WASD or arrows, or the on-screen joystick. Fire with Space or the Fire button."></main>
 
   <section id="setup" class="panel">
@@ -28,7 +29,10 @@
       <label><input type="radio" name="time-choice" value="10"> 10 min</label>
       <input id="time-choice" type="hidden" value="3">
     </fieldset>
-    <button id="start-btn" class="primary" type="button">Start match</button>
+    <div class="setup-actions">
+      <button id="start-btn" class="primary" type="button">Start match</button>
+      <button id="fullscreen-setup" class="primary" type="button" hidden>Full Screen</button>
+    </div>
     <p class="hint">WASD or arrows drive. Space fires. On a phone, use the joystick and Fire.</p>
   </section>
 
@@ -45,6 +49,8 @@
     </div>
   </div>
 
+  <button id="fullscreen-play" class="fs-icon" type="button" hidden aria-label="Full screen">⛶</button>
+
   <div id="touch-controls" hidden>
     <div id="stick" aria-label="Drive joystick">
       <div id="stick-knob"></div>
@@ -58,6 +64,7 @@
     <ol id="scoreboard" class="scoreboard"></ol>
     <button id="rematch-btn" class="primary" type="button">Rematch</button>
   </section>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js" integrity="sha384-AvQiDMZAVLda3VtAoU5MCfBz8pzXhteb2CiUJeKBmPlWzpXj1uJ96Km11+YuFNu/" crossorigin="anonymous"></script>
   <script src="config.js"></script>
@@ -72,6 +79,7 @@
   <script src="modes.js"></script>
   <script src="audio.js"></script>
   <script src="hud.js"></script>
+  <script src="fullscreen.js"></script>
   <script src="vision.js"></script>
   <script src="test-hook.js"></script>
   <script src="game.js"></script>
