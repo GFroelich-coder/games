@@ -20,41 +20,64 @@
     g.destroy();
   }
 
+  function drawTreads(g, x, y, h, shift) {
+    g.fillStyle(P.ink, 1);
+    g.fillRoundedRect(x, y, 9, h, 2);
+    g.fillStyle(0x2a3140, 1);
+    g.fillRect(x + 2, y + 2, 5, h - 4);
+    var link;
+    for (link = 0; link < 6; link += 1) {
+      var ly = y + 3 + ((link * 5 + shift) % (h - 6));
+      g.fillStyle(0x8a93a6, 1);
+      g.fillRect(x + 2, ly, 5, 2);
+    }
+  }
+
+  function drawTankBody(g, color, shift) {
+    var w = 48;
+    var h = 40;
+    drawTreads(g, 2, 3, 34, shift);
+    drawTreads(g, w - 11, 3, 34, shift);
+
+    g.fillStyle(P.ink, 1);
+    g.fillRect(10, 6, 26, 28);
+    g.fillStyle(color.dark, 1);
+    g.fillRect(12, 8, 22, 24);
+    g.fillStyle(color.fill, 1);
+    g.fillRect(13, 9, 20, 22);
+    g.fillStyle(color.dark, 1);
+    g.fillRect(16, 13, 14, 14);
+    g.fillStyle(color.light, 1);
+    g.fillRect(13, 9, 20, 3);
+    g.fillRect(13, 9, 3, 22);
+
+    g.fillStyle(P.ink, 1);
+    g.fillCircle(23, 20, 9);
+    g.fillStyle(color.dark, 1);
+    g.fillCircle(23, 20, 7);
+    g.fillStyle(color.fill, 1);
+    g.fillCircle(23, 20, 6);
+    g.fillStyle(color.light, 1);
+    g.fillCircle(21, 18, 2);
+
+    g.fillStyle(P.ink, 1);
+    g.fillRect(28, 17, 18, 6);
+    g.fillStyle(color.dark, 1);
+    g.fillRect(29, 18, 16, 4);
+    g.fillStyle(color.light, 1);
+    g.fillRect(29, 18, 16, 1);
+    g.fillStyle(P.ink, 1);
+    g.fillRect(43, 16, 3, 8);
+  }
+
   function makeTankTexture(scene, colorIndex) {
     var color = P.tanks[colorIndex];
     var key = "tank-" + color.id;
-    var s = C.TANK_SIZE;
-    ensureTexture(scene, key, s, s, function (g) {
-      g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(1, 7, 8, 22, 3);
-      g.fillRoundedRect(s - 9, 7, 8, 22, 3);
-      g.fillStyle(color.dark, 1);
-      g.fillRoundedRect(2, 9, 6, 18, 2);
-      g.fillRoundedRect(s - 8, 9, 6, 18, 2);
-      g.fillStyle(color.light, 1);
-      g.fillRect(3, 11, 4, 2);
-      g.fillRect(s - 7, 11, 4, 2);
-
-      g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(6, 3, 24, 30, 9);
-      g.fillStyle(color.fill, 1);
-      g.fillRoundedRect(8, 5, 20, 26, 8);
-      g.fillStyle(color.light, 1);
-      g.fillRoundedRect(10, 6, 16, 3, 2);
-
-      g.fillStyle(P.visor, 1);
-      g.fillRoundedRect(16, 11, 14, 10, 4);
-      g.fillStyle(P.visorGlass, 1);
-      g.fillRoundedRect(18, 13, 10, 5, 2);
-      g.fillStyle(P.visorShine, 0.85);
-      g.fillRect(19, 13, 4, 2);
-
-      g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(26, 16, 10, 6, 2);
-      g.fillStyle(color.fill, 1);
-      g.fillRect(27, 17, 8, 4);
-      g.fillStyle(color.light, 1);
-      g.fillRect(27, 17, 8, 1);
+    ensureTexture(scene, key, 48, 40, function (g) {
+      drawTankBody(g, color, 0);
+    });
+    ensureTexture(scene, key + "-roll", 48, 40, function (g) {
+      drawTankBody(g, color, 2);
     });
     return key;
   }
@@ -132,12 +155,91 @@
       g.fillRect(31, 32, 3, 5);
       g.fillRect(22, 35, 12, 3);
     });
-    ensureTexture(scene, "shield-ring", 44, 44, function (g) {
-      g.lineStyle(3, P.shield, 0.95);
-      g.strokeCircle(22, 22, 18);
-      g.lineStyle(2, P.visorShine, 0.55);
-      g.strokeCircle(22, 22, 15);
+    ensureTexture(scene, "pickup-mystery", 40, 40, function (g) {
+      g.fillStyle(P.ink, 1);
+      g.fillRoundedRect(0, 0, 40, 40, 8);
+      g.fillStyle(0xb8860b, 1);
+      g.fillRoundedRect(2, 2, 36, 36, 7);
+      g.fillStyle(0xf0c93a, 1);
+      g.fillRoundedRect(4, 4, 32, 32, 6);
+      g.fillStyle(0xfff1b8, 1);
+      g.fillRect(6, 6, 28, 4);
+      g.fillStyle(P.ink, 1);
+      g.fillRect(16, 10, 10, 3);
+      g.fillRect(23, 10, 3, 8);
+      g.fillRect(16, 16, 10, 3);
+      g.fillRect(18, 19, 3, 6);
+      g.fillRect(18, 28, 4, 4);
     });
+    ensureTexture(scene, "trap-mine", 22, 22, function (g) {
+      g.fillStyle(0x2a3140, 0.9);
+      g.fillCircle(11, 11, 9);
+      g.lineStyle(2, 0x8a93a6, 0.8);
+      g.strokeCircle(11, 11, 7);
+    });
+    ensureTexture(scene, "owner-pip", 10, 10, function (g) {
+      g.fillStyle(0xffffff, 1);
+      g.fillCircle(5, 5, 4);
+    });
+    function iconBadge(key, fill, draw) {
+      ensureTexture(scene, key, 28, 28, function (g) {
+        g.fillStyle(P.ink, 1);
+        g.fillRoundedRect(0, 0, 28, 28, 6);
+        g.fillStyle(fill, 1);
+        g.fillRoundedRect(2, 2, 24, 24, 5);
+        draw(g);
+      });
+    }
+    iconBadge("icon-shield", 0x8be9ff, function (g) {
+      g.lineStyle(3, 0x141820, 1);
+      g.strokeCircle(14, 14, 7);
+    });
+    iconBadge("icon-speed", 0xf0c93a, function (g) {
+      g.fillStyle(0x141820, 1);
+      g.fillTriangle(8, 20, 14, 7, 20, 20);
+    });
+    iconBadge("icon-invis", 0xc9cfdb, function (g) {
+      g.fillStyle(0x141820, 0.45);
+      g.fillCircle(14, 14, 7);
+    });
+    iconBadge("icon-repair", 0x2fbf6a, function (g) {
+      g.fillStyle(0x141820, 1);
+      g.fillRect(12, 7, 4, 14);
+      g.fillRect(7, 12, 14, 4);
+    });
+    iconBadge("icon-special", 0xf08a24, function (g) {
+      g.fillStyle(0x141820, 1);
+      g.fillRect(8, 8, 12, 12);
+    });
+    iconBadge("icon-mine", 0x6a5340, function (g) {
+      g.fillStyle(0x141820, 1);
+      g.fillCircle(14, 14, 6);
+    });
+    iconBadge("icon-decoy", 0xf0c93a, function (g) {
+      g.fillStyle(0x141820, 1);
+      g.fillRect(12, 8, 5, 8);
+      g.fillRect(12, 18, 4, 4);
+    });
+    ensureTexture(scene, "shield-ring", 56, 56, function (g) {
+      g.lineStyle(3, P.shield, 0.95);
+      g.strokeCircle(28, 28, 24);
+      g.lineStyle(2, P.visorShine, 0.7);
+      g.strokeCircle(28, 28, 20);
+    });
+  }
+
+  function makeSpawnTexture(scene, colorIndex) {
+    var color = P.tanks[colorIndex];
+    var key = "spawn-" + color.id;
+    ensureTexture(scene, key, 56, 56, function (g) {
+      g.fillStyle(P.ink, 0.9);
+      g.fillCircle(28, 28, 26);
+      g.fillStyle(color.fill, 0.38);
+      g.fillCircle(28, 28, 23);
+      g.lineStyle(3, color.light, 0.95);
+      g.strokeCircle(28, 28, 20);
+    });
+    return key;
   }
 
   function makeAll(scene) {
@@ -146,14 +248,19 @@
     for (i = 0; i < P.tanks.length; i += 1) {
       makeTankTexture(scene, i);
       makeBulletTexture(scene, i);
+      makeSpawnTexture(scene, i);
     }
   }
 
   TC.textures = {
     ensureTexture: ensureTexture,
     makeAll: makeAll,
-    tankKey: function (colorIndex) {
-      return "tank-" + P.tanks[colorIndex].id;
+    tankKey: function (colorIndex, rolling) {
+      var key = "tank-" + P.tanks[colorIndex].id;
+      return rolling ? key + "-roll" : key;
+    },
+    spawnKey: function (colorIndex) {
+      return "spawn-" + P.tanks[colorIndex].id;
     },
     bulletKey: function (colorIndex) {
       return "bullet-" + P.tanks[colorIndex].id;

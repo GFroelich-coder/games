@@ -12,10 +12,12 @@
     down: false,
     left: false,
     right: false,
-    fire: false
+    fire: false,
+    usePower: false
   };
   var stick = { x: 0, y: 0, active: false };
   var fireHeld = false;
+  var powerPressed = false;
   var bound = false;
 
   function setKey(code, down) {
@@ -29,6 +31,8 @@
       keys.right = down;
     } else if (code === "Space") {
       keys.fire = down;
+    } else if (code === "KeyE") {
+      keys.usePower = down;
     }
   }
 
@@ -136,6 +140,18 @@
     });
     bindStick(root);
     bindFire(root);
+    bindPower(root);
+  }
+
+  function bindPower(root) {
+    var btn = root.querySelector("#power-btn");
+    if (!btn) {
+      return;
+    }
+    btn.addEventListener("pointerdown", function (ev) {
+      ev.preventDefault();
+      powerPressed = true;
+    });
   }
 
   function read() {
@@ -157,10 +173,14 @@
       x = stick.x;
       y = stick.y;
     }
+    var usePower = keys.usePower || powerPressed;
+    powerPressed = false;
+    keys.usePower = false;
     return {
       moveX: x,
       moveY: y,
-      fire: keys.fire || fireHeld
+      fire: keys.fire || fireHeld,
+      usePower: usePower
     };
   }
 

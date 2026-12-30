@@ -83,6 +83,14 @@
       bits.push(tanks[i].colorName + " " + tanks[i].knockouts);
     }
     $("hud-kos").textContent = "Knockouts: " + bits.join(" · ");
+    var power = $("power-btn");
+    if (power) {
+      var stored = player.stored;
+      power.hidden = false;
+      power.disabled = !stored;
+      power.textContent = stored === "mine" ? "Mine" : stored === "decoy" ? "Decoy" : "Power";
+      power.setAttribute("aria-label", stored ? "Use " + stored : "No stored power-up");
+    }
   }
 
   function renderEnd(tanks) {
@@ -192,6 +200,37 @@
     };
   }
 
+  var prizeTimer = null;
+
+  function showPrizePop(prize) {
+    var el = $("prize-pop");
+    var info = TC.powerups && TC.powerups.INFO[prize];
+    if (!el) {
+      return;
+    }
+    el.hidden = false;
+    el.innerHTML =
+      '<span class="prize-icon prize-' +
+      prize +
+      '"></span><strong>' +
+      (info ? info.name : prize) +
+      "</strong>";
+    if (prizeTimer) {
+      window.clearTimeout(prizeTimer);
+    }
+    prizeTimer = window.setTimeout(function () {
+      el.hidden = true;
+    }, 1400);
+  }
+
+  function prizePopState() {
+    var el = $("prize-pop");
+    return {
+      visible: !!(el && !el.hidden),
+      text: el ? el.textContent : ""
+    };
+  }
+
   function bindSetup(onStart) {
     startMatch = onStart;
     var count = $("bot-count");
@@ -253,6 +292,8 @@
     dismissHowTo: dismissHowTo,
     showPickupPop: showPickupPop,
     pickupPopState: pickupPopState,
+    showPrizePop: showPrizePop,
+    prizePopState: prizePopState,
     updateHud: updateHud,
     renderEnd: renderEnd,
     formatTime: formatTime
