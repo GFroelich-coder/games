@@ -1,8 +1,8 @@
 // ? cubes: spawn count, random floor spots, grab, and 10 s replacement.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = window.TankCubes;
+  var TC = root.TankCubes;
   if (!TC || !TC.config || !TC.map) {
     throw new Error("Load config.js and map.js before mystery.js.");
   }
@@ -75,8 +75,11 @@
   }
 
   function makeCube(scene, id, spot) {
-    var sprite = scene.add.image(spot.x, spot.y, "pickup-mystery");
-    sprite.setDepth(6);
+    var sprite = null;
+    if (scene) {
+      sprite = scene.add.image(spot.x, spot.y, "pickup-mystery");
+      sprite.setDepth(6);
+    }
     return {
       id: id,
       kind: "mystery",
@@ -121,7 +124,9 @@
     }
     item.active = false;
     item.respawnMs = C.MYSTERY_RESPAWN_MS;
-    item.sprite.setVisible(false);
+    if (item.sprite) {
+      item.sprite.setVisible(false);
+    }
     return rollPrize(tank);
   }
 
@@ -134,7 +139,9 @@
       var spot = pickSpot(map, tanks, []);
       item.x = spot.x;
       item.y = spot.y;
-      item.sprite.setPosition(spot.x, spot.y);
+      if (item.sprite) {
+        item.sprite.setPosition(spot.x, spot.y);
+      }
       item.active = true;
       item.respawnMs = 0;
     }
@@ -149,4 +156,4 @@
     tick: tick,
     rollPrize: rollPrize
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

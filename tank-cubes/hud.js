@@ -58,6 +58,22 @@
     }
   }
 
+  function showMenu(on) {
+    var menu = $("menu");
+    if (menu) {
+      menu.hidden = !on;
+    }
+    syncFullscreen();
+  }
+
+  function showLobby(on) {
+    var lobby = $("lobby-panel");
+    if (lobby) {
+      lobby.hidden = !on;
+    }
+    syncFullscreen();
+  }
+
   function showSetup(on) {
     $("setup").hidden = !on;
     syncFullscreen();
@@ -82,7 +98,11 @@
     for (i = 0; i < tanks.length; i += 1) {
       bits.push(tanks[i].colorName + " " + tanks[i].knockouts);
     }
-    $("hud-kos").textContent = "Knockouts: " + bits.join(" · ");
+    var names = [];
+    for (i = 0; i < tanks.length; i += 1) {
+      names.push(tanks[i].name + (tanks[i].reconnecting ? " (reconnecting)" : ""));
+    }
+    $("hud-kos").textContent = "Knockouts: " + bits.join(" · ") + (names.length ? " · " + names.join(" · ") : "");
     var power = $("power-btn");
     if (power) {
       var stored = player.stored;
@@ -161,7 +181,7 @@
       pendingStart = null;
       startMatch(setup);
     } else {
-      showSetup(true);
+      showMenu(true);
     }
     return howToState();
   }
@@ -256,6 +276,15 @@
       showSetup(false);
       showHowTo(true);
     });
+    var howtoMenu = $("howto-menu");
+    if (howtoMenu) {
+      howtoMenu.addEventListener("click", function () {
+        TC.audio.ui();
+        pendingStart = null;
+        showMenu(false);
+        showHowTo(true);
+      });
+    }
     $("howto-skip").addEventListener("click", function () {
       TC.audio.ui();
       dismissHowTo(false);
@@ -267,8 +296,18 @@
     $("rematch-btn").addEventListener("click", function () {
       TC.audio.ui();
       showEnd(false);
-      showSetup(true);
+      showSetup(false);
+      showMenu(true);
     });
+
+    var soloBack = $("setup-back");
+    if (soloBack) {
+      soloBack.addEventListener("click", function () {
+        TC.audio.ui();
+        showSetup(false);
+        showMenu(true);
+      });
+    }
     $("sfx-toggle").addEventListener("click", function () {
       var next = !TC.audio.sfxMuted();
       TC.audio.setSfxMuted(next);
@@ -284,6 +323,8 @@
   TC.hud = {
     bindSetup: bindSetup,
     readSetup: readSetup,
+    showMenu: showMenu,
+    showLobby: showLobby,
     showSetup: showSetup,
     showHud: showHud,
     showEnd: showEnd,

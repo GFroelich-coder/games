@@ -1,6 +1,6 @@
 # Tank Cubes
 
-Step 1 is an offline match: you versus Easy bot tanks on Map 1. Drive with WASD or arrows (8 directions). Space fires. Phones use the on-screen joystick and Fire button.
+Arcade tanks on a rooms-and-hallways map. Play solo against bots, or host an online room with a 6-character code.
 
 ## Play locally
 
@@ -12,16 +12,29 @@ python3 -m http.server 8080
 
 Open `http://localhost:8080/tank-cubes/`.
 
-Pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
-
-The camera follows your tank, clamped to the map, and stays zoomed out enough to see nearby rooms and hallways. The whole map stays visible.
+Play Solo is the offline match: pick 1–9 bots and a 3, 5, or 10 minute timer. Each tank starts with 10 cube bullets (max 20). Ammo crates give +5. Three hits are a knockout. After 2 seconds the tank respawns in its home room with a 2 second shield.
 
 Cube bullets bounce off walls and blocks up to 2 times, then vanish on the next wall hit. After a bounce, a cube can hit the tank that fired it.
 
 ? cubes give a random prize: shield, speed boost, invisibility, repair, special ammo, mine, or decoy. Press E or the Power button to drop a stored mine or decoy.
 
-How to Play opens from setup and also appears before the first match. Skip it, or check Don't show again.
+## Online (local server)
 
-On browsers that support it, Full Screen hides the browser bars and tries to lock landscape. The control stays hidden where fullscreen is unavailable.
+In `tank-cubes-server/`:
+
+```
+npm install
+npx wrangler dev --ip 127.0.0.1 --port 8787 --var ALLOW_DEBUG:1
+```
+
+Then open:
+
+`http://localhost:8080/tank-cubes/?server=http://127.0.0.1:8787`
+
+Host Online makes a room. The lobby shows the code, join link, and QR code. Friends use Join with Code. `?join=CODE` opens the join screen.
+
+Reload or a dropped connection reconnects with the seat token. If a player drops mid-match, a bot drives that tank until they reclaim it. If the host drops, the longest-connected human becomes host. Players can send the 8 preset emoji reactions.
+
+`tank-cubes/net-config.js` holds the Worker URL, and `?server=` overrides it. If that URL is still a placeholder, Host Online and Join with Code stay hidden and Play Solo still works.
 
 Headless checks load `?test=1` and use `window.TankCubesTest`.

@@ -1,8 +1,8 @@
 // Tank Cubes tuning constants. Change one number at a time, then reload.
-(function () {
+(function (root) {
   "use strict";
 
-  var TC = (window.TankCubes = window.TankCubes || {});
+  var TC = (root.TankCubes = root.TankCubes || {});
 
   TC.config = {
     TILE: 32,
@@ -57,6 +57,21 @@
     MODE_FIRST_TO: "first-to",
     MODE_TEAMS: "teams",
     MODE_LAST_STANDING: "last-standing",
-    BOT_LEVELS: ["easy", "medium", "hard", "expert"]
+    BOT_LEVELS: ["easy", "medium", "hard", "expert"],
+    MAX_TANKS: 10,
+    MIN_HUMANS: 2,
+    MAX_HUMANS: 10,
+    NET_TICK_HZ: 20,
+    NET_SNAPSHOT_HZ: 12,
+    NET_INPUT_HZ: 20,
+    ROOM_CODE_LEN: 6,
+    ROOM_CODE_ALPHABET: "ABCDEFGHJKMNPQRSTUVWXYZ23456789",
+    NAME_MAX: 12,
+    IDLE_DELETE_MS: 2 * 60 * 60 * 1000,
+    END_DELETE_MS: 15 * 60 * 1000,
+    PING_MS: 15000,
+    STALE_MS: 30000,
+    EMOJI_GAP_MS: 2000,
+    EMOJIS: ["👍", "😂", "😮", "🎉", "👋", "😎", "🙌", "😅"]
   };
-})();
+})(typeof globalThis !== "undefined" ? globalThis : this);

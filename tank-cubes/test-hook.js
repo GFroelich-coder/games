@@ -120,6 +120,90 @@
       },
       faceTank: function (angle) {
         return api.faceTank(angle);
+      },
+      online: function () {
+        return TC.online
+          ? {
+              lobby: TC.online.lobby(),
+              session: TC.online.session(),
+              stats: TC.online.stats()
+            }
+          : null;
+      },
+      hostOnline: function (name) {
+        var input = document.getElementById("host-name");
+        if (input) {
+          input.value = name || "Host";
+        }
+        return TC.online.hostRoom();
+      },
+      joinOnline: function (name, room) {
+        var input = document.getElementById("join-name");
+        var code = document.getElementById("join-code");
+        if (input) {
+          input.value = name || "Guest";
+        }
+        if (code) {
+          code.value = room || "";
+        }
+        return TC.online.joinRoom();
+      },
+      setLobbyBots: function (count) {
+        var slider = document.getElementById("lobby-bots");
+        if (!slider) {
+          return 0;
+        }
+        slider.value = String(count);
+        slider.dispatchEvent(new Event("input"));
+        return Number(slider.value);
+      },
+      setLobbyMinutes: function (minutes) {
+        var radio = document.querySelector('input[name="lobby-time"][value="' + minutes + '"]');
+        if (radio) {
+          radio.checked = true;
+          radio.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return minutes;
+      },
+      startOnline: function () {
+        var btn = document.getElementById("lobby-start");
+        if (btn) {
+          btn.click();
+        }
+      },
+      sendMove: function (x, y, fire) {
+        if (TC.online) {
+          TC.online.sendInput({ moveX: x, moveY: y, fire: !!fire, usePower: false });
+        }
+      },
+      debugPlace: function (id, x, y) {
+        if (TC.online) {
+          TC.online.debug({ t: "dbg", op: "place", id: id, x: x, y: y });
+        }
+      },
+      debugAim: function (id, angle) {
+        if (TC.online) {
+          TC.online.debug({ t: "dbg", op: "aim", id: id, angle: angle });
+        }
+      },
+      debugTimer: function (ms) {
+        if (TC.online) {
+          TC.online.debug({ t: "dbg", op: "timer", ms: ms });
+        }
+      },
+      sendEmoji: function (emoji) {
+        return TC.online ? TC.online.sendEmoji(emoji) : false;
+      },
+      disconnectOnline: function () {
+        if (TC.online) {
+          TC.online.disconnect();
+        }
+      },
+      reconnectOnline: function () {
+        return TC.online ? TC.online.reconnectNow() : null;
+      },
+      emojiState: function () {
+        return TC.online ? TC.online.emojiState() : {};
       }
     };
   };
