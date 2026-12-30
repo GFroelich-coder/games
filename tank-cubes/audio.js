@@ -183,6 +183,13 @@
     fire: function () {
       beep(520, 0.08, "square", FIRE_GAIN);
     },
+    blocked: function () {
+      beep(210, 0.05, "triangle", 0.018);
+    },
+    boom: function () {
+      beep(90, 0.28, "sawtooth", 0.05);
+      beep(55, 0.36, "triangle", 0.04);
+    },
     bounce: function () {
       beep(740, 0.05, "square", 0.024);
     },

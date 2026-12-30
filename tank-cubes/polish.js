@@ -19,6 +19,8 @@
   var lastKo = {};
   var celebrateBits = [];
   var celebrateWinner = null;
+  var celebrateTied = [];
+  var fxBits = [];
   var celebrateUntil = 0;
   var celebrateRaf = 0;
 
@@ -271,6 +273,7 @@
     drawMinimap(world, player);
     paintFeed();
     paintGuide(world, player);
+    tickFx();
     if (practiceOn) {
       tickPractice(world, player);
     }
@@ -281,7 +284,7 @@
 
   var PROMPTS = [
     "Drive with WASD or the joystick.",
-    "Shoot the practice target.",
+    "Shoot the practice target. Only 2 cubes can fly at once.",
     "Grab a ? cube.",
     "Use a stored mine or decoy with E or Power."
   ];
@@ -499,9 +502,18 @@
     var w = canvas.width;
     var h = canvas.height;
     ctx.clearRect(0, 0, w, h);
-    var winner = celebrateWinner;
-    if (winner && TC.textures && TC.textures.drawTankCanvas) {
-      TC.textures.drawTankCanvas(ctx, winner.colorIndex || 0, w / 2, 78, -Math.PI / 2, 1.8);
+    var tied = celebrateTied || [];
+    if (tied.length > 1 && TC.textures && TC.textures.drawTankCanvas) {
+      var gap = w / (tied.length + 1);
+      var t;
+      for (t = 0; t < tied.length; t += 1) {
+        TC.textures.drawTankCanvas(ctx, tied[t].colorIndex || 0, gap * (t + 1), 78, -Math.PI / 2, 1.45);
+      }
+    } else {
+      var winner = celebrateWinner;
+      if (winner && TC.textures && TC.textures.drawTankCanvas) {
+        TC.textures.drawTankCanvas(ctx, winner.colorIndex || 0, w / 2, 78, -Math.PI / 2, 1.8);
+      }
     }
     var i;
     for (i = 0; i < celebrateBits.length; i += 1) {
@@ -536,8 +548,19 @@
       return (b.knockouts || 0) - (a.knockouts || 0);
     });
     var winner = rows[0] || local || { colorIndex: 0 };
+    var top = winner.knockouts || 0;
+    celebrateTied = rows.filter(function (row) {
+      return (row.knockouts || 0) === top;
+    });
     celebrateBits = [];
     celebrateWinner = winner;
+    if (celebrateTied.length > 1) {
+      celebrateUntil = Date.now() + 400;
+      if (!celebrateRaf) {
+        celebrateRaf = window.requestAnimationFrame(drawCelebrate);
+      }
+      return;
+    }
     var colors = ["#e23b3b", "#3b6ee2", "#2fbf6a", "#f0c93a", "#8be9ff", "#e85aad"];
     var i;
     for (i = 0; i < 36; i += 1) {
@@ -662,7 +685,69 @@
     }
   }
 
+  function boom(scene, x, y, colorIndex) {
+    if (!scene || !scene.add) {
+      return;
+    }
+    var colors = [
+      TC.palette.tanks[colorIndex] ? TC.palette.tanks[colorIndex].fill : 0xe23b3b,
+      0xf0c93a,
+      0x8be9ff,
+      0xf4f6fb,
+      0x2fbf6a
+    ];
+    var i;
+    for (i = 0; i < 12; i += 1) {
+      var cube = scene.add.rectangle(x, y, 14, 14, colors[i % colors.length], 1);
+      cube.setDepth(20);
+      fxBits.push({
+        sprite: cube,
+        vx: (Math.random() - 0.5) * 260,
+        vy: (Math.random() - 0.5) * 260,
+        life: 0.8,
+        smoke: false
+      });
+    }
+    var puff = scene.add.circle(x, y, 10, 0xc9cfdb, 0.55);
+    puff.setDepth(19);
+    fxBits.push({
+      sprite: puff,
+      vx: 0,
+      vy: -12,
+      life: 0.8,
+      smoke: true
+    });
+    if (TC.audio && TC.audio.boom) {
+      TC.audio.boom();
+    }
+  }
+
+  function tickFx() {
+    var i;
+    for (i = fxBits.length - 1; i >= 0; i -= 1) {
+      var bit = fxBits[i];
+      bit.life -= 0.033;
+      if (bit.sprite) {
+        bit.sprite.x += bit.vx * 0.033;
+        bit.sprite.y += bit.vy * 0.033;
+        if (bit.smoke) {
+          bit.sprite.setScale(1 + (0.8 - bit.life) * 2.2);
+          bit.sprite.setAlpha(Math.max(0, bit.life));
+        } else {
+          bit.sprite.setAlpha(Math.max(0, bit.life / 0.8));
+        }
+      }
+      if (bit.life <= 0) {
+        if (bit.sprite) {
+          bit.sprite.destroy();
+        }
+        fxBits.splice(i, 1);
+      }
+    }
+  }
+
   TC.polish = {
+    boom: boom,
     bind: bind,
     frame: frame,
     menuFrame: menuFrame,

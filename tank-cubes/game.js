@@ -278,6 +278,8 @@
     var shot = TC.sim.fireFrom(world, tank, events);
     if (shot && tank.isPlayer) {
       TC.audio.fire();
+    } else if (!shot && tank.isPlayer && (tank.stunMs > 0 || (world && TC.sim.volleysInFlight(world, tank.id) >= C.MAX_VOLLEYS))) {
+      TC.audio.blocked();
     }
     return shot;
   }
@@ -310,11 +312,21 @@
         if (TC.polish && TC.polish.notePracticeHit) {
           TC.polish.notePracticeHit(hit.tankId);
         }
-        TC.audio.knockout();
         if (TC.polish && TC.polish.noteKnockout) {
           TC.polish.noteKnockout(world, hit.attackerId, hit.tankId);
         }
       }
+    }
+    if (events.explosions) {
+      for (i = 0; i < events.explosions.length; i += 1) {
+        var boom = events.explosions[i];
+        if (TC.polish && TC.polish.boom) {
+          TC.polish.boom(sceneRef, boom.x, boom.y, boom.colorIndex);
+        }
+      }
+    }
+    if (events.blocked && events.blocked.indexOf(player.id) >= 0) {
+      TC.audio.blocked();
     }
     for (i = 0; i < events.respawns.length; i += 1) {
       TC.audio.respawn();
@@ -361,6 +373,7 @@
       world.bullets,
       world.pickups
     );
+    player.volleys = TC.sim.volleysInFlight(world, player.id);
     TC.hud.updateHud(player, world.tanks, world.mode);
     if (TC.polish && TC.polish.frame) {
       TC.polish.frame(world, player);
@@ -430,6 +443,9 @@
         specialKind: tank.specialKind,
         stored: tank.stored,
         freezeMs: tank.freezeMs,
+        stunMs: tank.stunMs,
+        flashMs: tank.flashMs,
+        volleys: TC.sim.volleysInFlight(world, tank.id),
         invisible: TC.tank.invisible(tank),
         reconnecting: !!(tank.reconnecting || tank.takeover)
       };

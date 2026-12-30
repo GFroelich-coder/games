@@ -113,6 +113,18 @@
   function updateHud(player, tanks, mode) {
     $("hud-hits").textContent = "Hits left: " + TC.tank.hitsLeft(player);
     $("hud-ammo").textContent = "Ammo: " + player.ammo;
+    var pips = $("cube-pips");
+    if (pips) {
+      var used = typeof player.volleys === "number"
+        ? player.volleys
+        : (TC.sim && TC.gameApi && TC.gameApi.worldVolleys ? TC.gameApi.worldVolleys(player.id) : 0);
+      var nodes = pips.querySelectorAll(".cube-pip");
+      var iPip;
+      for (iPip = 0; iPip < nodes.length; iPip += 1) {
+        nodes[iPip].classList.toggle("ready", iPip >= used);
+        nodes[iPip].classList.toggle("spent", iPip < used);
+      }
+    }
     var practice = !!(TC.polish && TC.polish.practiceState && TC.polish.practiceState().on);
     $("hud-timer").textContent = practice ? "Practice" : formatTime(mode.remainingMs);
     var bits = [];

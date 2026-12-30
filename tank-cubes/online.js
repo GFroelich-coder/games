@@ -30,6 +30,7 @@
   var reconnectTries = 0;
   var intentionalClose = false;
   var lastEmojiAt = 0;
+  var lastBlockedAt = 0;
   var seenEmoji = {};
   var onlineMatch = false;
 
@@ -537,7 +538,10 @@
       speedMs: row[14],
       invisMs: row[15],
       freezeMs: row[16],
-      knockoutMs: row[17]
+      knockoutMs: row[17],
+      stunMs: row[18],
+      volleys: row[19],
+      flashMs: row[20]
     };
   }
 
@@ -570,6 +574,19 @@
     if (typeof data.knockoutMs === "number") {
       tank.knockoutMs = data.knockoutMs;
     }
+    if (typeof data.stunMs === "number") {
+      tank.stunMs = data.stunMs;
+    }
+    if (typeof data.volleys === "number") {
+      tank.volleys = data.volleys;
+    }
+    if (typeof data.flashMs === "number") {
+      tank.flashMs = data.flashMs;
+    } else if (data.hitsTaken > (tank._seenHits || 0) && (data.flags & 1)) {
+      tank.flashMs = 180;
+      tank.shakeMs = 180;
+    }
+    tank._seenHits = data.hitsTaken;
     tank.isPlayer = !!isLocal;
     tank.name = data.name;
     tank.colorIndex = data.colorIndex;
@@ -849,6 +866,7 @@
         angle: me.angle,
         speedMs: me.speedMs,
         freezeMs: me.freezeMs,
+        stunMs: me.stunMs,
         moving: false,
         treadMs: me.treadMs || 0
       };
@@ -862,9 +880,56 @@
     TC.powerups.syncTraps(world.traps, player);
     api.tickSpawns(dt * 1000);
     world.playerAreaId = TC.vision.apply(scene, world.map, player, world.tanks, world.bullets, world.pickups);
+    if (player) {
+      player.volleys = typeof player.volleys === "number" ? player.volleys : 0;
+    }
+    playOnlineFx(world, lastSnap);
+    if (player && input.fire && (player.stunMs > 0 || (player.volleys || 0) >= (C.MAX_VOLLEYS || 2))) {
+      var nowBlock = Date.now();
+      if (nowBlock - lastBlockedAt > 220) {
+        TC.audio.blocked();
+        lastBlockedAt = nowBlock;
+      }
+    }
     TC.hud.updateHud(player, world.tanks, world.mode);
     if (TC.polish && TC.polish.frame) {
       TC.polish.frame(world, player);
+    }
+  }
+
+  function playOnlineFx(world, snap) {
+    if (!world || !snap) {
+      return;
+    }
+    world.seenFx = world.seenFx || {};
+    var fx = snap.fx || [];
+    var i;
+    var live = {};
+    for (i = 0; i < fx.length; i += 1) {
+      var row = fx[i];
+      var key = row[0] + ":" + row[1] + ":" + row[2];
+      live[key] = true;
+      if (!world.seenFx[key]) {
+        world.seenFx[key] = true;
+        if (TC.polish && TC.polish.boom) {
+          TC.polish.boom(world.scene, row[1], row[2], row[3]);
+        }
+      }
+    }
+    var seen;
+    for (seen in world.seenFx) {
+      if (!live[seen]) {
+        delete world.seenFx[seen];
+      }
+    }
+    for (i = 0; i < world.tanks.length; i += 1) {
+      var tank = world.tanks[i];
+      if (tank.flashMs > 0) {
+        tank.flashMs = Math.max(0, tank.flashMs - 16);
+      }
+      if (tank.shakeMs > 0) {
+        tank.shakeMs = Math.max(0, tank.shakeMs - 16);
+      }
     }
   }
 

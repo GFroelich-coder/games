@@ -55,6 +55,8 @@
       pickups: [],
       prizes: [],
       respawns: [],
+      explosions: [],
+      blocked: [],
       ended: false
     };
   }
@@ -131,20 +133,100 @@
       tick: 0,
       inputs: {},
       botsFrozen: false,
-      practice: !!setup.practice
+      practice: !!setup.practice,
+      nextVolleyId: 1,
+      booms: []
     };
   }
 
+  function volleysInFlight(world, ownerId) {
+    var seen = {};
+    var n = 0;
+    var i;
+    if (!world) {
+      return 0;
+    }
+    for (i = 0; i < world.bullets.length; i += 1) {
+      var bullet = world.bullets[i];
+      if (!bullet.alive || bullet.ownerId !== ownerId) {
+        continue;
+      }
+      var key = bullet.volleyId || ("anon-" + i);
+      if (!seen[key]) {
+        seen[key] = true;
+        n += 1;
+      }
+    }
+    return n;
+  }
+
   function fireFrom(world, tank, events) {
+    events = events || emptyEvents();
+    if (!tank || !tank.alive) {
+      return null;
+    }
+    if (tank.stunMs > 0 || volleysInFlight(world, tank.id) >= (C.MAX_VOLLEYS || 2)) {
+      if (events.blocked) {
+        events.blocked.push(tank.id);
+      }
+      return null;
+    }
     var shots = TC.specials.fire(world.scene, tank);
     var i;
-    for (i = 0; i < shots.length; i += 1) {
-      world.bullets.push(shots[i]);
-    }
     if (shots.length) {
+      world.nextVolleyId = (world.nextVolleyId || 1) + 1;
+      var volleyId = world.nextVolleyId;
+      for (i = 0; i < shots.length; i += 1) {
+        shots[i].volleyId = volleyId;
+        world.bullets.push(shots[i]);
+      }
       events.fired.push(tank.id);
     }
     return shots[0] || null;
+  }
+
+  function noteBoom(world, tank, events) {
+    world.booms = world.booms || [];
+    world.booms.push({
+      tankId: tank.id,
+      x: tank.x,
+      y: tank.y,
+      colorIndex: tank.colorIndex,
+      lifeMs: C.EXPLOSION_MS || 800
+    });
+    if (events && events.explosions) {
+      events.explosions.push({
+        tankId: tank.id,
+        x: tank.x,
+        y: tank.y,
+        colorIndex: tank.colorIndex
+      });
+    }
+  }
+
+  function applyCombatHit(world, tank, attackerId, kind, events) {
+    var result = TC.tank.applyHit(tank);
+    if (result === "hit") {
+      if (kind === "freeze") {
+        tank.pendingFreezeMs = C.FREEZE_MS;
+        tank.freezeMs = 0;
+      }
+    }
+    if (result === "knockout") {
+      var attacker = tankById(world, attackerId);
+      if (attacker && attacker.id !== tank.id) {
+        attacker.knockouts += 1;
+      }
+      noteBoom(world, tank, events);
+    }
+    if (result) {
+      events.hits.push({
+        result: result,
+        tankId: tank.id,
+        attackerId: attackerId
+      });
+    }
+    return result;
   }
 
   function usePower(world, tank) {
@@ -174,25 +256,9 @@
         if (!world.friendlyFire && sameTeam(bullet.ownerId, tank.id) && bullet.ownerId !== tank.id) {
           continue;
         }
-        var result = TC.tank.applyHit(tank);
-        if (result && bullet.kind === "freeze" && tank.alive) {
-          tank.freezeMs = C.FREEZE_MS;
-        }
+        applyCombatHit(world, tank, bullet.ownerId, bullet.kind, events);
         TC.bullets.destroy(bullet);
         world.bullets.splice(b, 1);
-        if (result === "knockout") {
-          var attacker = tankById(world, bullet.ownerId);
-          if (attacker && attacker.id !== tank.id) {
-            attacker.knockouts += 1;
-          }
-        }
-        if (result) {
-          events.hits.push({
-            result: result,
-            tankId: tank.id,
-            attackerId: bullet.ownerId
-          });
-        }
         break;
       }
     }
@@ -304,19 +370,14 @@
     }
     var trapHits = TC.powerups.tickTraps(world.traps, world.tanks, dtMs);
     for (i = 0; i < trapHits.length; i += 1) {
-      var trapResult = TC.tank.applyHit(trapHits[i].tank);
-      if (trapResult === "knockout") {
-        var trapOwner = tankById(world, trapHits[i].trap.ownerId);
-        if (trapOwner && trapOwner.id !== trapHits[i].tank.id) {
-          trapOwner.knockouts += 1;
+      applyCombatHit(world, trapHits[i].tank, trapHits[i].trap.ownerId, trapHits[i].trap.kind, events);
+    }
+    if (world.booms) {
+      for (i = world.booms.length - 1; i >= 0; i -= 1) {
+        world.booms[i].lifeMs -= dtMs;
+        if (world.booms[i].lifeMs <= 0) {
+          world.booms.splice(i, 1);
         }
-      }
-      if (trapResult) {
-        events.hits.push({
-          result: trapResult,
-          tankId: trapHits[i].tank.id,
-          attackerId: trapHits[i].trap.ownerId
-        });
       }
     }
 
@@ -408,7 +469,10 @@
           Math.round(tank.speedMs || 0),
           Math.round(tank.invisMs || 0),
           Math.round(tank.freezeMs || 0),
-          Math.round(tank.knockoutMs || 0)
+          Math.round(tank.knockoutMs || 0),
+          Math.round(tank.stunMs || 0),
+          volleysInFlight(world, tank.id),
+          Math.round(tank.flashMs || 0)
         ];
       }),
       bullets: world.bullets.map(function (bullet) {
@@ -420,7 +484,8 @@
           Math.round(bullet.vy),
           bullet.kind,
           bullet.bounces,
-          Math.round((bullet.radius || C.BULLET_RADIUS) * 10) / 10
+          Math.round((bullet.radius || C.BULLET_RADIUS) * 10) / 10,
+          bullet.volleyId || 0
         ];
       }),
       pickups: world.pickups.map(function (item) {
@@ -439,6 +504,9 @@
       }),
       homes: world.tanks.map(function (tank) {
         return [tank.id, tank.homeRoomId];
+      }),
+      fx: (world.booms || []).map(function (boom) {
+        return [boom.tankId, Math.round(boom.x), Math.round(boom.y), boom.colorIndex, Math.round(boom.lifeMs)];
       })
     };
   }
@@ -476,6 +544,9 @@
       specialKind: tank.specialKind,
       stored: tank.stored,
       freezeMs: tank.freezeMs,
+      stunMs: tank.stunMs,
+      flashMs: tank.flashMs,
+      volleys: volleysInFlight(world, tank.id),
       invisible: TC.tank.invisible(tank),
       reconnecting: !!(tank.reconnecting || tank.takeover),
       takeover: !!tank.takeover
@@ -487,6 +558,7 @@
     tankById: tankById,
     createMatch: createMatch,
     fireFrom: fireFrom,
+    volleysInFlight: volleysInFlight,
     usePower: usePower,
     step: step,
     setInput: setInput,
