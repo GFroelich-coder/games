@@ -12,10 +12,15 @@
   var feed = [];
   var practiceStep = 0;
   var practiceOn = false;
+  var practiceHits = 0;
   var menuTanks = [];
   var menuShots = [];
   var lastMenu = 0;
   var lastKo = {};
+  var celebrateBits = [];
+  var celebrateWinner = null;
+  var celebrateUntil = 0;
+  var celebrateRaf = 0;
 
   function $(id) {
     return document.getElementById(id);
@@ -37,11 +42,23 @@
     }
   }
 
+  function joiningFromLink() {
+    try {
+      if (/^#join=/i.test(location.hash || "")) {
+        return true;
+      }
+    } catch (err) {
+      // Ignore missing location.
+    }
+    var join = $("join-panel");
+    return !!(join && !join.hidden);
+  }
+
   function displayName(tank) {
     if (!tank) {
       return "Tank";
     }
-    return (tank.colorName || "Tank") + " Tank";
+    return (tank.name || tank.colorName || "Tank") + (tank.colorName && tank.name !== tank.colorName ? "" : " Tank");
   }
 
   function noteKnockout(world, attackerId, victimId) {
@@ -52,6 +69,12 @@
     var victim = TC.sim.tankById(world, victimId);
     var line = displayName(attacker) + " knocked out " + displayName(victim);
     feed.push({ text: line, until: Date.now() + 4000 });
+    paintFeed();
+  }
+
+  function clearFeed() {
+    feed = [];
+    lastKo = {};
     paintFeed();
   }
 
@@ -192,10 +215,62 @@
     }
   }
 
+  function worldToScreen(x, y) {
+    var game = $("game");
+    var canvas = game && game.querySelector("canvas");
+    if (!canvas || !TC.game || !TC.game.scene) {
+      return null;
+    }
+    var scene = TC.game.scene.keys.Play;
+    if (!scene || !scene.cameras) {
+      return null;
+    }
+    var cam = scene.cameras.main;
+    var rect = canvas.getBoundingClientRect();
+    return {
+      x: rect.left + (x - cam.worldView.x) * cam.zoom,
+      y: rect.top + (y - cam.worldView.y) * cam.zoom
+    };
+  }
+
+  function paintGuide(world, player) {
+    var el = $("practice-guide");
+    if (!el) {
+      return;
+    }
+    if (!practiceOn || !world || !player) {
+      el.hidden = true;
+      return;
+    }
+    var target = null;
+    var label = "▼";
+    if (practiceStep <= 1) {
+      target = world.tanks[1];
+      label = "▼ Target";
+    } else if (practiceStep === 2 && world.mysteries && world.mysteries[0]) {
+      target = world.mysteries[0];
+      label = "▼ ? cube";
+    }
+    if (!target) {
+      el.hidden = true;
+      return;
+    }
+    var pos = worldToScreen(target.x, target.y);
+    if (!pos) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    el.textContent = label;
+    el.style.left = Math.round(pos.x) + "px";
+    el.style.top = Math.round(pos.y) + "px";
+  }
+
   function frame(world, player) {
     paintStatus(player);
     drawMinimap(world, player);
     paintFeed();
+    paintGuide(world, player);
     if (practiceOn) {
       tickPractice(world, player);
     }
@@ -218,10 +293,31 @@
     }
   }
 
+  function showStartButton(on) {
+    var start = $("practice-start");
+    if (start) {
+      start.hidden = !on;
+    }
+  }
+
+  function hidePracticeUi() {
+    var panel = $("practice");
+    if (panel) {
+      panel.hidden = true;
+      panel.classList.remove("banner");
+    }
+    var guide = $("practice-guide");
+    if (guide) {
+      guide.hidden = true;
+    }
+  }
+
   function startPractice() {
     practiceOn = true;
     practiceStep = 0;
+    practiceHits = 0;
     setPrompt(PROMPTS[0]);
+    showStartButton(false);
     var panel = $("practice");
     if (panel) {
       panel.hidden = false;
@@ -232,12 +328,48 @@
     }
   }
 
+  function stopMatchToMenu() {
+    practiceOn = false;
+    hidePracticeUi();
+    var finish = $("practice-finish");
+    if (finish) {
+      finish.hidden = true;
+    }
+    setPaused(false);
+    if (TC.gameApi && TC.gameApi.stopMatch) {
+      TC.gameApi.stopMatch();
+    }
+    TC.hud.showHud(false);
+    TC.hud.showEnd(false);
+    TC.hud.showSetup(false);
+    TC.hud.showMenu(true);
+  }
+
   function finishPractice() {
     practiceOn = false;
     setPracticeDone();
-    var panel = $("practice");
-    if (panel) {
-      panel.hidden = true;
+    hidePracticeUi();
+    if (TC.gameApi && TC.gameApi.stopMatch) {
+      TC.gameApi.stopMatch();
+    }
+    TC.hud.showHud(false);
+    var finish = $("practice-finish");
+    if (finish) {
+      finish.hidden = false;
+    }
+  }
+
+  function skipPractice() {
+    setPracticeDone();
+    stopMatchToMenu();
+  }
+
+  function notePracticeHit(victimId) {
+    if (!practiceOn) {
+      return;
+    }
+    if (victimId === 1) {
+      practiceHits += 1;
     }
   }
 
@@ -245,11 +377,13 @@
     if (!player || !world) {
       return;
     }
-    if (practiceStep === 0 && (Math.abs(player.x - world.tanks[0].homeX) > 8 || player.moving)) {
+    var dummy = world.tanks[1];
+    var startX = world.tanks[0].homeX || world.tanks[0].x;
+    if (practiceStep === 0 && (player.moving || Math.abs(player.x - startX) > 8)) {
       practiceStep = 1;
-    } else if (practiceStep === 1 && world.bullets.length) {
+    } else if (practiceStep === 1 && dummy && (practiceHits > 0 || dummy.hitsTaken > 0)) {
       practiceStep = 2;
-    } else if (practiceStep === 2 && (player.stored || player.powerShield || player.speedMs || player.invisMs || player.specialMs)) {
+    } else if (practiceStep === 2 && (player.stored === "mine" || player.stored === "decoy")) {
       practiceStep = 3;
     } else if (practiceStep === 3 && !player.stored) {
       finishPractice();
@@ -288,7 +422,8 @@
         y: 120 + (i % 2) * 180,
         vx: (i % 2 ? -1 : 1) * (40 + i * 8),
         vy: (i % 3 ? 1 : -1) * 28,
-        color: TC.palette.tanks[i].fill
+        angle: i % 2 ? Math.PI : 0,
+        colorIndex: i
       });
     }
   }
@@ -326,8 +461,10 @@
       if (tank.y < 24 || tank.y > h - 24) {
         tank.vy *= -1;
       }
-      ctx.fillStyle = "#" + tank.color.toString(16).padStart(6, "0");
-      ctx.fillRect(tank.x - 14, tank.y - 10, 28, 20);
+      tank.angle = Math.atan2(tank.vy, tank.vx);
+      if (TC.textures && TC.textures.drawTankCanvas) {
+        TC.textures.drawTankCanvas(ctx, tank.colorIndex, tank.x, tank.y, tank.angle, 1.15);
+      }
       if (Math.random() < 0.02) {
         menuShots.push({ x: tank.x, y: tank.y, vx: tank.vx * 2, vy: tank.vy * 2, life: 40 });
       }
@@ -351,6 +488,75 @@
     }
   }
 
+  function drawCelebrate() {
+    var canvas = $("end-art");
+    var end = $("end-screen");
+    if (!canvas || !end || end.hidden) {
+      celebrateRaf = 0;
+      return;
+    }
+    var ctx = canvas.getContext("2d");
+    var w = canvas.width;
+    var h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    var winner = celebrateWinner;
+    if (winner && TC.textures && TC.textures.drawTankCanvas) {
+      TC.textures.drawTankCanvas(ctx, winner.colorIndex || 0, w / 2, 78, -Math.PI / 2, 1.8);
+    }
+    var i;
+    for (i = 0; i < celebrateBits.length; i += 1) {
+      var bit = celebrateBits[i];
+      bit.x += bit.vx;
+      bit.y += bit.vy;
+      bit.vy += 0.08;
+      bit.life -= 1;
+      ctx.fillStyle = bit.color;
+      ctx.fillRect(bit.x, bit.y, bit.size, bit.size);
+    }
+    celebrateBits = celebrateBits.filter(function (bit) {
+      return bit.life > 0 && bit.y < h + 8;
+    });
+    if (Date.now() < celebrateUntil || celebrateBits.length) {
+      celebrateRaf = window.requestAnimationFrame(drawCelebrate);
+    } else {
+      celebrateRaf = 0;
+      if (winner && TC.textures && TC.textures.drawTankCanvas) {
+        ctx.clearRect(0, 0, w, h);
+        TC.textures.drawTankCanvas(ctx, winner.colorIndex || 0, w / 2, 78, -Math.PI / 2, 1.8);
+      }
+    }
+  }
+
+  function celebrate(tanks, local) {
+    var canvas = $("end-art");
+    if (!canvas) {
+      return;
+    }
+    var rows = (tanks || []).slice().sort(function (a, b) {
+      return (b.knockouts || 0) - (a.knockouts || 0);
+    });
+    var winner = rows[0] || local || { colorIndex: 0 };
+    celebrateBits = [];
+    celebrateWinner = winner;
+    var colors = ["#e23b3b", "#3b6ee2", "#2fbf6a", "#f0c93a", "#8be9ff", "#e85aad"];
+    var i;
+    for (i = 0; i < 36; i += 1) {
+      celebrateBits.push({
+        x: canvas.width / 2,
+        y: 70,
+        vx: (Math.random() - 0.5) * 6,
+        vy: -2 - Math.random() * 4,
+        size: 4 + Math.floor(Math.random() * 5),
+        color: colors[i % colors.length],
+        life: 50 + Math.floor(Math.random() * 30)
+      });
+    }
+    celebrateUntil = Date.now() + 1800;
+    if (!celebrateRaf) {
+      celebrateRaf = window.requestAnimationFrame(drawCelebrate);
+    }
+  }
+
   function bind() {
     var pauseBtn = $("pause-btn");
     if (pauseBtn) {
@@ -364,6 +570,12 @@
         setPaused(false);
       });
     }
+    var quit = $("pause-quit");
+    if (quit) {
+      quit.addEventListener("click", function () {
+        stopMatchToMenu();
+      });
+    }
     var practiceBtn = $("practice-menu");
     if (practiceBtn) {
       practiceBtn.addEventListener("click", function () {
@@ -371,10 +583,36 @@
         startPractice();
       });
     }
+    var startBtn = $("practice-start");
+    if (startBtn) {
+      startBtn.addEventListener("click", function () {
+        startPractice();
+      });
+    }
     var skip = $("practice-skip");
     if (skip) {
       skip.addEventListener("click", function () {
-        finishPractice();
+        skipPractice();
+      });
+    }
+    var practiceSolo = $("practice-solo");
+    if (practiceSolo) {
+      practiceSolo.addEventListener("click", function () {
+        var finish = $("practice-finish");
+        if (finish) {
+          finish.hidden = true;
+        }
+        TC.hud.showMenu(false);
+        TC.hud.showSetup(true);
+      });
+    }
+    var practiceMenuEnd = $("practice-menu-end");
+    if (practiceMenuEnd) {
+      practiceMenuEnd.addEventListener("click", function () {
+        var finish = $("practice-finish");
+        if (finish) {
+          finish.hidden = true;
+        }
         TC.hud.showMenu(true);
       });
     }
@@ -382,6 +620,15 @@
     if (mapToggle) {
       mapToggle.addEventListener("click", function () {
         $("minimap-wrap").classList.toggle("collapsed");
+      });
+    }
+    var emojiToggle = $("emoji-toggle");
+    if (emojiToggle) {
+      emojiToggle.addEventListener("click", function () {
+        var bar = $("emoji-bar");
+        if (bar) {
+          bar.hidden = !bar.hidden;
+        }
       });
     }
     window.addEventListener("keydown", function (ev) {
@@ -398,12 +645,13 @@
       ev.preventDefault();
       togglePause();
     });
-    if (!practiceDone() && TC.netConfig && TC.netConfig.queryParam("test") !== "1") {
+    if (!practiceDone() && TC.netConfig && TC.netConfig.queryParam("test") !== "1" && !joiningFromLink()) {
       TC.hud.showMenu(false);
       var panel = $("practice");
       if (panel) {
         panel.hidden = false;
       }
+      showStartButton(true);
       setPrompt("Try a short practice round?");
     }
     if (window.innerWidth < 900) {
@@ -419,13 +667,24 @@
     frame: frame,
     menuFrame: menuFrame,
     noteKnockout: noteKnockout,
+    notePracticeHit: notePracticeHit,
+    clearFeed: clearFeed,
+    celebrate: celebrate,
     paused: function () {
       return paused;
     },
     setPaused: setPaused,
     startPractice: startPractice,
+    skipPractice: skipPractice,
     practiceState: function () {
-      return { on: practiceOn, step: practiceStep, done: practiceDone(), prompt: ($("practice-prompt") || {}).textContent || "" };
+      return {
+        on: practiceOn,
+        step: practiceStep,
+        done: practiceDone(),
+        hits: practiceHits,
+        prompt: ($("practice-prompt") || {}).textContent || "",
+        finish: !($("practice-finish") || {}).hidden
+      };
     },
     feed: function () {
       return feed.map(function (item) {

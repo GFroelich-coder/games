@@ -81,8 +81,32 @@ for (const view of [
   });
   if (hud.font < 16) fail.push(view.name + " HUD text smaller than 16px");
   if (hud.gameTop + 1 < hud.hudBottom) fail.push(view.name + " HUD overlaps play area");
-  const miniBottom = await page.evaluate(() => document.getElementById("minimap-wrap").getBoundingClientRect().bottom);
-  if (view.name === "desktop" && miniBottom > hud.gameTop + 2) fail.push(view.name + " minimap covers play");
+  const overlap = await page.evaluate(() => {
+    function box(id) {
+      const el = document.getElementById(id);
+      if (!el || el.hidden) return null;
+      const r = el.getBoundingClientRect();
+      return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height };
+    }
+    function hits(a, b) {
+      return a && b && a.w > 0 && b.w > 0 && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    }
+    const mini = box("minimap-wrap");
+    return {
+      pause: hits(mini, box("pause-btn")),
+      music: hits(mini, box("music-toggle")),
+      sfx: hits(mini, box("sfx-toggle")),
+      kos: document.getElementById("hud-kos").textContent,
+      kosSize: parseFloat(getComputedStyle(document.getElementById("hud-kos")).fontSize)
+    };
+  });
+  if (view.name === "desktop" && (overlap.pause || overlap.music || overlap.sfx)) {
+    fail.push(view.name + " minimap covers a HUD control");
+  }
+  if (overlap.kosSize < 16) fail.push(view.name + " scoreboard smaller than 16px");
+  if (!/\d/.test(overlap.kos) || overlap.kos.indexOf("Knockouts:") === 0) {
+    fail.push(view.name + " scoreboard should pair names with scores: " + overlap.kos);
+  }
 
   await page.evaluate(() => {
     window.TankCubesTest.setAmmo(0, 0);

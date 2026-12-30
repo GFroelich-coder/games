@@ -171,6 +171,11 @@
           btn.click();
         }
       },
+      kickOnline: function (seat) {
+        if (TC.online && TC.online.kickSeat) {
+          TC.online.kickSeat(seat);
+        }
+      },
       sendMove: function (x, y, fire) {
         if (TC.online) {
           TC.online.sendInput({ moveX: x, moveY: y, fire: !!fire, usePower: false });

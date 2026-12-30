@@ -1,4 +1,4 @@
-// Keyboard (WASD / arrows, Space) and on-screen joystick + fire button.
+// Keyboard (WASD / arrows, Space) and a floating on-screen joystick + fire button.
 (function () {
   "use strict";
 
@@ -19,6 +19,7 @@
   var fireHeld = false;
   var powerPressed = false;
   var bound = false;
+  var DEADZONE = 0.15;
 
   function setKey(code, down) {
     if (code === "KeyW" || code === "ArrowUp") {
@@ -64,31 +65,53 @@
   }
 
   function bindStick(root) {
+    var zone = root.querySelector("#stick-zone");
     var pad = root.querySelector("#stick");
     var knob = root.querySelector("#stick-knob");
-    if (!pad || !knob) {
+    if (!zone || !pad || !knob) {
       return;
     }
     var pid = null;
+    var origin = { x: 0, y: 0 };
+    var radius = 46;
 
-    function center() {
-      var rect = pad.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, r: rect.width / 2 };
+    function placePad(clientX, clientY) {
+      var size = pad.offsetWidth || 112;
+      radius = size / 2 - 10;
+      pad.style.left = Math.round(clientX - size / 2) + "px";
+      pad.style.top = Math.round(clientY - size / 2) + "px";
+      pad.style.bottom = "auto";
+      pad.hidden = false;
     }
 
     function apply(clientX, clientY) {
-      var c = center();
-      var dx = clientX - c.x;
-      var dy = clientY - c.y;
+      var dx = clientX - origin.x;
+      var dy = clientY - origin.y;
       var len = Math.sqrt(dx * dx + dy * dy) || 1;
-      var max = c.r - 10;
-      var mag = Math.min(len, max);
+      if (len > radius) {
+        origin.x = clientX - (dx / len) * radius;
+        origin.y = clientY - (dy / len) * radius;
+        placePad(origin.x, origin.y);
+        dx = clientX - origin.x;
+        dy = clientY - origin.y;
+        len = Math.sqrt(dx * dx + dy * dy) || 1;
+      }
+      var mag = Math.min(len, radius);
       var nx = (dx / len) * mag;
       var ny = (dy / len) * mag;
       knob.style.transform = "translate(" + nx + "px," + ny + "px)";
-      stick.x = nx / max;
-      stick.y = ny / max;
-      stick.active = mag > 8;
+      var ax = nx / radius;
+      var ay = ny / radius;
+      var strength = Math.sqrt(ax * ax + ay * ay);
+      if (strength < DEADZONE) {
+        stick.x = 0;
+        stick.y = 0;
+        stick.active = false;
+        return;
+      }
+      stick.x = ax;
+      stick.y = ay;
+      stick.active = true;
     }
 
     function clear() {
@@ -97,23 +120,27 @@
       stick.y = 0;
       stick.active = false;
       knob.style.transform = "translate(0px,0px)";
+      pad.hidden = true;
     }
 
-    pad.addEventListener("pointerdown", function (ev) {
+    zone.addEventListener("pointerdown", function (ev) {
       ev.preventDefault();
       pid = ev.pointerId;
-      pad.setPointerCapture(pid);
+      zone.setPointerCapture(pid);
+      origin.x = ev.clientX;
+      origin.y = ev.clientY;
+      placePad(origin.x, origin.y);
       apply(ev.clientX, ev.clientY);
     });
-    pad.addEventListener("pointermove", function (ev) {
+    zone.addEventListener("pointermove", function (ev) {
       if (pid !== ev.pointerId) {
         return;
       }
       ev.preventDefault();
       apply(ev.clientX, ev.clientY);
     });
-    pad.addEventListener("pointerup", clear);
-    pad.addEventListener("pointercancel", clear);
+    zone.addEventListener("pointerup", clear);
+    zone.addEventListener("pointercancel", clear);
   }
 
   function bindFire(root) {
@@ -198,6 +225,10 @@
     var el = document.getElementById("touch-controls");
     if (el) {
       el.hidden = !on;
+    }
+    var pad = document.getElementById("stick");
+    if (pad && !on) {
+      pad.hidden = true;
     }
   }
 

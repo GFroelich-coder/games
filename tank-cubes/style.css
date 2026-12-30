@@ -45,13 +45,37 @@ body {
   z-index: 5;
 }
 
+#join-panel.panel,
+#host-panel.panel,
+#lobby-panel.panel,
+#setup.panel,
+#how-to.panel,
+#pause-screen.panel,
+#end-screen.panel,
+#practice.panel,
+#practice-finish.panel {
+  background: #090b10;
+  z-index: 8;
+}
+
 #practice.banner {
   inset: auto 12px auto 12px;
-  top: 176px;
+  top: 188px;
   height: auto;
-  background: rgba(9, 11, 16, 0.92);
+  background: rgba(9, 11, 16, 0.94);
   justify-content: flex-start;
-  z-index: 6;
+  z-index: 9;
+}
+
+#practice-guide {
+  position: absolute;
+  z-index: 5;
+  pointer-events: none;
+  color: #f0c93a;
+  font-size: 28px;
+  font-weight: 800;
+  text-shadow: 0 2px 0 #141820;
+  transform: translate(-50%, -120%);
 }
 
 .miss {
@@ -89,6 +113,14 @@ body {
 #lobby-time-1[hidden],
 #emoji-bar[hidden],
 #emoji-layer[hidden],
+#emoji-toggle[hidden],
+#practice-guide[hidden],
+#practice-finish[hidden],
+#minimap-wrap[hidden],
+#stick[hidden],
+#practice-start[hidden],
+#menu-status[hidden],
+#lobby-copy-status[hidden],
 #online-offline-note[hidden] {
   display: none !important;
 }
@@ -110,7 +142,15 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding: 8px max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  position: absolute;
+  right: 12px;
+  top: 52px;
+  z-index: 6;
+  background: #090b10;
+  border: 2px solid #465066;
+  border-radius: 12px;
+  padding: 8px;
+  max-width: min(280px, calc(100% - 24px));
 }
 
 #emoji-bar button {
@@ -289,34 +329,24 @@ h2 {
   position: absolute;
   left: 0;
   right: 0;
-  top: 148px;
+  top: 176px;
   bottom: 0;
   height: auto;
 }
 
 #shell.playing #hud {
-  height: 148px;
+  height: 176px;
   bottom: auto;
   background: #090b10;
 }
 
 @media (max-width: 900px) {
-  #minimap-toggle {
-    display: inline-block;
-    min-height: 44px;
-    margin-bottom: 6px;
-  }
-
   #shell.playing #game {
-    top: 168px;
+    top: 196px;
   }
 
   #shell.playing #hud {
-    height: 168px;
-  }
-
-  #ko-feed {
-    top: 176px;
+    height: 196px;
   }
 }
 
@@ -362,13 +392,16 @@ h2 {
 }
 
 #ko-feed {
-  position: absolute;
-  top: 148px;
-  left: 12px;
+  position: relative;
+  top: auto;
+  left: auto;
   z-index: 4;
   pointer-events: none;
   font-size: 16px;
   color: #f4f6fb;
+  padding: 2px 12px 0;
+  max-height: 44px;
+  overflow: hidden;
 }
 
 #ko-feed p {
@@ -379,11 +412,20 @@ h2 {
 }
 
 #minimap-wrap {
+  display: none;
   position: absolute;
   right: 12px;
-  top: 8px;
+  top: 184px;
   z-index: 4;
   pointer-events: auto;
+}
+
+#shell.playing #minimap-wrap {
+  display: block;
+}
+
+#minimap-wrap[hidden] {
+  display: none !important;
 }
 
 #minimap {
@@ -399,7 +441,17 @@ h2 {
   display: none;
 }
 
-#minimap-wrap.collapsed #minimap {
+@media (max-width: 900px) {
+  #minimap-toggle {
+    display: inline-block;
+  }
+
+  #minimap-wrap {
+    top: 204px;
+  }
+}
+
+#shell.playing #minimap-wrap.collapsed {
   display: none;
 }
 
@@ -409,8 +461,9 @@ h2 {
 
 .hud-kos {
   margin: 6px 0 0;
-  color: #c9cfdb;
-  font-size: 0.92rem;
+  color: #f4f6fb;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .hud-actions {
@@ -450,18 +503,27 @@ h2 {
   z-index: 4;
 }
 
+#stick-zone,
 #stick,
 #fire-btn,
 #power-btn {
   pointer-events: auto;
 }
 
+#stick-zone {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 48%;
+  height: 42%;
+}
+
 #stick {
   position: absolute;
-  left: max(16px, env(safe-area-inset-left));
-  bottom: max(16px, env(safe-area-inset-bottom));
-  width: 128px;
-  height: 128px;
+  left: 16px;
+  bottom: 16px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
   background: rgba(23, 29, 43, 0.72);
   border: 3px solid #465066;
@@ -480,10 +542,10 @@ h2 {
 
 #fire-btn {
   position: absolute;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(28px, env(safe-area-inset-bottom));
-  width: 84px;
-  height: 84px;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: #e23b3b;
   border-color: #8e1e1e;
@@ -495,10 +557,10 @@ h2 {
 
 #power-btn {
   position: absolute;
-  right: max(28px, env(safe-area-inset-right));
-  bottom: max(122px, calc(env(safe-area-inset-bottom) + 122px));
-  width: 56px;
-  height: 56px;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(88px, calc(env(safe-area-inset-bottom) + 88px));
+  width: 52px;
+  height: 52px;
   min-width: 44px;
   min-height: 44px;
   border-radius: 50%;
@@ -508,6 +570,12 @@ h2 {
   font: inherit;
   font-weight: 700;
   font-size: 0.78rem;
+}
+
+#end-art {
+  width: min(320px, 90vw);
+  height: 160px;
+  display: block;
 }
 
 #power-btn:disabled {

@@ -128,6 +128,69 @@
     world = null;
   }
 
+  function openNear(map, x, y, dx, dy) {
+    var nx = x + dx;
+    var ny = y + dy;
+    if (!TC.map.circleHitsSolid(map, nx, ny, C.TANK_RADIUS)) {
+      return { x: nx, y: ny };
+    }
+    var tries = [
+      [dx, 0],
+      [0, dy],
+      [-dx, 0],
+      [0, -dy],
+      [dx, dy],
+      [-dx, dy]
+    ];
+    var i;
+    for (i = 0; i < tries.length; i += 1) {
+      nx = x + tries[i][0];
+      ny = y + tries[i][1];
+      if (!TC.map.circleHitsSolid(map, nx, ny, C.TANK_RADIUS)) {
+        return { x: nx, y: ny };
+      }
+    }
+    return { x: x, y: y };
+  }
+
+  function placePracticeLayout(match) {
+    var player = match.tanks[0];
+    var dummy = match.tanks[1];
+    if (!player || !dummy) {
+      return;
+    }
+    var spot = openNear(match.map, player.x, player.y, 96, 0);
+    dummy.x = spot.x;
+    dummy.y = spot.y;
+    dummy.homeX = spot.x;
+    dummy.homeY = spot.y;
+    dummy.angle = Math.PI;
+    dummy.shieldMs = 0;
+    player.homeX = player.x;
+    player.homeY = player.y;
+    if (dummy.sprite) {
+      dummy.sprite.setPosition(dummy.x, dummy.y);
+    }
+    if (match.mysteries && match.mysteries[0]) {
+      var cube = openNear(match.map, player.x, player.y, 0, 72);
+      match.mysteries[0].x = cube.x;
+      match.mysteries[0].y = cube.y;
+      match.mysteries[0].active = true;
+      if (match.mysteries[0].sprite) {
+        match.mysteries[0].sprite.setPosition(cube.x, cube.y);
+        match.mysteries[0].sprite.setVisible(true);
+      }
+    }
+  }
+
+  function stopMatch() {
+    playing = false;
+    ended = false;
+    clearWorld();
+    TC.hud.showHud(false);
+    TC.hud.showEnd(false);
+  }
+
   function startGame(setup) {
     lastSetup = setup || lastSetup;
     var practice = !!lastSetup.practice;
@@ -144,6 +207,18 @@
     TC.hud.showSetup(false);
     TC.hud.showEnd(false);
     TC.hud.showHud(true);
+    var emojiToggle = document.getElementById("emoji-toggle");
+    if (emojiToggle) {
+      emojiToggle.hidden = true;
+    }
+    var emojiBar = document.getElementById("emoji-bar");
+    if (emojiBar) {
+      emojiBar.hidden = true;
+    }
+    var finish = document.getElementById("practice-finish");
+    if (finish) {
+      finish.hidden = true;
+    }
 
     clearWorld();
     var scene = sceneRef;
@@ -153,6 +228,16 @@
       { id: 0, name: "You", isPlayer: true, isBot: false, colorIndex: 0 }
     ];
     var i;
+    if (practice) {
+      seats.push({
+        id: 1,
+        name: "Target",
+        isPlayer: false,
+        isBot: false,
+        dummy: true,
+        colorIndex: 1
+      });
+    }
     for (i = 0; i < botCount; i += 1) {
       seats.push({
         id: i + 1,
@@ -167,8 +252,15 @@
     world = TC.sim.createMatch({
       scene: scene,
       minutes: minutes,
-      seats: seats
+      seats: seats,
+      practice: practice
     });
+    if (practice) {
+      placePracticeLayout(world);
+    }
+    if (TC.polish && TC.polish.clearFeed) {
+      TC.polish.clearFeed();
+    }
     world.botsFrozen = false;
     scene.cameras.main.setBounds(0, 0, world.map.widthPx, world.map.heightPx);
 
@@ -211,7 +303,13 @@
       var hit = events.hits[i];
       if (hit.result === "blocked" || hit.result === "hit") {
         TC.audio.hit();
+        if (TC.polish && TC.polish.notePracticeHit) {
+          TC.polish.notePracticeHit(hit.tankId);
+        }
       } else if (hit.result === "knockout") {
+        if (TC.polish && TC.polish.notePracticeHit) {
+          TC.polish.notePracticeHit(hit.tankId);
+        }
         TC.audio.knockout();
         if (TC.polish && TC.polish.noteKnockout) {
           TC.polish.noteKnockout(world, hit.attackerId, hit.tankId);
@@ -267,8 +365,11 @@
     if (TC.polish && TC.polish.frame) {
       TC.polish.frame(world, player);
     }
+    if (!world) {
+      return;
+    }
 
-    if (world.mode.ended) {
+    if (world.mode.ended && !(lastSetup && lastSetup.practice)) {
       finishMatch();
     }
   }
@@ -958,7 +1059,10 @@
         pulseSpawn: pulseSpawn
       });
     }
-    TC.hud.showMenu(true);
+    var joinOpen = document.getElementById("join-panel") && !document.getElementById("join-panel").hidden;
+    var hostOpen = document.getElementById("host-panel") && !document.getElementById("host-panel").hidden;
+    var lobbyOpen = document.getElementById("lobby-panel") && !document.getElementById("lobby-panel").hidden;
+    TC.hud.showMenu(!(joinOpen || hostOpen || lobbyOpen));
     TC.hud.showSetup(false);
     TC.hud.showHud(false);
     TC.hud.showEnd(false);
@@ -968,7 +1072,8 @@
       },
       startPractice: function () {
         startGame({ bots: 0, minutes: 3, levels: [], practice: true, mode: C.MODE_TIMED });
-      }
+      },
+      stopMatch: stopMatch
     };
     if (TC.polish && TC.polish.bind) {
       TC.polish.bind();

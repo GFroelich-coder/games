@@ -92,6 +92,7 @@
         })
       );
       tanks[i].seat = typeof seat.seat === "number" ? seat.seat : i;
+      tanks[i].dummy = !!seat.dummy;
     }
 
     var spawns = [];
@@ -129,7 +130,8 @@
       kidSafe: !!setup.kidSafe,
       tick: 0,
       inputs: {},
-      botsFrozen: false
+      botsFrozen: false,
+      practice: !!setup.practice
     };
   }
 
@@ -197,6 +199,9 @@
   }
 
   function readInput(world, tank, humanInputs, dtMs) {
+    if (tank.dummy) {
+      return { moveX: 0, moveY: 0, fire: false, usePower: false };
+    }
     if (tank.isBot || tank.takeover) {
       if (!tank.alive || world.botsFrozen) {
         return { moveX: 0, moveY: 0, fire: false, usePower: false };
@@ -284,6 +289,9 @@
         }
       }
       if (prize && grabber) {
+        if (world.practice && prize !== "mine" && prize !== "decoy") {
+          prize = world.tick % 2 ? "mine" : "decoy";
+        }
         events.prizes.push({
           tankId: grabber.id,
           prize: TC.powerups.applyPrize(grabber, prize)
@@ -312,7 +320,9 @@
       }
     }
 
-    TC.modes.tick(world.mode, dtMs);
+    if (!world.practice) {
+      TC.modes.tick(world.mode, dtMs);
+    }
     if (world.mode.ended) {
       events.ended = true;
     }

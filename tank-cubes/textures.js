@@ -257,9 +257,77 @@
     }
   }
 
+  function hexColor(n) {
+    return "#" + (n >>> 0).toString(16).padStart(6, "0");
+  }
+
+  function drawTankCanvas(ctx, colorIndex, x, y, angle, scale) {
+    var color = P.tanks[colorIndex] || P.tanks[0];
+    var s = scale || 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle || 0);
+    ctx.scale(s, s);
+    ctx.translate(-TANK_TEX_W / 2, -TANK_TEX_H / 2);
+
+    function tread(tx, ty) {
+      ctx.fillStyle = hexColor(P.ink);
+      ctx.fillRect(tx, ty, 34, 8);
+      ctx.fillStyle = "#2a3140";
+      ctx.fillRect(tx + 2, ty + 2, 30, 4);
+      var link;
+      for (link = 0; link < 7; link += 1) {
+        ctx.fillStyle = "#8a93a6";
+        ctx.fillRect(tx + 3 + link * 5, ty + 2, 2, 4);
+      }
+    }
+    tread(3, 1);
+    tread(3, 31);
+
+    ctx.fillStyle = hexColor(P.ink);
+    ctx.fillRect(6, 8, 30, 24);
+    ctx.fillStyle = hexColor(color.dark);
+    ctx.fillRect(8, 10, 26, 20);
+    ctx.fillStyle = hexColor(color.fill);
+    ctx.fillRect(9, 11, 24, 18);
+    ctx.fillStyle = hexColor(color.dark);
+    ctx.fillRect(13, 14, 16, 12);
+    ctx.fillStyle = hexColor(color.light);
+    ctx.fillRect(9, 11, 24, 3);
+    ctx.fillRect(9, 11, 3, 18);
+
+    ctx.fillStyle = hexColor(P.ink);
+    ctx.beginPath();
+    ctx.arc(22, 20, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hexColor(color.dark);
+    ctx.beginPath();
+    ctx.arc(22, 20, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hexColor(color.fill);
+    ctx.beginPath();
+    ctx.arc(22, 20, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hexColor(color.light);
+    ctx.beginPath();
+    ctx.arc(20, 18, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = hexColor(P.ink);
+    ctx.fillRect(28, 17, 20, 6);
+    ctx.fillStyle = hexColor(color.dark);
+    ctx.fillRect(29, 18, 18, 4);
+    ctx.fillStyle = hexColor(color.light);
+    ctx.fillRect(29, 18, 18, 1);
+    ctx.fillStyle = hexColor(P.ink);
+    ctx.fillRect(47, 16, 4, 8);
+    ctx.restore();
+  }
+
   TC.textures = {
     ensureTexture: ensureTexture,
     makeAll: makeAll,
+    drawTankCanvas: drawTankCanvas,
     tankKey: function (colorIndex, rolling) {
       var key = "tank-" + P.tanks[colorIndex].id;
       return rolling ? key + "-roll" : key;
