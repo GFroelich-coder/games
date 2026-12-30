@@ -54,6 +54,21 @@
       },
       showTouch: function (on) {
         return api.showTouch(on);
+      },
+      howTo: function () {
+        return api.howTo();
+      },
+      dismissHowTo: function (hideAgain) {
+        return api.dismissHowTo(hideAgain);
+      },
+      openHowTo: function () {
+        return api.openHowTo();
+      },
+      pickupPop: function () {
+        return api.pickupPop();
+      },
+      tuning: function () {
+        return api.tuning();
       }
     };
   };

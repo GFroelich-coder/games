@@ -55,6 +55,8 @@ body {
 #hud[hidden],
 #touch-controls[hidden],
 #end-screen[hidden],
+#how-to[hidden],
+#pickup-pop[hidden],
 #fullscreen-setup[hidden],
 #fullscreen-play[hidden] {
   display: none !important;
@@ -251,4 +253,54 @@ h2 {
   justify-content: space-between;
   gap: 12px;
   min-height: 36px;
+}
+
+.howto h2 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+}
+
+.howto-list {
+  margin: 0;
+  padding: 0 0 0 1.2em;
+  max-width: 28ch;
+  font-size: clamp(1.15rem, 3.4vw, 1.45rem);
+  line-height: 1.45;
+}
+
+.howto-list li {
+  margin: 0 0 10px;
+}
+
+.dont-show {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.dont-show input {
+  width: 28px;
+  height: 28px;
+}
+
+#pickup-pop {
+  position: absolute;
+  z-index: 7;
+  transform: translate(-50%, -120%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #f0c93a;
+  color: #1a1604;
+  font-weight: 800;
+  font-size: 1.15rem;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: pop-float 1.1s ease-out forwards;
+}
+
+@keyframes pop-float {
+  from { opacity: 1; transform: translate(-50%, -120%); }
+  to { opacity: 0; transform: translate(-50%, -190%); }
 }

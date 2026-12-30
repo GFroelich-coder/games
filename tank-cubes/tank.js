@@ -37,7 +37,7 @@
       knockoutMs: 0,
       shieldMs: C.SHIELD_MS,
       fireMs: 0,
-      visibleToPlayer: !!spec.isPlayer,
+      visibleToPlayer: true,
       sprite: sprite,
       shieldSprite: shield,
       lastAreaId: spec.homeRoomId
@@ -56,8 +56,9 @@
     tank.sprite.setPosition(tank.x, tank.y);
     tank.sprite.setRotation(tank.angle);
     tank.shieldSprite.setPosition(tank.x, tank.y);
-    tank.shieldSprite.setVisible(tank.visibleToPlayer && shielded(tank));
-    tank.sprite.setVisible(tank.visibleToPlayer && tank.alive);
+    tank.visibleToPlayer = !!tank.alive;
+    tank.shieldSprite.setVisible(shielded(tank));
+    tank.sprite.setVisible(!!tank.alive);
     tank.sprite.setAlpha(shielded(tank) ? 0.85 : 1);
   }
 

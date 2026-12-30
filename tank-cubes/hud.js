@@ -105,7 +105,95 @@
     showHud(false);
   }
 
+  var pendingStart = null;
+  var startMatch = null;
+  var popTimer = null;
+
+  function howToHidden() {
+    try {
+      return window.localStorage.getItem(C.HOWTO_STORAGE_KEY) === "1";
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function setHowToHidden(on) {
+    try {
+      if (on) {
+        window.localStorage.setItem(C.HOWTO_STORAGE_KEY, "1");
+      } else {
+        window.localStorage.removeItem(C.HOWTO_STORAGE_KEY);
+      }
+    } catch (err) {
+      // Private mode can block storage. The screen still works.
+    }
+  }
+
+  function showHowTo(on) {
+    $("how-to").hidden = !on;
+    syncFullscreen();
+  }
+
+  function howToState() {
+    var panel = $("how-to");
+    return {
+      visible: !!(panel && !panel.hidden),
+      hiddenPref: howToHidden(),
+      text: panel ? panel.textContent : ""
+    };
+  }
+
+  function dismissHowTo(hideAgain) {
+    if (hideAgain || ($("howto-hide") && $("howto-hide").checked)) {
+      setHowToHidden(true);
+    }
+    showHowTo(false);
+    if (pendingStart && startMatch) {
+      var setup = pendingStart;
+      pendingStart = null;
+      startMatch(setup);
+    } else {
+      showSetup(true);
+    }
+    return howToState();
+  }
+
+  function worldToScreen(scene, x, y) {
+    var cam = scene.cameras.main;
+    return {
+      x: (x - cam.worldView.x) * cam.zoom,
+      y: (y - cam.worldView.y) * cam.zoom
+    };
+  }
+
+  function showPickupPop(scene, x, y, gained) {
+    var el = $("pickup-pop");
+    if (!el || !scene) {
+      return;
+    }
+    var pos = worldToScreen(scene, x, y);
+    el.hidden = false;
+    el.textContent = "+" + gained + " Ammo";
+    el.style.left = Math.round(pos.x) + "px";
+    el.style.top = Math.round(pos.y - 18) + "px";
+    if (popTimer) {
+      window.clearTimeout(popTimer);
+    }
+    popTimer = window.setTimeout(function () {
+      el.hidden = true;
+    }, 1100);
+  }
+
+  function pickupPopState() {
+    var el = $("pickup-pop");
+    return {
+      visible: !!(el && !el.hidden),
+      text: el ? el.textContent : ""
+    };
+  }
+
   function bindSetup(onStart) {
+    startMatch = onStart;
     var count = $("bot-count");
     fillBotRows(Number(count.value) || 3);
     count.addEventListener("input", function () {
@@ -114,7 +202,28 @@
     $("start-btn").addEventListener("click", function () {
       TC.audio.unlock();
       TC.audio.ui();
-      onStart(readSetup());
+      var setup = readSetup();
+      if (!howToHidden()) {
+        pendingStart = setup;
+        showSetup(false);
+        showHowTo(true);
+        return;
+      }
+      onStart(setup);
+    });
+    $("howto-btn").addEventListener("click", function () {
+      TC.audio.ui();
+      pendingStart = null;
+      showSetup(false);
+      showHowTo(true);
+    });
+    $("howto-skip").addEventListener("click", function () {
+      TC.audio.ui();
+      dismissHowTo(false);
+    });
+    $("howto-go").addEventListener("click", function () {
+      TC.audio.ui();
+      dismissHowTo(false);
     });
     $("rematch-btn").addEventListener("click", function () {
       TC.audio.ui();
@@ -139,6 +248,11 @@
     showSetup: showSetup,
     showHud: showHud,
     showEnd: showEnd,
+    showHowTo: showHowTo,
+    howToState: howToState,
+    dismissHowTo: dismissHowTo,
+    showPickupPop: showPickupPop,
+    pickupPopState: pickupPopState,
     updateHud: updateHud,
     renderEnd: renderEnd,
     formatTime: formatTime

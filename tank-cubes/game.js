@@ -1,4 +1,4 @@
-// Tank Cubes Step 1: offline timed match, player vs Easy bots, limited vision.
+// Tank Cubes Step 1: offline timed match, player vs Easy bots.
 (function () {
   "use strict";
 
@@ -235,8 +235,11 @@
       var p;
       for (p = 0; p < world.pickups.length; p += 1) {
         var gained = TC.pickups.tryGrab(world.pickups[p], tank);
-        if (gained && tank.isPlayer) {
-          TC.audio.pickup();
+        if (gained) {
+          TC.hud.showPickupPop(sceneRef, world.pickups[p].x, world.pickups[p].y, gained);
+          if (tank.isPlayer) {
+            TC.audio.pickup();
+          }
         }
       }
     }
@@ -438,7 +441,11 @@
           chosen.respawnMs = 0;
           tank.x = chosen.x;
           tank.y = chosen.y;
-          return TC.pickups.tryGrab(chosen, tank);
+          var gained = TC.pickups.tryGrab(chosen, tank);
+          if (gained) {
+            TC.hud.showPickupPop(sceneRef, chosen.x, chosen.y, gained);
+          }
+          return gained;
         }
         return 0;
       },
@@ -463,6 +470,27 @@
       showTouch: function (on) {
         TC.input.showTouch(!!on);
         return !!on;
+      },
+      howTo: function () {
+        return TC.hud.howToState();
+      },
+      dismissHowTo: function (hideAgain) {
+        return TC.hud.dismissHowTo(hideAgain);
+      },
+      openHowTo: function () {
+        TC.hud.showHowTo(true);
+        return TC.hud.howToState();
+      },
+      pickupPop: function () {
+        return TC.hud.pickupPopState();
+      },
+      tuning: function () {
+        return {
+          tankSpeed: C.TANK_SPEED,
+          roomInteriorPx: C.ROOM_INTERIOR_PX,
+          roomCrossSec: C.ROOM_CROSS_SEC,
+          crossSec: C.ROOM_INTERIOR_PX / C.TANK_SPEED
+        };
       }
     };
   }

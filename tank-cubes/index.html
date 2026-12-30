@@ -16,7 +16,7 @@
   <section id="setup" class="panel">
     <p class="kicker">G-Fro Games</p>
     <h1>Tank Cubes</h1>
-    <p class="lede">Arcade tanks, cube bullets, and knockout matches. You only see the room or hallway you are in.</p>
+    <p class="lede">Arcade tanks, cube bullets, and knockout matches. Grab ammo cubes and watch the rooms around you.</p>
     <label class="field">Bots
       <input id="bot-count" type="range" min="1" max="9" value="3">
       <span id="bot-count-label">3</span>
@@ -31,6 +31,7 @@
     </fieldset>
     <div class="setup-actions">
       <button id="start-btn" class="primary" type="button">Start match</button>
+      <button id="howto-btn" class="primary" type="button">How to Play</button>
       <button id="fullscreen-setup" class="primary" type="button" hidden>Full Screen</button>
     </div>
     <p class="hint">WASD or arrows drive. Space fires. On a phone, use the joystick and Fire.</p>
@@ -57,6 +58,25 @@
     </div>
     <button id="fire-btn" type="button">Fire</button>
   </div>
+
+  <section id="how-to" class="panel howto" hidden>
+    <p class="kicker">How to Play</p>
+    <h2>Drive, fire, grab ammo</h2>
+    <ul class="howto-list">
+      <li>Drive with the joystick, or WASD / arrow keys.</li>
+      <li>Fire cube bullets with the Fire button, or Space.</li>
+      <li>Roll over a yellow ammo cube to get +5 ammo.</li>
+      <li>3 hits = knockout.</li>
+      <li>After a knockout you respawn in your home room.</li>
+    </ul>
+    <label class="dont-show"><input id="howto-hide" type="checkbox"> Don't show again</label>
+    <div class="setup-actions">
+      <button id="howto-skip" class="primary" type="button">Skip</button>
+      <button id="howto-go" class="primary" type="button">Let's play</button>
+    </div>
+  </section>
+
+  <div id="pickup-pop" hidden>+5 Ammo</div>
 
   <section id="end-screen" class="panel" hidden>
     <p class="kicker">Time!</p>

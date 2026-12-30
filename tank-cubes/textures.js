@@ -104,18 +104,33 @@
       g.fillStyle(P.coverLight, 1);
       g.fillRect(7, 7, t - 14, 3);
     });
-    ensureTexture(scene, "pickup-ammo", 22, 22, function (g) {
+    ensureTexture(scene, "pickup-ammo", 40, 40, function (g) {
       g.fillStyle(P.ink, 1);
-      g.fillRoundedRect(0, 0, 22, 22, 5);
+      g.fillRoundedRect(0, 0, 40, 40, 8);
       g.fillStyle(P.ammoDark, 1);
-      g.fillRoundedRect(2, 2, 18, 18, 4);
+      g.fillRoundedRect(2, 2, 36, 36, 7);
       g.fillStyle(P.ammo, 1);
-      g.fillRoundedRect(4, 4, 14, 14, 3);
+      g.fillRoundedRect(4, 4, 32, 32, 6);
       g.fillStyle(P.ammoLight, 1);
-      g.fillRect(5, 5, 12, 3);
+      g.fillRect(6, 6, 28, 4);
+
+      // Small cube bullet mark on the left.
       g.fillStyle(P.ink, 1);
-      g.fillRect(9, 8, 4, 8);
-      g.fillRect(7, 10, 8, 4);
+      g.fillRoundedRect(7, 16, 12, 12, 2);
+      g.fillStyle(0xfff6d0, 1);
+      g.fillRoundedRect(9, 18, 8, 8, 2);
+      g.fillStyle(P.ammoLight, 1);
+      g.fillRect(10, 19, 6, 2);
+
+      // Readable +5 mark.
+      g.fillStyle(P.ink, 1);
+      g.fillRect(22, 18, 12, 3);
+      g.fillRect(26, 14, 3, 11);
+      g.fillRect(22, 28, 12, 3);
+      g.fillRect(22, 28, 3, 6);
+      g.fillRect(22, 32, 12, 3);
+      g.fillRect(31, 32, 3, 5);
+      g.fillRect(22, 35, 12, 3);
     });
     ensureTexture(scene, "shield-ring", 44, 44, function (g) {
       g.lineStyle(3, P.shield, 0.95);

@@ -1,5 +1,5 @@
 // Map 1: 10 home rooms + 4 shared middle rooms, joined by hallways.
-// Solid walls and cover blocks only. Area ids drive limited vision.
+// Solid walls and cover blocks only. Area ids help bots and the camera.
 (function () {
   "use strict";
 
@@ -509,7 +509,7 @@
         var spr = scene.add.image((x + 0.5) * TILE, (y + 0.5) * TILE, key);
         spr.setDepth(1);
         spr.setData("areaId", map.areaOf[y][x]);
-        spr.setVisible(false);
+        spr.setVisible(true);
         sprites.push(spr);
       }
     }

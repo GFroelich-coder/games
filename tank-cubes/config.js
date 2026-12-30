@@ -10,8 +10,11 @@
     MAP_TILES_H: 55,
     TANK_SIZE: 36,
     TANK_RADIUS: 13,
-    // Home rooms are 8 interior tiles (256 px). 128 px/s crosses in about 2 s.
-    TANK_SPEED: 128,
+    // Home rooms are 8 interior tiles (256 px). Speed is set so a crossing takes about 3 s.
+    ROOM_INTERIOR_PX: 256,
+    ROOM_CROSS_SEC: 3,
+    TANK_SPEED: 256 / 3,
+    VIEW_NEIGHBORHOOD_TILES: 25,
     BULLET_SPEED: 300,
     BULLET_SIZE: 12,
     BULLET_RADIUS: 5,
@@ -21,7 +24,8 @@
     PICKUP_AMMO: 5,
     PICKUP_COUNT: 4,
     PICKUP_RESPAWN_MS: 15000,
-    PICKUP_RADIUS: 12,
+    PICKUP_RADIUS: 16,
+    HOWTO_STORAGE_KEY: "tankCubesHowToHidden",
     HITS_TO_KNOCKOUT: 3,
     RESPAWN_MS: 2000,
     SHIELD_MS: 2000,
