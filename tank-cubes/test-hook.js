@@ -117,6 +117,9 @@
       },
       blockShot: function (kind) {
         return api.blockShot(kind);
+      },
+      faceTank: function (angle) {
+        return api.faceTank(angle);
       }
     };
   };

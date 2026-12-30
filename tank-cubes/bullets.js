@@ -36,7 +36,7 @@
     var kind = opts.kind || "regular";
     var spec = kindStats(kind);
     var angle = typeof opts.angle === "number" ? opts.angle : owner.angle;
-    var muzzle = C.TANK_RADIUS + 8;
+    var muzzle = (TC.textures.tankArt && TC.textures.tankArt.barrelReach) || (C.TANK_RADIUS + 8);
     var x = owner.x + Math.cos(angle) * muzzle;
     var y = owner.y + Math.sin(angle) * muzzle;
     var speed = C.BULLET_SPEED * spec.speed;
